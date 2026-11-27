@@ -590,10 +590,6 @@ msgid "Filtern oder suchen: Addon-Name …"
 msgstr "Filter or search: addon name …"
 
 #: wfa_newaddon.py
-msgid "Sortieren:"
-msgstr "Sort by:"
-
-#: wfa_newaddon.py
 msgid "Addon"
 msgstr "Addon"
 
@@ -706,6 +702,178 @@ msgstr "Choose zip file"
 #: wfa_newaddon.py wfa_background.py
 msgid "Öffnen"
 msgstr "Open"
+
+#: wfa_newaddon.py
+msgid "Nur Addons dieser Kategorie zeigen"
+msgstr "Only show addons in this category"
+
+#: wfa_newaddon.py
+msgid "Alle Kategorien"
+msgstr "All categories"
+
+#: wfa_newaddon.py
+msgid "Sortieren nach"
+msgstr "Sort by"
+
+#: wfa_newaddon.py
+msgid "Filter aufheben"
+msgstr "Clear filter"
+
+#: wfa_newaddon.py
+msgid "Vorherige Seite (Alt+←)"
+msgstr "Previous page (Alt+←)"
+
+#: wfa_newaddon.py
+msgid "Nächste Seite (Alt+→)"
+msgstr "Next page (Alt+→)"
+
+#: wfa_newaddon.py
+msgid "Filter und Ansicht"
+msgstr "Filters and view"
+
+#: wfa_newaddon.py
+msgid "Installierte ausblenden"
+msgstr "Hide installed"
+
+#: wfa_newaddon.py
+msgid "Addons ohne Forever-Datei ausblenden"
+msgstr "Hide addons without a Forever file"
+
+#: wfa_newaddon.py
+msgid "Details anzeigen"
+msgstr "Show details"
+
+#: wfa_newaddon.py
+msgid "Die Filter gelten für die angezeigte Seite."
+msgstr "The filters apply to the page shown."
+
+#: wfa_newaddon.py
+msgid "Absteigend – klicken für aufsteigend"
+msgstr "Descending – click for ascending"
+
+#: wfa_newaddon.py
+msgid "Aufsteigend – klicken für absteigend"
+msgstr "Ascending – click for descending"
+
+#: wfa_newaddon.py
+msgid "Addons von {author}"
+msgstr "Addons by {author}"
+
+#: wfa_newaddon.py
+msgid "1 ausgeblendet"
+msgid_plural "{n} ausgeblendet"
+msgstr[0] "1 hidden"
+msgstr[1] "{n} hidden"
+
+#: wfa_newaddon.py
+msgid "↑ Update verfügbar"
+msgstr "↑ update available"
+
+#: wfa_newaddon.py
+msgid "1 Addon ausgewählt"
+msgid_plural "{n} Addons ausgewählt"
+msgstr[0] "1 addon selected"
+msgstr[1] "{n} addons selected"
+
+#: wfa_newaddon.py
+msgid "Wähle ein Addon, um Details zu sehen."
+msgstr "Select an addon to see its details."
+
+#: wfa_newaddon.py
+msgid "Mehrere Addons wählst du mit Strg- oder Umschalt-Klick. Rechtsklick öffnet das Menü."
+msgstr "Select several addons with Ctrl- or Shift-click. Right-click opens the menu."
+
+#: wfa_newaddon.py
+msgid "Version wählen …"
+msgstr "Choose version …"
+
+#: wfa_newaddon.py
+msgid "Projektseite"
+msgstr "Project page"
+
+#: wfa_newaddon.py
+msgid "Screenshot öffnen"
+msgstr "Open screenshot"
+
+#: wfa_newaddon.py
+msgid "1 Addon installieren"
+msgid_plural "{n} Addons installieren"
+msgstr[0] "Install 1 addon"
+msgstr[1] "Install {n} addons"
+
+#: wfa_newaddon.py
+msgid "Links kopieren"
+msgstr "Copy links"
+
+#: wfa_newaddon.py
+msgid "Als Addon-Liste kopieren (WFA1 …)"
+msgstr "Copy as addon list (WFA1 …)"
+
+#: wfa_newaddon.py
+msgid "Erneut installieren"
+msgstr "Reinstall"
+
+#: wfa_newaddon.py
+msgid "Installieren als"
+msgstr "Install as"
+
+#: wfa_newaddon.py
+msgid "Im Browser herunterladen …"
+msgstr "Download in browser …"
+
+#: wfa_newaddon.py
+msgid "In der Hauptliste zeigen"
+msgstr "Show in main list"
+
+#: wfa_newaddon.py
+msgid "Projektseite öffnen"
+msgstr "Open project page"
+
+#: wfa_newaddon.py
+msgid "Screenshots"
+msgstr "Screenshots"
+
+#: wfa_newaddon.py
+msgid "Screenshot {n}"
+msgstr "Screenshot {n}"
+
+#: wfa_newaddon.py
+msgid "Weitere Addons von {author}"
+msgstr "More addons by {author}"
+
+#: wfa_newaddon.py
+msgid "Kategorie zeigen"
+msgstr "Show category"
+
+#: wfa_newaddon.py
+msgid "Ähnliche suchen"
+msgstr "Search similar"
+
+#: wfa_newaddon.py
+msgid "Link"
+msgstr "Link"
+
+#: wfa_newaddon.py
+msgid "Projekt-ID"
+msgstr "Project ID"
+
+#: wfa_newaddon.py
+msgid "Repository"
+msgstr "Repository"
+
+#: wfa_newaddon.py
+msgid "Kurzangabe ({ref})"
+msgstr "Short reference ({ref})"
+
+#: wfa_newaddon.py
+msgid "Kopiert: {text}"
+msgstr "Copied: {text}"
+
+#: wfa_newaddon.py
+msgid "1 installieren"
+msgid_plural "{n} installieren"
+msgstr[0] "Install 1"
+msgstr[1] "Install {n}"
 
 # ---------------------------------------------------------------- wfa_selfupdate.py
 
@@ -1678,8 +1846,8 @@ msgid "Nichts Eindeutiges gefunden"
 msgstr "Nothing unambiguous found"
 
 #: wfa_gui.py
-msgid "Für Suchbegriffe bitte den Tab „Suchen“ verwenden."
-msgstr "For search terms, please use the “Search” tab."
+msgid "Für Suchbegriffe bitte den Tab „Addons“ verwenden."
+msgstr "For search terms, please use the “Addons” tab."
 
 #: wfa_gui.py
 msgid "wfa_expert fehlt: {error}"

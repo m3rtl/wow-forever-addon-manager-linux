@@ -114,16 +114,35 @@ class CurseForge:
             params["gameVersionTypeId"] = tid
         return self.get("/v1/mods/search", **params).get("data", [])
 
-    def browse(self, q, tid, sort, page, page_size):
-        """Eine Seite Suchtreffer; liefert bis zu page_size+1 Eintraege (der Ueberhang zeigt „mehr“ an)."""
+    def browse(self, q, tid, sort, page, page_size, category=None, author=None, desc=None):
+        """Eine Seite Suchtreffer; liefert bis zu page_size+1 Eintraege (der Ueberhang zeigt „mehr“ an).
+        category: CF-Kategorie-ID, author: CF-Autor-ID, desc: absteigend (None = je nach Sortierung)."""
         field_id = SORT_FIELDS.get(sort, 6)
-        params = dict(gameId=1, classId=1, sortField=field_id, sortOrder="asc" if sort == "name" else "desc",
+        if desc is None:
+            desc = sort != "name"
+        params = dict(gameId=1, classId=1, sortField=field_id, sortOrder="desc" if desc else "asc",
                       pageSize=page_size + 1, index=page * page_size)
         if q:
             params["searchFilter"] = q
         if tid:
             params["gameVersionTypeId"] = tid
+        if category:
+            params["categoryId"] = int(category)
+        if author:
+            params["authorId"] = int(author)
         return self.get("/v1/mods/search", **params).get("data", [])
+
+    def categories(self):
+        """Addon-Kategorien (classId 1) -> [dict(id, name, parent)] alphabetisch, ohne die Klasse selbst."""
+        out = []
+        for c in self.get("/v1/categories", gameId=1, classId=1).get("data", []) or []:
+            if not isinstance(c, dict) or c.get("isClass") or not c.get("id") or not c.get("name"):
+                continue
+            if c.get("classId") not in (None, 1):
+                continue
+            parent = c.get("parentCategoryId")
+            out.append(dict(id=int(c["id"]), name=str(c["name"]), parent=int(parent) if parent and parent != 1 else None))
+        return sorted(out, key=lambda c: c["name"].lower())
 
     def changelog(self, mid, fid):
         return self.get(f"/v1/mods/{mid}/files/{fid}/changelog").get("data") or ""

@@ -1124,6 +1124,17 @@ class App:
                 row[C_CHECK] = True
         self.update_actions()
 
+    def select_pkg(self, p):
+        """Zeile des Pakets in der Hauptliste wählen und sichtbar machen."""
+        for row in self.store:
+            if row[C_KEY] == p.key:
+                self.tree.get_selection().select_path(row.path)
+                self.tree.scroll_to_cell(row.path, None, True, 0.5, 0.0)
+                self.tree.set_cursor(row.path, None, False)
+                self.tree.grab_focus()
+                return True
+        return False
+
     def selected_pkg(self):
         model, it = self.tree.get_selection().get_selected()
         return self.rows.get(model[it][C_KEY]) if it else None
@@ -2048,7 +2059,7 @@ class App:
         except ImportError as e:
             message(self.win, _("Dialog nicht verfügbar"), _("wfa_newaddon fehlt: {error}").format(error=e), Gtk.MessageType.ERROR)
             return
-        d = NewAddonDialog(self.win, self.mgr, query=query)
+        d = NewAddonDialog(self.win, self.mgr, query=query, packages=self.pkgs)
         r = d.run()
         if r == Gtk.ResponseType.OK:
             d.finish()
@@ -2057,10 +2068,23 @@ class App:
         if result:
             self.handle_new(*result)
 
-    def handle_new(self, kind, value):
+    def handle_new(self, kind, value, opts=None):
         mgr = self.mgr
+        opts = opts or {}
         if kind == "cand":
-            self.install_flow([(value.name, lambda: mgr.plan_candidate(value), value)])
+            ch = opts.get("channel")
+            self.install_flow([(value.name, lambda: mgr.plan_candidate(value, channel=ch), value)])
+        elif kind == "cands":
+            self.install_flow([(c.name, (lambda c=c: mgr.plan_candidate(c)), c) for c in value])
+        elif kind == "version":
+            if self.busy:
+                return
+            p = next((x for x in self.pkgs if value.source == "CF" and x.cf_mod_id == value.ident), None)
+            self.pick_version(p or mgr.package_for_candidate(value))
+        elif kind == "browser_cand":
+            self.browser_flow(value)
+        elif kind == "show":
+            self.select_pkg(value)
         elif kind == "zip":
             self.install_flow([(value.name, lambda: mgr.plan_zip(value), None)])
         elif kind == "browser":
@@ -2078,7 +2102,7 @@ class App:
                         self.install_flow([(res[0].name, lambda: mgr.plan_candidate(res[0]), res[0])])
                     else:
                         message(self.win, _("Nichts Eindeutiges gefunden"),
-                                _("Für Suchbegriffe bitte den Tab „Suchen“ verwenden."))
+                                _("Für Suchbegriffe bitte den Tab „Addons“ verwenden."))
                 else:
                     self.confirm_and_apply([res])
             self.bg(lambda: mgr.resolve_input(value), done, _("Prüfe Eingabe …"))

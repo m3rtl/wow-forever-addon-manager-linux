@@ -2,6 +2,26 @@
 
 Alle nennenswerten Änderungen am WoW: Forever Addon-Manager. Die Abschnitte dienen zugleich als Text der GitHub-Releases.
 
+## Unveröffentlicht
+
+### Neu
+
+- **Addon-Browser** (☰ → „Neues Addon …“, Tab „Addons“) stark erweitert:
+  - **Rechtsklick-Menü pro Eintrag** (auch Menütaste bzw. Umschalt+F10): „Installieren“ (bei installierten Addons „Aktualisieren“ oder „Erneut installieren“), „Installieren als“ Release/Beta/Alpha, „Version wählen …“ (auch für noch nicht installierte Addons, mit Festhalten/Auslassen), „Im Browser herunterladen …“, „In der Hauptliste zeigen“, „Projektseite öffnen“, „Screenshots“, „Weitere Addons von …“, „Kategorie zeigen“, „Ähnliche suchen“ und „Kopieren“ (Link, Projekt-ID, Kurzangabe `cf:ID`, Name).
+  - **Mehrfachauswahl** mit Strg- oder Umschalt-Klick: „N installieren“ spielt alle gewählten Addons in einem Durchgang ein. Im Rechtsklick-Menü lassen sie sich auch als Links oder als Addon-Liste (`WFA1 cf:… cf:…`) kopieren, die „Addon-Liste importieren“ versteht.
+  - **Kategorien**: Auswahlfeld neben der Suche (CurseForge-Kategorien, Unterkategorien als „Eltern › Kind“).
+  - **Autor-Filter**: „Weitere Addons von …“ zeigt nur Addons dieses Autors; der Filter steht als Chip über der Liste und lässt sich mit ✕ aufheben.
+  - **Sortierrichtung** umschaltbar (Knopf neben der Sortierung).
+  - **Filter und Ansicht** (⋮-Knopf): „Installierte ausblenden“, „Addons ohne Forever-Datei ausblenden“ (gelten für die angezeigte Seite, die Statuszeile nennt die Zahl der ausgeblendeten) und „Details anzeigen“.
+  - **Detailbereich** unter der Liste mit großem Logo, Beschreibung, Kategorien, anklickbaren Screenshots sowie „Version wählen …“ und „Projektseite“. Ohne Detailbereich bleibt der bisherige Tooltip.
+  - Die Statusspalte unterscheidet „✓ installiert“ und „↑ Update verfügbar“; Addons ohne Forever-Datei sind abgeblendet.
+  - Sortierung, Richtung, Filter, Detailbereich und dessen Höhe werden gemerkt.
+  - Tastatur: <kbd>Strg</kbd>+<kbd>F</kbd> springt in die Suche, <kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd> blättert.
+
+### Behoben
+
+- Die Meldung bei mehrdeutiger Direkt-Eingabe verwies auf einen Tab „Suchen“, den es nicht gibt; jetzt „Addons“.
+
 ## 0.5.4 – 2026-11-29
 
 ### Behoben

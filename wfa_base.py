@@ -144,6 +144,9 @@ class Candidate:
     screenshots: list = field(default_factory=list)  # dict(thumb, url, title), max. 4
     updated: str = ""
     categories: list = field(default_factory=list)
+    author_id: int | None = None  # CurseForge-Autor (Filter „Weitere Addons von …“)
+    category_ids: list = field(default_factory=list)  # gleiche Reihenfolge wie categories
+    slug: str = ""
 
 
 @dataclass

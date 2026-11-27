@@ -13,7 +13,7 @@ import zipfile
 from pathlib import Path
 
 from wfa_i18n import _
-from wfa_base import ApiError, BROWSER_UA, CF_CDNS, CF_SITE, Candidate, DL_ATTEMPTS, DL_BACKOFF, IMAGE_HOSTS, InstallPlan, MAX_IMAGE
+from wfa_base import ApiError, BROWSER_UA, CF_CDNS, CF_SITE, Candidate, DL_ATTEMPTS, DL_BACKOFF, IMAGE_HOSTS, InstallPlan, MAX_IMAGE, Package
 from wfa_files import _expand, find_addon_dirs, safe_extract
 from wfa_http import _Redirect, _open, check_zip, download_file, fmt_size
 from wfa_pins import _pin_record
@@ -26,20 +26,27 @@ class PlanMixin:
         tid = self._tid()
         idx = m.get("latestFilesIndexes")
         hf = None if idx is None else any(x.get("gameVersionTypeId") == tid for x in idx)
-        return Candidate("CF", m["id"], m.get("name") or str(m["id"]), (m.get("authors") or [{}])[0].get("name", ""),
+        author = (m.get("authors") or [{}])[0] or {}
+        cats = [c for c in m.get("categories") or [] if isinstance(c, dict) and c.get("name")]
+        aid = author.get("id")
+        return Candidate("CF", m["id"], m.get("name") or str(m["id"]), author.get("name", ""),
                          m.get("summary") or "", m.get("downloadCount") or 0, hf, m["id"] in self._installed_ids,
                          (m.get("links") or {}).get("websiteUrl"),
                          (m.get("logo") or {}).get("thumbnailUrl") or None,
                          [dict(thumb=x.get("thumbnailUrl") or "", url=x.get("url") or "", title=x.get("title") or "")
                           for x in (m.get("screenshots") or [])[:4]],
                          m.get("dateModified") or "",
-                         [c.get("name") for c in m.get("categories") or [] if c.get("name")])
+                         [c["name"] for c in cats],
+                         aid if isinstance(aid, int) else None,
+                         [c.get("id") if isinstance(c.get("id"), int) else None for c in cats],
+                         m.get("slug") or "")
 
-    def browse(self, query="", sort="downloads", page=0, page_size=20):
-        """Eine Seite Forever-Addons; -> (Kandidaten, has_more)."""
+    def browse(self, query="", sort="downloads", page=0, page_size=20, category=None, author=None, desc=None):
+        """Eine Seite Forever-Addons; -> (Kandidaten, has_more). category/author: CF-IDs zum Eingrenzen."""
         page_size = max(1, min(int(page_size), 49))
         try:
-            res = self._cf().browse((query or "").strip(), self._tid(), sort, max(0, int(page)), page_size)
+            res = self._cf().browse((query or "").strip(), self._tid(), sort, max(0, int(page)), page_size,
+                                    category=category, author=author, desc=desc)
         except ApiError as e:
             if e.kind == "forbidden":
                 raise ApiError(_("Suche ist für diesen API-Key nicht freigeschaltet"), "forbidden")
@@ -100,6 +107,29 @@ class PlanMixin:
             return ""  # nicht cachen, naechster Versuch moeglich
         cache[ck] = text
         return text
+
+    def categories(self):
+        """CurseForge-Addon-Kategorien (einmal je Sitzung geladen) -> [dict(id, name, parent)]."""
+        cats = self.__dict__.get("_categories")
+        if cats is None:
+            cats = self.__dict__["_categories"] = self._cf().categories()
+        return cats
+
+    def package_for_candidate(self, cand):
+        """Package-Huelle fuer einen Kandidaten (Versionswahl vor dem Installieren); Schluessel wie plan_candidate."""
+        if cand.source == "CF":
+            key, meta = f"cf-{cand.ident}", {}
+            for spec in self._specs():
+                if self._spec_cf_id(spec) == cand.ident:
+                    key, meta = spec["key"], {k: spec.get(k) for k in ("vfolder", "gh") if spec.get(k)}
+            return Package(key, cand.name, [], source="CF", cf_mod_id=int(cand.ident), page_url=cand.page_url, meta=meta)
+        repo = str(cand.ident)
+        key, meta = "gh-" + repo.replace("/", "-"), {}
+        for spec in self._specs():
+            if spec.get("gh") == repo:
+                key, meta = spec["key"], {k: spec.get(k) for k in ("vfolder", "gh", "tag_prefix", "asset_regex") if spec.get(k)}
+        meta.setdefault("gh", repo)
+        return Package(key, cand.name, [], source="GH", page_url=cand.page_url or f"https://github.com/{repo}", meta=meta)
 
     def featured(self):
         return [self._candidate(m) for m in {m["id"]: m for m in self._cf().featured(self._tid())}.values()]
@@ -226,7 +256,8 @@ class PlanMixin:
     def plan_version(self, pkg, rem, pin_mode=None, newest=None):
         """Eine bestimmte Version installieren; pin_mode "hold" haelt sie fest, "skip" laesst alles bis `newest` aus."""
         pin = _pin_record(pin_mode, rem if pin_mode == "hold" else newest) if pin_mode else None
-        return self._plan_remote(rem, pkg.key, pkg.name, pkg.meta, pkg.cf_mod_id, pin=pin)
+        new_gh = not pkg.folders and pkg.key.startswith("gh-")   # noch nicht installiert (Versionswahl aus dem Browser)
+        return self._plan_remote(rem, pkg.key, pkg.name, pkg.meta, pkg.cf_mod_id, save_package=new_gh, pin=pin)
 
     def _download_ways(self, rem):
         """Reihenfolge der Download-Wege -> Liste (Label, URL, Header, ist_direkt)."""

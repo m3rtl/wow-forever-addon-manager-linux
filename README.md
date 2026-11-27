@@ -36,7 +36,7 @@ Danach siehst du alle deine Addons und welche ein Update brauchen.
 ## Was kann der Manager?
 
 - **Updates mit einem Klick:** Veraltete Addons sind schon angehakt, ein Klick auf „Aktualisieren“ genügt.
-- **Neue Addons finden:** Alle Addons für WoW: Forever durchsuchen und direkt installieren.
+- **Neue Addons finden:** Alle Addons für WoW: Forever durchsuchen, nach Kategorie oder Autor eingrenzen und direkt installieren. Mit Strg-Klick wählst du mehrere auf einmal; ein Rechtsklick auf einen Eintrag bietet u. a. „Version wählen …“, „Installieren als“ Beta/Alpha und „Weitere Addons von …“.
 
   <img src="docs/screenshots/new-addon.png" alt="Neues Addon installieren" width="560">
 

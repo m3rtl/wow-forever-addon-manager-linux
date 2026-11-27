@@ -207,6 +207,7 @@ SCHEMA = {
     "client_seen": (dict, {}),           # AddOns-Ordner -> zuletzt gesehene Client-Version
     "addon_sets": (dict, {}),            # Name -> {"folders": [...], "created": ISO-Zeit}
     "stale_days": (int, 180),            # ohne neue Datei seit so vielen Tagen gilt ein Addon als verwaist
+    "browse": (dict, {}),                # Dialog „Neues Addon“: Sortierung, Filter, Detailbereich
 }
 
 
