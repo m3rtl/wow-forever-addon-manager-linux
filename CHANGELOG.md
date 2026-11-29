@@ -2,6 +2,12 @@
 
 Alle nennenswerten Änderungen am WoW: Forever Addon-Manager. Die Abschnitte dienen zugleich als Text der GitHub-Releases.
 
+## 0.5.4 – 2026-11-29
+
+### Behoben
+
+- ☰ → „Neuigkeiten …“ zeigte in der Release-Datei nur „Der Changelog liegt dieser Installation nicht bei.“ Der Changelog ist jetzt in der Datei enthalten.
+
 ## 0.5.3 – 2026-11-28
 
 ### Behoben
