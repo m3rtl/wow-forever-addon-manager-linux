@@ -30,7 +30,7 @@ jobs:
       - name: Build
         run: |
           pyinstaller --noconfirm --clean --onefile --name wow-forever-addon-manager \
-            --add-data assets:assets \
+            --add-data assets:assets --add-data CHANGELOG.md:. \
             --hidden-import wfa_gui --hidden-import wfa_cli --hidden-import wfa_core \
             --hidden-import wfa_base --hidden-import wfa_paths --hidden-import wfa_http --hidden-import wfa_toc --hidden-import wfa_sources --hidden-import wfa_files --hidden-import wfa_pins \
             --hidden-import wfa_manager --hidden-import wfa_plan --hidden-import wfa_apply --hidden-import wfa_savedvars --hidden-import wfa_assign \
@@ -45,6 +45,8 @@ jobs:
         run: |
           ./dist/wow-forever-addon-manager --version
           ./dist/wow-forever-addon-manager --help
+          # Changelog fuer ☰ → Neuigkeiten liegt in der Datei
+          grep -qa "CHANGELOG.md" dist/wow-forever-addon-manager
           # Uebersetzungskatalog liegt in der Datei
           WFA_LANG=en ./dist/wow-forever-addon-manager --help | grep -q "Addon manager"
           # ohne AddOns-Ordner: sauberer Exit mit Code 1, kein Absturz
