@@ -76,6 +76,11 @@
   </supports>
 
   <releases>
+    <release version="0.7.0" date="2026-12-07">
+      <description>
+        <p>New "Play WoW" button: starts WoW: Forever directly through Battle.net (Steam/Proton, Lutris, Bottles, Wine detected automatically), with a drop-down to open only the Battle.net launcher and an optional custom start command. Also in the tray menu and as --launch on the command line.</p>
+      </description>
+    </release>
     <release version="0.6.0" date="2026-12-05">
       <description>
         <p>Much richer addon browser: right-click menu per entry (install as beta/alpha, choose version, more by author, show category, copy link or ID), multi-select install, category and author filters, sort direction, hide installed addons, and a details pane with screenshots.</p>

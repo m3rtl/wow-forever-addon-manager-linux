@@ -2,6 +2,17 @@
 
 Alle nennenswerten Änderungen am WoW: Forever Addon-Manager. Die Abschnitte dienen zugleich als Text der GitHub-Releases.
 
+## 0.7.0 – 2026-12-07
+
+### Neu
+
+- **WoW starten**: Oben rechts startet der Knopf **▶ WoW starten** das Spiel direkt über Battle.net (`--exec="launch WoWF"`). Der Umweg über Steam → Battle.net-Launcher → „Spielen“ entfällt; läuft Battle.net schon, startet WoW darüber.
+  - Über den Pfeil daneben: „WoW direkt starten“ oder „Battle.net-Launcher starten“ (öffnet nur den Launcher, bei Steam über den Steam-Eintrag). Die gewählte Startart merkt sich der Knopf.
+  - Der Startweg wird aus dem Ordner der Installation erkannt: Steam (Nicht-Steam-Spiel mit Proton, samt Steam Linux Runtime; Steam muss dafür nicht laufen), Lutris, Bottles, umu/Heroic und Wine.
+  - „Startbefehl anpassen …“ zeigt den erkannten Befehl und nimmt je Installation einen eigenen an.
+  - Bricht der Start ab, zeigt der Manager die letzten Ausgaben; das vollständige Protokoll liegt in `launch.log` im Cache-Ordner.
+  - Auch im Tray-Menü und auf der Kommandozeile: `--launch` (bzw. `--launch launcher`), mit `--update --launch` erst nach dem Update.
+
 ## 0.6.0 – 2026-12-05
 
 ### Neu
