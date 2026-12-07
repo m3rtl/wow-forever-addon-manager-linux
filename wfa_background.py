@@ -278,6 +278,8 @@ class Background:
             items.append(dict(label=_("Addon-Manager v{version} installieren").format(version=self.release.version),
                               callback=self._self_install_clicked))
         items += [
+            dict(label=_("WoW starten") if self.cfg["launch_target"] != "launcher" else _("Battle.net starten"),
+                 callback=lambda: self.app.on_launch()),
             dict(label=_("Jetzt prüfen"), callback=self.check_now),
             dict(label=_("App öffnen"), callback=self.app.present),
             dict(label=_("Einstellungen …"), callback=self._settings),

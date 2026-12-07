@@ -40,6 +40,7 @@ Danach siehst du alle deine Addons und welche ein Update brauchen.
 
   <img src="docs/screenshots/new-addon.png" alt="Neues Addon installieren" width="560">
 
+- **WoW direkt starten:** Der Knopf **▶ WoW starten** oben rechts startet das Spiel über Battle.net, ohne dass du erst Steam, den Launcher und dann „Spielen“ anklicken musst. Über den kleinen Pfeil daneben öffnest du stattdessen nur den Battle.net-Launcher. Der Startweg (Steam/Proton, Lutris, Bottles, Wine) wird erkannt; klappt das nicht, trägst du unter „Startbefehl anpassen …“ einen eigenen Befehl ein.
 - **Automatisch vor dem Spielstart aktualisieren:** Einmal einrichten, danach sind deine Addons bei jedem Start aktuell (siehe unten).
 - **Im Hintergrund:** Läuft auf Wunsch im Tray und meldet neue Updates.
 - **Nichts geht verloren:** Vor jedem Update wird eine Sicherung angelegt. Unter **☰ → Backups** holst du alte Versionen zurück.
@@ -57,6 +58,8 @@ Im Manager unter **☰ → Einstellungen → Hintergrund → „Updates vor dem 
 - **Lutris / Heroic:** Im selben Dialog „Startskript speichern …“ und das Skript als Vorstart-Skript eintragen.
 
 Läuft WoW schon oder fehlt das Internet, startet das Spiel ganz normal.
+
+Oder andersherum: `wow-forever-addon-manager --update --launch` aktualisiert die Addons und startet danach WoW, z. B. als eigener Startmenü-Eintrag.
 
 ## Häufige Fragen
 

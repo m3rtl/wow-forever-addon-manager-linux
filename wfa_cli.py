@@ -1013,6 +1013,24 @@ def update_cmd(mgr, args):
     return code
 
 
+def launch_cmd(mgr, target):
+    """WoW bzw. den Battle.net-Launcher zur aktiven Installation starten. Exit-Code 0 gestartet, 1 nicht moeglich."""
+    import wfa_launch
+    if target == "wow" and mgr.wow_running():
+        print(_("WoW läuft bereits."))
+        return 0
+    try:
+        plan = wfa_launch.plan_for(mgr.cfg, mgr.addons_dir, target)
+        if plan.note:
+            print(plan.note)
+        wfa_launch.run(plan, mgr.paths.cache / "launch.log")
+    except wfa_launch.LaunchError as e:
+        print(paint(str(e), "red"), file=sys.stderr)
+        return 1
+    print((_("Starte WoW über {how} …") if target == "wow" else _("Starte Battle.net über {how} …")).format(how=plan.label))
+    return 0
+
+
 def run(mgr):
     pkgs = refresh(mgr)
     while True:
@@ -1093,6 +1111,8 @@ def main(argv=None):
     ap.add_argument("--errors", nargs="?", const="", metavar="ADDON", help=_("Fehleranalyse aus !BugGrabber; Exit-Code 0 Analyse lief (auch ohne Treffer), 1 nicht möglich"))
     ap.add_argument("--installations", action="store_true", help=_("bekannte Installationen auflisten"))
     ap.add_argument("--use", metavar=_("NAME|PFAD"), help=_("Installation dauerhaft wechseln"))
+    ap.add_argument("--launch", nargs="?", const="wow", choices=("wow", "launcher"),
+                    help=_("WoW über Battle.net starten (launcher: nur den Battle.net-Launcher); mit --update erst nach dem Update"))
     ap.add_argument("--version", action="version", version=f"%(prog)s {core.__version__}")
     args = ap.parse_args(argv)
     if args.apply and not args.cleanup:
@@ -1103,6 +1123,8 @@ def main(argv=None):
         args.run = args.run[1:]
     if args.run is not None and not args.run:
         ap.error(_("--run braucht einen Befehl"))
+    if args.launch and args.run:
+        ap.error(_("--launch und --run passen nicht zusammen"))
     if args.quiet and not (args.update or args.run):
         ap.error(_("--quiet gehört zu --update"))
     if args.use and args.addons_dir:
@@ -1113,7 +1135,10 @@ def main(argv=None):
         quiet = args.quiet and bool(args.update or args.run)
         mgr = Manager(addons_dir=args.addons_dir, log=(lambda _s: None) if quiet else print)
         if args.update or args.run:
-            return update_cmd(mgr, args)
+            code = update_cmd(mgr, args)
+            return launch_cmd(mgr, args.launch) if args.launch else code
+        if args.launch:
+            return launch_cmd(mgr, args.launch)
         if args.installations:
             return installations_cmd(mgr)
         if args.use:

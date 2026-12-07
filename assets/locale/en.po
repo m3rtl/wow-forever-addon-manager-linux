@@ -3982,3 +3982,114 @@ msgstr "The changelog is not included in this installation."
 
 msgid "Versionshinweise auf GitHub"
 msgstr "Release notes on GitHub"
+
+msgid "WoW starten"
+msgstr "Play WoW"
+
+msgid "Battle.net starten"
+msgstr "Open Battle.net"
+
+msgid "WoW läuft bereits."
+msgstr "WoW is already running."
+
+msgid "Starte WoW über {how} …"
+msgstr "Starting WoW via {how} …"
+
+msgid "Starte Battle.net über {how} …"
+msgstr "Starting Battle.net via {how} …"
+
+msgid "WoW über Battle.net starten (launcher: nur den Battle.net-Launcher); mit --update erst nach dem Update"
+msgstr "start WoW via Battle.net (launcher: only open the Battle.net launcher); with --update after the update"
+
+msgid "--launch und --run passen nicht zusammen"
+msgstr "--launch and --run cannot be combined"
+
+msgid "Startart wählen"
+msgstr "Choose how to start"
+
+msgid "WoW direkt starten"
+msgstr "Start WoW directly"
+
+msgid "Battle.net-Launcher starten"
+msgstr "Open Battle.net launcher"
+
+msgid "Startbefehl anpassen …"
+msgstr "Customize start command …"
+
+msgid "Startet WoW: Forever über Battle.net"
+msgstr "Starts WoW: Forever via Battle.net"
+
+msgid "Öffnet den Battle.net-Launcher"
+msgstr "Opens the Battle.net launcher"
+
+msgid "Start fehlgeschlagen: {error}"
+msgstr "Start failed: {error}"
+
+msgid "Startweg nicht erkannt"
+msgstr "Could not detect how to start"
+
+msgid "Start fehlgeschlagen"
+msgstr "Start failed"
+
+msgid "Start fehlgeschlagen (Exit-Code {code}): {cmd}"
+msgstr "Start failed (exit code {code}): {cmd}"
+
+msgid "Der Start brach mit Exit-Code {code} ab. Letzte Ausgaben (vollständig in {path}):"
+msgstr "The start stopped with exit code {code}. Last output (full log in {path}):"
+
+msgid "Keine Installation gewählt."
+msgstr "No installation selected."
+
+msgid "Startbefehl"
+msgstr "Start command"
+
+msgid "Der Manager erkennt den Startweg aus dem Ordner der Installation (Steam/Proton, Lutris, Bottles, Wine). Klappt das nicht, trage einen eigenen Befehl ein; er läuft über die Shell. Leer lassen = erkannter Weg."
+msgstr "The manager detects how to start from the installation's folder (Steam/Proton, Lutris, Bottles, Wine). If that does not work, enter your own command; it runs through the shell. Leave empty to use the detected way."
+
+msgid "Erkannt: {how}"
+msgstr "Detected: {how}"
+
+msgid "Eigener Befehl (leer = erkannter Weg)"
+msgstr "Own command (empty = detected way)"
+
+msgid "Battle.net.exe nicht gefunden; der Steam-Eintrag wird gestartet."
+msgstr "Battle.net.exe not found; starting the Steam entry instead."
+
+msgid "Proton dieses Prefixes nicht gefunden; der Steam-Eintrag wird gestartet (dort „Spielen“ drücken)."
+msgstr "Could not find this prefix's Proton; starting the Steam entry instead (press “Play” there)."
+
+msgid "Steam-Prefix mit {tool}"
+msgstr "Steam prefix with {tool}"
+
+msgid "Wine"
+msgstr "Wine"
+
+msgid "Die Installation liegt nicht in einem Wine-Prefix; der Startweg ist nicht erkennbar. Trage unter „Startbefehl anpassen …“ einen eigenen Befehl ein."
+msgstr "The installation is not inside a Wine prefix, so the way to start it cannot be detected. Enter your own command under “Customize start command …”."
+
+msgid "Battle.net wurde im Prefix nicht gefunden ({path}). Trage unter „Startbefehl anpassen …“ einen eigenen Befehl ein."
+msgstr "Battle.net was not found in the prefix ({path}). Enter your own command under “Customize start command …”."
+
+msgid "Lutris ({name})"
+msgstr "Lutris ({name})"
+
+msgid "Lutris startet den Eintrag so, wie er dort eingerichtet ist."
+msgstr "Lutris starts the entry as it is set up there."
+
+msgid "Bottles ({name})"
+msgstr "Bottles ({name})"
+
+msgid "umu ({name})"
+msgstr "umu ({name})"
+
+msgid "Wine ({path})"
+msgstr "Wine ({path})"
+
+msgid "Eigener Befehl"
+msgstr "Own command"
+
+msgid "Im Flatpak darf der Manager keine Programme außerhalb starten. Freigabe:\n{cmd}"
+msgstr "In the Flatpak the manager may not start programs outside the sandbox. To allow it:\n{cmd}"
+
+msgid "eigenen Befehl"
+msgstr "your own command"

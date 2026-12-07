@@ -22,6 +22,7 @@ from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango  # noqa: E402
 
 import wfa_core as core  # noqa: E402
 import wfa_health  # noqa: E402
+import wfa_launch  # noqa: E402
 from wfa_core import ApiError, Manager  # noqa: E402
 from wfa_i18n import N_, _, ngettext  # noqa: E402
 
@@ -506,6 +507,7 @@ class App:
         self.apply_expert()
         menu_btn.set_popup(menu)
         hb.pack_end(menu_btn)
+        hb.pack_end(self.build_launch_button())
         hb.show_all()
         self.update_subtitle()
         GLib.idle_add(lambda: (self.install_missing_bar(), False)[1])
@@ -725,6 +727,7 @@ class App:
         self.health, self.conflicts, self.conf_keys = {}, [], {}
         self.show_infobar(None)
         self.update_subtitle()
+        self.update_launch_button()
         self.render()
         self.rescan()
         if cur:
@@ -2865,6 +2868,176 @@ class App:
             message(self.win, _("Startmenü-Eintrag fehlgeschlagen"), str(e), Gtk.MessageType.ERROR)
             return
         message(self.win, _("Startmenü-Eintrag angelegt"), short_path(p))
+
+    # ------------------------------------------------------------ WoW starten
+    def build_launch_button(self):
+        """Kombi-Knopf: links Starten, rechts Pfeil mit der Startart (WoW direkt oder nur Battle.net-Launcher)."""
+        box = Gtk.Box(valign=Gtk.Align.CENTER)
+        box.get_style_context().add_class("linked")
+        self.launch_btn = Gtk.Button()
+        self.launch_btn.get_style_context().add_class("suggested-action")
+        inner = Gtk.Box(spacing=6)
+        inner.pack_start(Gtk.Image.new_from_icon_name("media-playback-start-symbolic", Gtk.IconSize.BUTTON), False, False, 0)
+        self.launch_label = Gtk.Label()
+        inner.pack_start(self.launch_label, False, False, 0)
+        self.launch_btn.add(inner)
+        self.launch_btn.connect("clicked", lambda *_a: self.on_launch())
+        self.launch_menu_btn = Gtk.MenuButton(tooltip_text=_("Startart wählen"))
+        self.launch_menu_btn.get_style_context().add_class("suggested-action")
+        self.launch_menu_btn.add(Gtk.Image.new_from_icon_name("pan-down-symbolic", Gtk.IconSize.BUTTON))
+        menu = Gtk.Menu()
+        grp = None
+        self._launch_items = {}
+        self._launch_lock = False
+        for target, label in (("wow", _("WoW direkt starten")), ("launcher", _("Battle.net-Launcher starten"))):
+            mi = Gtk.RadioMenuItem.new_with_label_from_widget(grp, label)
+            grp = grp or mi
+            mi.connect("activate", self.on_launch_item, target)
+            self._launch_items[target] = mi
+            menu.append(mi)
+        menu.append(Gtk.SeparatorMenuItem())
+        mi = Gtk.MenuItem(label=_("Startbefehl anpassen …"))
+        mi.connect("activate", self.on_launch_settings)
+        menu.append(mi)
+        menu.show_all()
+        self.launch_menu_btn.set_popup(menu)
+        box.pack_start(self.launch_btn, False, False, 0)
+        box.pack_start(self.launch_menu_btn, False, False, 0)
+        self.update_launch_button()
+        return box
+
+    def launch_target(self):
+        t = self.mgr.cfg["launch_target"]
+        return t if t in wfa_launch.TARGETS else "wow"
+
+    def update_launch_button(self):
+        target = self.launch_target()
+        self.launch_label.set_text(_("WoW starten") if target == "wow" else _("Battle.net starten"))
+        self._launch_lock = True
+        self._launch_items[target].set_active(True)
+        self._launch_lock = False
+        try:
+            plan = wfa_launch.plan_for(self.mgr.cfg, self.mgr.addons_dir, target)
+            how = _("Eigener Befehl") if plan.kind == "custom" else plan.label
+        except wfa_launch.LaunchError as e:
+            how = str(e)
+        first = (_("Startet WoW: Forever über Battle.net") if target == "wow"
+                 else _("Öffnet den Battle.net-Launcher"))
+        self.launch_btn.set_tooltip_text("{}\n{}".format(first, how))
+
+    def on_launch_item(self, mi, target):
+        if self._launch_lock:
+            return
+        if self.mgr.cfg["launch_target"] != target:
+            self.mgr.cfg["launch_target"] = target
+            self.mgr.cfg.save()
+        self.update_launch_button()
+        self.on_launch(target)
+
+    def _open_launch_uri(self, uri):
+        try:
+            Gio.AppInfo.launch_default_for_uri(uri, None)
+        except GLib.Error as e:
+            raise wfa_launch.LaunchError(_("Start fehlgeschlagen: {error}").format(error=e.message)) from e
+
+    def on_launch(self, target=None):
+        """WoW (bzw. den Battle.net-Launcher) zur aktiven Installation starten."""
+        target = target or self.launch_target()
+        try:
+            plan = wfa_launch.plan_for(self.mgr.cfg, self.mgr.addons_dir, target)
+        except wfa_launch.LaunchError as e:
+            if ask(self.win, _("Startweg nicht erkannt"), str(e), _("Startbefehl anpassen …")):
+                self.on_launch_settings()
+            return
+        if target == "wow" and self.mgr.wow_running():
+            message(self.win, _("WoW läuft bereits."))
+            return
+        log_path = self.mgr.paths.cache / "launch.log"
+        try:
+            proc = wfa_launch.run(plan, log_path, open_uri=self._open_launch_uri if core.in_flatpak() else None)
+        except wfa_launch.LaunchError as e:
+            message(self.win, _("Start fehlgeschlagen"), str(e), Gtk.MessageType.ERROR)
+            return
+        if plan.note:
+            self.log(plan.note)
+        self.log((_("Starte WoW über {how} …") if target == "wow" else _("Starte Battle.net über {how} …"))
+                 .format(how=plan.label))
+        self.launch_btn.set_sensitive(False)   # kein Doppelstart, solange Battle.net hochfaehrt
+        self.launch_menu_btn.set_sensitive(False)
+        GLib.timeout_add_seconds(8, lambda: (self.launch_btn.set_sensitive(True), self.launch_menu_btn.set_sensitive(True),
+                                             False)[-1])
+        if proc is not None:
+            GLib.timeout_add_seconds(5, self._check_launch, proc, plan, log_path)
+
+    def _check_launch(self, proc, plan, log_path):
+        rc = proc.poll()
+        if rc not in (None, 0):
+            tail = wfa_launch.log_tail(log_path)
+            self.log(_("Start fehlgeschlagen (Exit-Code {code}): {cmd}").format(code=rc, cmd=plan.display()))
+            d = make_dialog(_("Start fehlgeschlagen"), self.win, 640, 360)
+            add_button(d, _("Startbefehl anpassen …"), Gtk.ResponseType.APPLY)
+            add_button(d, _("Schließen"), Gtk.ResponseType.CLOSE, suggested=True)
+            box = d.get_content_area()
+            box.pack_start(Gtk.Label(xalign=0, wrap=True, label=_(
+                "Der Start brach mit Exit-Code {code} ab. Letzte Ausgaben (vollständig in {path}):").format(
+                    code=rc, path=short_path(log_path))), False, False, 0)
+            box.pack_start(text_view_scroller(tail or "–", 600, 220), True, True, 0)
+            d.show_all()
+            r = d.run()
+            d.destroy()
+            if r == Gtk.ResponseType.APPLY:
+                self.on_launch_settings()
+        return False
+
+    def on_launch_settings(self, *_a):
+        """Erkannten Startweg zeigen; eigener Befehl je Installation (leer = erkannter Weg)."""
+        key = str(self.mgr.addons_dir or "")
+        if not key:
+            message(self.win, _("Keine Installation gewählt."))
+            return
+        own = dict((self.mgr.cfg["launch_cmds"] or {}).get(key) or {})
+        d = make_dialog(_("Startbefehl"), self.win, 680, -1)
+        d.set_resizable(False)
+        add_button(d, _("Abbrechen"), Gtk.ResponseType.CANCEL)
+        add_button(d, _("Speichern"), Gtk.ResponseType.OK, suggested=True)
+        box = d.get_content_area()
+        box.pack_start(Gtk.Label(xalign=0, wrap=True, width_chars=80, max_width_chars=80, label=_(
+            "Der Manager erkennt den Startweg aus dem Ordner der Installation (Steam/Proton, Lutris, Bottles, Wine). "
+            "Klappt das nicht, trage einen eigenen Befehl ein; er läuft über die Shell. Leer lassen = erkannter Weg.")),
+            False, False, 0)
+        entries = {}
+        for target, title in (("wow", _("WoW starten")), ("launcher", _("Battle.net-Launcher starten"))):
+            lbl = Gtk.Label(xalign=0, use_markup=True)
+            lbl.set_markup("<b>{}</b>".format(GLib.markup_escape_text(title)))
+            box.pack_start(lbl, False, False, 0)
+            try:
+                plan = wfa_launch.detect(key, target)
+                found = "{}: {}".format(plan.label, plan.display())
+                if plan.note:
+                    found += "\n" + plan.note
+            except wfa_launch.LaunchError as e:
+                found = str(e)
+            det = Gtk.Label(xalign=0, wrap=True, selectable=True, width_chars=80, max_width_chars=80,
+                            label=_("Erkannt: {how}").format(how=found))
+            det.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
+            det.get_style_context().add_class("wfa-dim")
+            box.pack_start(det, False, False, 0)
+            e = Gtk.Entry(text=own.get(target, ""), placeholder_text=_("Eigener Befehl (leer = erkannter Weg)"))
+            box.pack_start(e, False, False, 0)
+            entries[target] = e
+        d.show_all()
+        r = d.run()
+        if r == Gtk.ResponseType.OK:
+            new = {t: e.get_text().strip() for t, e in entries.items() if e.get_text().strip()}
+            cmds = dict(self.mgr.cfg["launch_cmds"] or {})
+            if new:
+                cmds[key] = new
+            else:
+                cmds.pop(key, None)
+            self.mgr.cfg["launch_cmds"] = cmds
+            self.mgr.cfg.save()
+            self.update_launch_button()
+        d.destroy()
 
     def on_changelog(self, *_a):
         """Changelog des Managers (CHANGELOG.md) mit einfacher Markdown-Darstellung."""
