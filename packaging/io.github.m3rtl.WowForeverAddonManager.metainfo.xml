@@ -76,6 +76,11 @@
   </supports>
 
   <releases>
+    <release version="0.8.1" date="2026-12-12">
+      <description>
+        <p>The addon list appears right after reading the AddOns folder, before the online check finishes. The "Play WoW" split button looks like one button in both themes. New experimental start option that runs Wow.exe without Battle.net.</p>
+      </description>
+    </release>
     <release version="0.8.0" date="2026-12-12">
       <description>
         <p>Faster: the update check reuses open connections and requests compressed answers (about two to four times as fast), "Update all" downloads up to three packages at once, snapshots are packed about four times as fast, and leftover temporary folders and old browser images are cleaned from the cache.</p>

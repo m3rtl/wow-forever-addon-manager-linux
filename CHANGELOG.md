@@ -2,6 +2,17 @@
 
 Alle nennenswerten Änderungen am WoW: Forever Addon-Manager. Die Abschnitte dienen zugleich als Text der GitHub-Releases.
 
+## 0.8.1 – 2026-12-12
+
+### Neu
+
+- **WoW ohne Battle.net starten (experimentell)**: Neue Startart im Pfeil-Menü des Start-Knopfs (und `--launch game`). Sie startet `_forever_/Wow.exe` direkt im selben Prefix, ohne Battle.net. Ob der Client ohne Battle.net-Anmeldung bis zur Charakterauswahl kommt, entscheidet Blizzard; klappt es nicht, zurück auf „WoW direkt starten“ stellen. Tipp für den normalen Weg: In Battle.net unter Einstellungen → „Beim Spielstart“ die Option zum vollständigen Beenden wählen, dann schließt sich der Launcher, sobald WoW läuft.
+
+### Geändert
+
+- **Schnellerer Start**: Die Addon-Liste erscheint direkt nach dem Einlesen des AddOns-Ordners; die Spalten „Verfügbar“ und „Status“ füllt die Online-Prüfung danach („Prüfe …“).
+- **Start-Knopf**: „WoW starten“ und der Pfeil daneben sehen in beiden Themes wie ein zusammengehöriger Knopf aus (dezente Trennlinie statt Lücke bzw. dunkler Kante).
+
 ## 0.8.0 – 2026-12-12
 
 ### Geändert
