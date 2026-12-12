@@ -2,6 +2,15 @@
 
 Alle nennenswerten Änderungen am WoW: Forever Addon-Manager. Die Abschnitte dienen zugleich als Text der GitHub-Releases.
 
+## 0.8.0 – 2026-12-12
+
+### Geändert
+
+- **Schnellere Update-Prüfung**: Anfragen an CurseForge und GitHub nutzen offene Verbindungen weiter, statt für jede Anfrage eine neue verschlüsselte Verbindung aufzubauen, und die Antworten kommen komprimiert (rund 85 % weniger Daten). Die Prüfung ist dadurch etwa zwei- bis viermal so schnell. Mit eingestelltem Proxy bleibt alles beim bisherigen Weg.
+- **Mehrere Downloads gleichzeitig**: „Alle aktualisieren“, Mehrfachinstallation und Addon-Listen laden bis zu drei Pakete parallel (auch `--update` und `--import` auf der Kommandozeile). Die Fortschrittsleiste zeigt den Gesamtfortschritt und wie viele Downloads gerade gleichzeitig laufen; „Abbrechen“ stoppt alle.
+- **Schnellere Schnappschüsse**: Gesamtstände werden mit schnellerer Kompression gepackt, etwa viermal so schnell bei rund 5 % größeren Archiven.
+- **Cache wird aufgeräumt**: Übrig gebliebene Entpack-Ordner abgebrochener Downloads (älter als ein Tag) werden beim Start entfernt, ebenso Vorschaubilder des Addon-Browsers, die 90 Tage nicht gebraucht wurden; der Bild-Cache bleibt unter 100 MB.
+
 ## 0.7.0 – 2026-12-07
 
 ### Neu
