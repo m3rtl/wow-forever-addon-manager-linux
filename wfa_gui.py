@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import copy
 import ctypes
 import json
 import os
@@ -148,6 +149,32 @@ def register_fonts():
             fc.FcConfigAppFontAddFile(None, str(f).encode())
     except Exception:  # noqa: BLE001
         pass
+
+
+# Gilt in beiden Themes: Start-Knopf und Pfeil wirken wie ein Knopf (dezente Trennlinie statt Rahmen dazwischen)
+BASE_CSS = """
+.wfa-split > button { margin-left: 0; margin-right: 0; }
+.wfa-split > button:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; border-right-width: 0;
+    box-shadow: none; }
+.wfa-split > button:last-child { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left-width: 0;
+    box-shadow: inset 1px 0 alpha(currentColor, 0.18); padding-left: 6px; padding-right: 6px; }
+"""
+BASE = {"provider": None}
+
+
+def apply_base_css():
+    scr = Gdk.Screen.get_default()
+    if scr is None or BASE["provider"] is not None:
+        return
+    prov = Gtk.CssProvider()
+    try:
+        prov.load_from_data(BASE_CSS.encode())
+    except GLib.Error as e:
+        print(f"CSS nicht ladbar: {e}", file=sys.stderr)
+        return
+    # eine Stufe ueber dem klassischen Theme, sonst gewinnt dessen "button { border: … }"
+    Gtk.StyleContext.add_provider_for_screen(scr, prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
+    BASE["provider"] = prov
 
 
 def apply_theme(on):
@@ -425,6 +452,7 @@ class App:
         self.rows = {}
         self._busy = 0
         self.ready = False
+        self._prelim = False         # Liste zeigt nur den lokalen Scan, die Online-Prüfung läuft noch
         self.exit_code = 0
         self.background = None
         self.log_win = None
@@ -780,6 +808,8 @@ class App:
             s += " · " + _("{n} verwaist").format(n=aband)
         if self.conflicts:
             s += " · " + ngettext("1 Konflikt", "{n} Konflikte", len(self.conflicts)).format(n=len(self.conflicts))
+        if self._prelim:
+            s = "{} · {}".format(ngettext("1 Addon", "{n} Addons", n).format(n=n), _("Prüfe …"))
         self.summary_label.set_markup("<b>{}</b>".format(GLib.markup_escape_text(s if self.ready or n else _("Prüfe …"))))
 
     def update_actions(self):
@@ -1010,6 +1040,8 @@ class App:
             stext, scolor, sset, weight, style = _("✓ aktuell"), GREEN, True, 400, 0
         elif p.status in (core.HELD, core.SKIPPED):
             stext, scolor, sset, weight, style = _(p.status), GREY, True, 400, 2
+        elif self._prelim and p.status == core.UNCHECKED:
+            stext, scolor, sset, weight, style = _("Prüfe …"), GREY, True, 400, 2
         else:
             stext, scolor, sset, weight, style = _(p.status), STATUS_COLOR.get(p.status, GREY), p.status in STATUS_COLOR, 400, 0
         fcolor = {"ok": GREEN, "veraltet": ORANGE, "nein": RED}.get(p.forever)
@@ -1096,6 +1128,15 @@ class App:
         for c in conflicts:
             for k in c.keys:
                 self.conf_keys.setdefault(k, []).append(c)
+
+    def show_scanned(self, pkgs):
+        """Lokal gescannte Pakete anzeigen, solange die Online-Prüfung läuft (nur, wenn die Liste noch leer ist)."""
+        if self.pkgs or not pkgs or not self.busy:
+            return False
+        self._prelim = True
+        self.pkgs = pkgs
+        self.render()
+        return False
 
     def render(self, marked=()):
         self.store.clear()
@@ -1187,6 +1228,9 @@ class App:
 
         def work():
             pkgs = self.mgr.scan()
+            if not self.pkgs:
+                # Erste Anzeige: die Liste schon vor der Online-Prüfung zeigen (Kopien, check() ändert pkgs weiter)
+                GLib.idle_add(self.show_scanned, [copy.copy(p) for p in pkgs])
             self.mgr.check(pkgs, lambda d, t, s: GLib.idle_add(self.status_label.set_text, _("Prüfe … {done}/{total} {name}").format(done=d, total=t, name=s)))
             try:
                 health = wfa_health.assess(pkgs, self.mgr.cfg, self.mgr.client_interface)
@@ -1197,6 +1241,7 @@ class App:
             return pkgs, health, conf, self.read_disabled()
 
         def done(res, err):
+            self._prelim = False
             if res is not None:
                 res, health, conf, self.disabled = res
                 self.update_health(res, health, conf)
@@ -1208,7 +1253,7 @@ class App:
                 self.status_label.set_text(self._last_log)
             else:
                 self.ready = True
-                self.update_info()
+                self.render()
                 self.status_label.set_text(err_text(err))
             if res is not None:
                 for fn in list(self.listeners):
@@ -2904,6 +2949,7 @@ class App:
         """Kombi-Knopf: links Starten, rechts Pfeil mit der Startart (WoW direkt oder nur Battle.net-Launcher)."""
         box = Gtk.Box(valign=Gtk.Align.CENTER)
         box.get_style_context().add_class("linked")
+        box.get_style_context().add_class("wfa-split")
         self.launch_btn = Gtk.Button()
         self.launch_btn.get_style_context().add_class("suggested-action")
         inner = Gtk.Box(spacing=6)
@@ -2919,7 +2965,8 @@ class App:
         grp = None
         self._launch_items = {}
         self._launch_lock = False
-        for target, label in (("wow", _("WoW direkt starten")), ("launcher", _("Battle.net-Launcher starten"))):
+        for target, label in (("wow", _("WoW direkt starten")), ("game", _("WoW ohne Battle.net starten (experimentell)")),
+                              ("launcher", _("Battle.net-Launcher starten"))):
             mi = Gtk.RadioMenuItem.new_with_label_from_widget(grp, label)
             grp = grp or mi
             mi.connect("activate", self.on_launch_item, target)
@@ -2942,7 +2989,7 @@ class App:
 
     def update_launch_button(self):
         target = self.launch_target()
-        self.launch_label.set_text(_("WoW starten") if target == "wow" else _("Battle.net starten"))
+        self.launch_label.set_text(_("Battle.net starten") if target == "launcher" else _("WoW starten"))
         self._launch_lock = True
         self._launch_items[target].set_active(True)
         self._launch_lock = False
@@ -2951,8 +2998,10 @@ class App:
             how = _("Eigener Befehl") if plan.kind == "custom" else plan.label
         except wfa_launch.LaunchError as e:
             how = str(e)
-        first = (_("Startet WoW: Forever über Battle.net") if target == "wow"
-                 else _("Öffnet den Battle.net-Launcher"))
+        first = {"wow": _("Startet WoW: Forever über Battle.net"),
+                 "game": _("Startet Wow.exe direkt, ohne Battle.net (experimentell: meist verlangt Blizzard "
+                           "die Anmeldung über Battle.net)"),
+                 "launcher": _("Öffnet den Battle.net-Launcher")}[target]
         self.launch_btn.set_tooltip_text("{}\n{}".format(first, how))
 
     def on_launch_item(self, mi, target):
@@ -2979,7 +3028,7 @@ class App:
             if ask(self.win, _("Startweg nicht erkannt"), str(e), _("Startbefehl anpassen …")):
                 self.on_launch_settings()
             return
-        if target == "wow" and self.mgr.wow_running():
+        if target != "launcher" and self.mgr.wow_running():
             message(self.win, _("WoW läuft bereits."))
             return
         log_path = self.mgr.paths.cache / "launch.log"
@@ -2990,7 +3039,7 @@ class App:
             return
         if plan.note:
             self.log(plan.note)
-        self.log((_("Starte WoW über {how} …") if target == "wow" else _("Starte Battle.net über {how} …"))
+        self.log((_("Starte Battle.net über {how} …") if target == "launcher" else _("Starte WoW über {how} …"))
                  .format(how=plan.label))
         self.launch_btn.set_sensitive(False)   # kein Doppelstart, solange Battle.net hochfaehrt
         self.launch_menu_btn.set_sensitive(False)
@@ -3036,7 +3085,8 @@ class App:
             "Klappt das nicht, trage einen eigenen Befehl ein; er läuft über die Shell. Leer lassen = erkannter Weg.")),
             False, False, 0)
         entries = {}
-        for target, title in (("wow", _("WoW starten")), ("launcher", _("Battle.net-Launcher starten"))):
+        for target, title in (("wow", _("WoW starten")), ("game", _("WoW ohne Battle.net starten (experimentell)")),
+                              ("launcher", _("Battle.net-Launcher starten"))):
             lbl = Gtk.Label(xalign=0, use_markup=True)
             lbl.set_markup("<b>{}</b>".format(GLib.markup_escape_text(title)))
             box.pack_start(lbl, False, False, 0)
@@ -3398,6 +3448,7 @@ def main(argv):
     mgr = Manager(log=lambda s: holder["app"].log(s) if "app" in holder else None,
                   progress=lambda **kw: holder["app"].on_progress(**kw) if "app" in holder else None)
     register_fonts()
+    apply_base_css()
     apply_theme(mgr.cfg["classic_theme"])
     state = {"code": 0}
 

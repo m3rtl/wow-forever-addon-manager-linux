@@ -3998,8 +3998,8 @@ msgstr "Starting WoW via {how} …"
 msgid "Starte Battle.net über {how} …"
 msgstr "Starting Battle.net via {how} …"
 
-msgid "WoW über Battle.net starten (launcher: nur den Battle.net-Launcher); mit --update erst nach dem Update"
-msgstr "start WoW via Battle.net (launcher: only open the Battle.net launcher); with --update after the update"
+msgid "WoW über Battle.net starten (launcher: nur den Battle.net-Launcher; game: Wow.exe ohne Battle.net, experimentell); mit --update erst nach dem Update"
+msgstr "start WoW via Battle.net (launcher: only open the Battle.net launcher; game: Wow.exe without Battle.net, experimental); with --update after the update"
 
 msgid "--launch und --run passen nicht zusammen"
 msgstr "--launch and --run cannot be combined"
@@ -4097,3 +4097,23 @@ msgstr "your own command"
 #: wfa_gui.py
 msgid "+{count} gleichzeitig"
 msgstr "+{count} at the same time"
+
+#: wfa_gui.py
+msgid "WoW ohne Battle.net starten (experimentell)"
+msgstr "Start WoW without Battle.net (experimental)"
+
+#: wfa_gui.py
+msgid "Startet Wow.exe direkt, ohne Battle.net (experimentell: meist verlangt Blizzard die Anmeldung über Battle.net)"
+msgstr "Starts Wow.exe directly, without Battle.net (experimental: Blizzard usually requires logging in through Battle.net)"
+
+#: wfa_launch.py
+msgid "Proton dieses Prefixes nicht gefunden; ohne Battle.net lässt sich WoW so nicht starten."
+msgstr "Proton for this prefix not found; WoW cannot be started without Battle.net this way."
+
+#: wfa_launch.py
+msgid "Wow.exe wurde im Ordner _forever_ nicht gefunden."
+msgstr "Wow.exe was not found in the _forever_ folder."
+
+#: wfa_launch.py
+msgid "Die Wine-Version des Lutris-Eintrags ist nicht erkennbar. Trage unter „Startbefehl anpassen …“ einen eigenen Befehl ein."
+msgstr "The Wine version of the Lutris entry cannot be determined. Enter your own command under “Customize start command …”."

@@ -208,7 +208,7 @@ SCHEMA = {
     "addon_sets": (dict, {}),            # Name -> {"folders": [...], "created": ISO-Zeit}
     "stale_days": (int, 180),            # ohne neue Datei seit so vielen Tagen gilt ein Addon als verwaist
     "browse": (dict, {}),                # Dialog „Neues Addon“: Sortierung, Filter, Detailbereich
-    "launch_target": (str, "wow"),       # Start-Knopf: wow (Spiel ueber Battle.net) oder launcher (nur Battle.net)
+    "launch_target": (str, "wow"),       # Start-Knopf: wow (Spiel ueber Battle.net), game (Wow.exe ohne Battle.net) oder launcher
     "launch_cmds": (dict, {}),           # AddOns-Ordner -> {"wow": Befehl, "launcher": Befehl}; leer = erkannt
 }
 

@@ -1,7 +1,9 @@
 """WoW starten: Startweg zur Installation erkennen (Steam/Proton, Lutris, Bottles, Wine) und ausfuehren.
 
-Zwei Ziele: "wow" startet das Spiel ueber Battle.net direkt (Battle.net.exe --exec="launch WoWF"; laeuft
-Battle.net schon, reicht es den Befehl an die laufende Instanz weiter), "launcher" oeffnet nur den Battle.net-Launcher.
+Drei Ziele: "wow" startet das Spiel ueber Battle.net direkt (Battle.net.exe --exec="launch WoWF"; laeuft
+Battle.net schon, reicht es den Befehl an die laufende Instanz weiter), "launcher" oeffnet nur den Battle.net-Launcher,
+"game" startet _forever_/Wow.exe ohne Battle.net (experimentell: ob der Client ohne Battle.net-Anmeldung startet,
+entscheidet Blizzard).
 """
 from __future__ import annotations
 
@@ -21,13 +23,13 @@ from wfa_i18n import _
 
 PRODUCT = "WoWF"                       # Battle.net-Produktcode von WoW: Forever (Spiel-UID "wowf")
 EXEC_ARG = f'--exec=launch {PRODUCT}'  # als ein argv-Element; Battle.net liest --exec="launch WoWF"
-TARGETS = ("wow", "launcher")
+TARGETS = ("wow", "launcher", "game")
 SHORTCUT_FLAG = 0x02000000             # Steam: Spiel-ID eines Nicht-Steam-Spiels = (AppID << 32) | Flag
 
 
 @dataclass
 class LaunchPlan:
-    target: str                  # wow | launcher
+    target: str                  # wow | launcher | game
     kind: str                    # steam | proton | lutris | bottles | wine | custom
     label: str                   # Anzeige, z. B. "Steam (GE-Proton11-7)"
     argv: list[str] = field(default_factory=list)
@@ -80,6 +82,15 @@ def _ci(base, *names):
                 pass
         cur = nxt
     return cur
+
+
+def game_exe(addons_dir):
+    """_forever_/Wow.exe der Installation oder None."""
+    root = wow_root(addons_dir)
+    if root is None:
+        return None
+    exe = _ci(root, "_forever_", "Wow.exe")
+    return exe if exe.is_file() else None
 
 
 def battlenet_dir(dc):
@@ -298,7 +309,12 @@ def runtime_entry(tool, roots=None):
     return None
 
 
-def _steam_plan(target, compat, appid, bnet, roots):
+def _steam_plan(target, compat, appid, bnet, roots, game=None):
+    tool = proton_tool(compat, appid, roots)
+    if target == "game":
+        if tool is None:
+            raise LaunchError(_("Proton dieses Prefixes nicht gefunden; ohne Battle.net lässt sich WoW so nicht starten."))
+        return _proton_plan(target, compat, appid, roots, tool, game, [])
     sc = steam_shortcut(appid, roots)
     launcher_plan = LaunchPlan(target, "steam", _("Steam"), uri=steam_rungame_uri(appid, sc is not None))
     if target == "launcher":
@@ -306,23 +322,25 @@ def _steam_plan(target, compat, appid, bnet, roots):
     if bnet is None or not (bnet / "Battle.net.exe").is_file():
         launcher_plan.note = _("Battle.net.exe nicht gefunden; der Steam-Eintrag wird gestartet.")
         return launcher_plan
-    tool = proton_tool(compat, appid, roots)
     if tool is None:
         launcher_plan.note = _("Proton dieses Prefixes nicht gefunden; der Steam-Eintrag wird gestartet "
                                "(dort „Spielen“ drücken).")
         return launcher_plan
+    return _proton_plan(target, compat, appid, roots, tool, bnet / "Battle.net.exe", [EXEC_ARG])
+
+
+def _proton_plan(target, compat, appid, roots, tool, exe, args):
     root = roots[0] if roots else None
     env = {"STEAM_COMPAT_DATA_PATH": str(compat),
            "STEAM_COMPAT_CLIENT_INSTALL_PATH": str(root or Path.home() / ".local/share/Steam"),
-           "STEAM_COMPAT_INSTALL_PATH": str(bnet), "SteamAppId": str(appid), "SteamGameId": str(appid),
+           "STEAM_COMPAT_INSTALL_PATH": str(exe.parent), "SteamAppId": str(appid), "SteamGameId": str(appid),
            "STEAM_COMPAT_APP_ID": str(appid)}
-    exe = ["Battle.net.exe"] + ([EXEC_ARG] if target == "wow" else [])
     # "run" statt "waitforexitandrun": laeuft Battle.net schon, wartet das sonst auf dessen Ende
-    argv = [str(tool / "proton"), "run", str(bnet / exe[0])] + exe[1:]
+    argv = [str(tool / "proton"), "run", str(exe)] + list(args)
     ep = runtime_entry(tool, roots)
     if ep is not None:
         argv = [str(ep), "--verb=run", "--"] + argv
-    return LaunchPlan(target, "proton", _("Steam-Prefix mit {tool}").format(tool=tool.name), argv, env, str(bnet))
+    return LaunchPlan(target, "proton", _("Steam-Prefix mit {tool}").format(tool=tool.name), argv, env, str(exe.parent))
 
 
 # ---------------------------------------------------------------- Lutris, Bottles, Wine
@@ -366,11 +384,14 @@ def _lutris_wine(configpath):
     return None
 
 
-def _wine_plan(target, prefix, bnet, wine=None, label=None):
-    exe = bnet / ("Battle.net.exe" if (bnet / "Battle.net.exe").is_file() else "Battle.net Launcher.exe")
+def _wine_plan(target, prefix, bnet, wine=None, label=None, game=None):
+    if target == "game":
+        exe, args = game, []
+    else:
+        exe = bnet / ("Battle.net.exe" if (bnet / "Battle.net.exe").is_file() else "Battle.net Launcher.exe")
+        args = [EXEC_ARG] if target == "wow" and exe.name == "Battle.net.exe" else []
     wine = str(wine) if wine else shutil.which("wine") or "wine"
-    argv = [wine, str(exe)] + ([EXEC_ARG] if target == "wow" and exe.name == "Battle.net.exe" else [])
-    return LaunchPlan(target, "wine", label or _("Wine"), argv, {"WINEPREFIX": str(prefix)}, str(bnet))
+    return LaunchPlan(target, "wine", label or _("Wine"), [wine, str(exe)] + args, {"WINEPREFIX": str(prefix)}, str(exe.parent))
 
 
 def detect(addons_dir, target="wow", roots=None):
@@ -381,13 +402,18 @@ def detect(addons_dir, target="wow", roots=None):
         raise LaunchError(_("Keine Installation gewählt."))
     dc = drive_c(addons_dir)
     bnet = battlenet_dir(dc) if dc else None
+    game = None
+    if target == "game":
+        game = game_exe(addons_dir)
+        if game is None:
+            raise LaunchError(_("Wow.exe wurde im Ordner _forever_ nicht gefunden."))
     compat, appid = steam_compat(addons_dir)
     if compat is not None:
-        return _steam_plan(target, compat, appid, bnet, roots if roots is not None else _steam_roots())
+        return _steam_plan(target, compat, appid, bnet, roots if roots is not None else _steam_roots(), game)
     if dc is None:
         raise LaunchError(_("Die Installation liegt nicht in einem Wine-Prefix; der Startweg ist nicht erkennbar. "
                             "Trage unter „Startbefehl anpassen …“ einen eigenen Befehl ein."))
-    if bnet is None:
+    if bnet is None and target != "game":
         raise LaunchError(_("Battle.net wurde im Prefix nicht gefunden ({path}). Trage unter „Startbefehl "
                             "anpassen …“ einen eigenen Befehl ein.").format(path=dc.parent))
     prefix = dc.parent
@@ -396,14 +422,20 @@ def detect(addons_dir, target="wow", roots=None):
     if g is not None:
         wine = _lutris_wine(g["configpath"]) if g.get("configpath") else None
         if wine is not None:
-            return _wine_plan(target, prefix, bnet, wine, _("Lutris ({name})").format(name=g["name"]))
+            return _wine_plan(target, prefix, bnet, wine, _("Lutris ({name})").format(name=g["name"]), game)
+        if target == "game":
+            raise LaunchError(_("Die Wine-Version des Lutris-Eintrags ist nicht erkennbar. Trage unter „Startbefehl "
+                                "anpassen …“ einen eigenen Befehl ein."))
         return LaunchPlan(target, "lutris", _("Lutris ({name})").format(name=g["name"]),
                           ["lutris", f"lutris:rungameid/{g['id']}"],
                           note=_("Lutris startet den Eintrag so, wie er dort eingerichtet ist."))
     if "/bottles/bottles/" in low:
-        exe = bnet / ("Battle.net.exe" if target == "wow" and (bnet / "Battle.net.exe").is_file()
-                      else "Battle.net Launcher.exe")
-        args = ["-a", f'--exec="launch {PRODUCT}"'] if target == "wow" and exe.name == "Battle.net.exe" else []
+        if target == "game":
+            exe, args = game, []
+        else:
+            exe = bnet / ("Battle.net.exe" if target == "wow" and (bnet / "Battle.net.exe").is_file()
+                          else "Battle.net Launcher.exe")
+            args = ["-a", f'--exec="launch {PRODUCT}"'] if target == "wow" and exe.name == "Battle.net.exe" else []
         if "com.usebottles.bottles" in low:
             base = ["flatpak", "run", "--command=bottles-cli", "com.usebottles.bottles"]
         else:
@@ -412,10 +444,10 @@ def detect(addons_dir, target="wow", roots=None):
                           base + ["run", "-b", prefix.name, "-e", str(exe)] + args)
     umu = shutil.which("umu-run")
     if umu and ("/heroic/" in low or "/umu/" in low or "/faugus/" in low):
-        p = _wine_plan(target, prefix, bnet, umu, _("umu ({name})").format(name=prefix.name))
+        p = _wine_plan(target, prefix, bnet, umu, _("umu ({name})").format(name=prefix.name), game)
         p.env["GAMEID"] = "umu-0"
         return p
-    return _wine_plan(target, prefix, bnet, label=_("Wine ({path})").format(path=prefix))
+    return _wine_plan(target, prefix, bnet, label=_("Wine ({path})").format(path=prefix), game=game)
 
 
 def custom_plan(target, cmd):

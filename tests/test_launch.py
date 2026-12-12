@@ -108,6 +108,38 @@ class SteamTest(LaunchCase):
         self.assertIn("STEAM_COMPAT_DATA_PATH=", line)
 
 
+class GameTargetTest(LaunchCase):
+    """Startart „game“: Wow.exe direkt, ohne Battle.net."""
+    def test_steam_game_via_proton(self):
+        tool = self.add_tool()
+        write(self.compat / "config_info", f"GE-Proton11-7\n{tool}/files/share/fonts/\n")
+        exe = write(self.addons.parent.parent / "Wow.exe", "x")
+        p = self.detect("game")
+        self.assertEqual(p.kind, "proton")
+        self.assertEqual(p.argv[-3:], [str(tool / "proton"), "run", str(exe)])
+        self.assertEqual(p.env["STEAM_COMPAT_INSTALL_PATH"], str(exe.parent))
+        self.assertEqual(p.cwd, str(exe.parent))
+        self.assertNotIn("--exec=launch WoWF", p.argv)
+
+    def test_steam_game_without_proton_is_error(self):
+        write(self.addons.parent.parent / "Wow.exe", "x")
+        with self.assertRaises(L.LaunchError):
+            self.detect("game")
+
+    def test_missing_wow_exe_is_error(self):
+        self.add_tool()
+        with self.assertRaises(L.LaunchError):
+            self.detect("game")
+
+    def test_wine_game_needs_no_battlenet(self):
+        pfx = self.tmp / "home" / ".wine"
+        addons = pfx / "drive_c" / "Program Files (x86)" / "World of Warcraft" / "_forever_" / "Interface" / "AddOns"
+        addons.mkdir(parents=True)
+        exe = write(addons.parent.parent / "WOW.EXE", "x")    # Schreibweise egal
+        p = L.detect(addons, "game", roots=[])
+        self.assertEqual((p.kind, p.argv[-1], p.env), ("wine", str(exe), {"WINEPREFIX": str(pfx)}))
+
+
 class WineTest(OfflineCase):
     def test_plain_wine_prefix(self):
         pfx = self.tmp / "home" / ".wine"
