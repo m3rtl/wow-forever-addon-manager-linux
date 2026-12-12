@@ -437,8 +437,11 @@ class App:
         self._quitting = False
         self._last_log = ""
         self._asking = False
-        self._prog = None            # letztes Download-Ereignis (aus dem Worker), siehe on_progress
-        self._prog_ctx = None        # (Index, Anzahl) des gerade geplanten Pakets
+        self._prog_lock = threading.Lock()
+        self._prog_items = {}        # Index des Pakets in plan_all -> letztes Download-Ereignis, siehe on_progress
+        self._prog_total = 0         # Pakete im laufenden plan_all
+        self._prog_finished = 0      # davon fertig (geladen oder gescheitert)
+        self._prog_tls = threading.local()   # .idx: Paket, das der Worker-Thread gerade laedt
         self._prog_pending = False
         self._prog_tick = None
         self._prog_speed = None      # (Schluessel, t0, Bytes0) fuer die Geschwindigkeit
@@ -857,10 +860,14 @@ class App:
 
     # ------------------------------------------------------------ Download-Fortschritt
     def on_progress(self, **ev):
-        """Aus dem Worker-Thread (Manager.progress). Bündelt die Ereignisse zu höchstens einem idle-Aufruf."""
-        ev["ctx"] = self._prog_ctx
+        """Aus einem Worker-Thread (Manager.progress). Bündelt die Ereignisse zu höchstens einem idle-Aufruf."""
         ev["t"] = time.monotonic()
-        self._prog = ev
+        idx = getattr(self._prog_tls, "idx", None)
+        with self._prog_lock:
+            self._prog_items[-1 if idx is None else idx] = ev
+        self._queue_progress()
+
+    def _queue_progress(self):
         if not self._prog_pending:
             self._prog_pending = True
             GLib.idle_add(self._progress_idle)
@@ -870,14 +877,31 @@ class App:
         self.render_progress()
         return False
 
+    @staticmethod
+    def _item_fraction(ev):
+        """Anteil eines einzelnen Downloads (0..1) oder None, solange die Größe unbekannt ist."""
+        state = ev.get("state")
+        if state == "verify":
+            return 1.0
+        if state == "download":
+            total = ev.get("total")
+            return (ev.get("done") or 0) / total if total else None
+        return 0.0
+
     def render_progress(self):
-        ev = self._prog
-        if ev is None or not self.busy:
+        with self._prog_lock:
+            items, n, finished = dict(self._prog_items), max(self._prog_total, 1), self._prog_finished
+        if not items or not self.busy:
             return
         now = time.monotonic()
-        i, n = ev.get("ctx") or (0, 1)
+        # Mehrere Pakete laden gleichzeitig: angezeigt wird eines mit Problem, sonst das zuerst begonnene
+        i = min(items, key=lambda k: (items[k].get("state") not in ("retry", "fallback"), k))
+        ev = items[i]
+        i = max(i, 0)
         name = ev.get("name") or _("Download")
         head = "{name} ({i}/{n})".format(name=name, i=i + 1, n=n) if n > 1 else name
+        if len(items) > 1:
+            head += " · " + _("+{count} gleichzeitig").format(count=len(items) - 1)
         state, frac = ev.get("state"), None
         if state == "download":
             done, total = ev.get("done") or 0, ev.get("total")
@@ -909,10 +933,11 @@ class App:
             return
         if self.mgr.dl_cancel.is_set():
             text = _("Breche ab …")
-        if frac is None and state == "download":
+        if frac is None and state == "download" and n == 1:
             self.prog_bar.pulse()
         else:
-            self.prog_bar.set_fraction(max(0.0, min(1.0, (i + (frac or 0.0)) / max(n, 1))))
+            overall = finished + sum(self._item_fraction(e) or 0.0 for e in items.values())
+            self.prog_bar.set_fraction(max(0.0, min(1.0, overall / n)))
         self.prog_bar.set_text(text)
         self.prog_bar.set_tooltip_text(text)
         if not self.prog_box.get_visible():
@@ -930,7 +955,8 @@ class App:
         return True
 
     def hide_progress(self):
-        self._prog = None
+        with self._prog_lock:
+            self._prog_items = {}
         self._prog_speed = None
         self.prog_box.hide()
         self.prog_bar.set_fraction(0.0)
@@ -1636,22 +1662,26 @@ class App:
         self.bg(lambda: [self.mgr.plan_uninstall(p) for p in sel], planned, _("Prüfe Abhängigkeiten …"))
 
     def plan_all(self, planners):
-        """Im Worker: plant (laedt) alle Pakete nacheinander; nach _("Abbrechen") werden die restlichen übersprungen."""
-        plans, errs = [], []
+        """Im Worker: plant (laedt) die Pakete, bis zu core.DL_PARALLEL gleichzeitig; nach „Abbrechen“ werden die
+        noch nicht begonnenen übersprungen."""
         self.mgr.dl_cancel.clear()
+        with self._prog_lock:
+            self._prog_items, self._prog_total, self._prog_finished = {}, len(planners), 0
+
+        def before(i):
+            self._prog_tls.idx = i
+
+        def after(i):
+            self._prog_tls.idx = None
+            with self._prog_lock:
+                self._prog_items.pop(i, None)
+                self._prog_finished += 1
+            self._queue_progress()
         try:
-            for i, (label, fn, ctx) in enumerate(planners):
-                self._prog_ctx = (i, len(planners))
-                if self.mgr.dl_cancel.is_set():
-                    errs.append((label, ApiError("Download abgebrochen", "cancel"), ctx))
-                    continue
-                try:
-                    plans.append(fn())
-                except Exception as e:  # noqa: BLE001
-                    errs.append((label, e, ctx))
+            return self.mgr.plan_many(planners, before=before, after=after)
         finally:
-            self._prog_ctx = None
-        return plans, errs
+            with self._prog_lock:
+                self._prog_items, self._prog_total, self._prog_finished = {}, 0, 0
 
     @staticmethod
     def split_cancelled(errs):

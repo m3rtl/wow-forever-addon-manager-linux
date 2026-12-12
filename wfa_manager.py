@@ -61,6 +61,8 @@ class Manager(PlanMixin, ApplyMixin, SavedVarsMixin, AssignMixin):
         if self.addons_dir and self.addons_dir.is_dir():
             self._read_client()
         self._ensure_installations()
+        with contextlib.suppress(OSError):
+            self.cleanup_cache()
 
     def _read_client(self):
         self.client_version = client_version(self.addons_dir)

@@ -4093,3 +4093,7 @@ msgstr "In the Flatpak the manager may not start programs outside the sandbox. T
 
 msgid "eigenen Befehl"
 msgstr "your own command"
+
+#: wfa_gui.py
+msgid "+{count} gleichzeitig"
+msgstr "+{count} at the same time"

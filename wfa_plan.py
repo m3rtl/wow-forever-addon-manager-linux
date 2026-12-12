@@ -7,13 +7,16 @@ import os
 import re
 import shutil
 import tempfile
+import time
 import urllib.parse
 import urllib.request
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from wfa_i18n import _
-from wfa_base import ApiError, BROWSER_UA, CF_CDNS, CF_SITE, Candidate, DL_ATTEMPTS, DL_BACKOFF, IMAGE_HOSTS, InstallPlan, MAX_IMAGE, Package
+from wfa_base import (ApiError, BROWSER_UA, CF_CDNS, CF_SITE, Candidate, DL_ATTEMPTS, DL_BACKOFF, DL_PARALLEL, IMAGE_CACHE_DAYS,
+                      IMAGE_CACHE_MAX, IMAGE_HOSTS, InstallPlan, MAX_IMAGE, Package, STAGE_MAX_AGE)
 from wfa_files import _expand, find_addon_dirs, safe_extract
 from wfa_http import _Redirect, _open, check_zip, download_file, fmt_size
 from wfa_pins import _pin_record
@@ -73,6 +76,8 @@ class PlanMixin:
             d = self.paths.cache / "img"
             dest = d / (hashlib.sha1(url.encode()).hexdigest() + ext)
             if dest.is_file():
+                with contextlib.suppress(OSError):
+                    os.utime(dest)   # zuletzt gebraucht (fuer cleanup_cache)
                 return dest
             d.mkdir(parents=True, exist_ok=True)
             with _open(url, timeout=20, opener=urllib.request.build_opener(_Guard)) as r:
@@ -168,6 +173,83 @@ class PlanMixin:
     def _new_staging(self):
         self.paths.cache.mkdir(parents=True, exist_ok=True)
         return Path(tempfile.mkdtemp(prefix="stage-", dir=self.paths.cache))
+
+    def cleanup_cache(self, now=None):
+        """Raeumt den Cache auf: Entpack-Ordner abgebrochener Laeufe (aelter als STAGE_MAX_AGE, damit ein zweiter
+        laufender Manager nichts verliert) und lange nicht gebrauchte Bilder des Addon-Browsers. -> Anzahl entfernt."""
+        now = time.time() if now is None else now
+        removed = 0
+        try:
+            entries = list(self.paths.cache.iterdir())
+        except OSError:
+            return 0
+        for e in entries:
+            with contextlib.suppress(OSError):
+                if e.name.startswith("stage-") and e.is_dir() and not e.is_symlink() \
+                        and now - e.stat().st_mtime > STAGE_MAX_AGE:
+                    shutil.rmtree(e)
+                    removed += 1
+        imgs = []
+        with contextlib.suppress(OSError):
+            for e in (self.paths.cache / "img").iterdir():
+                with contextlib.suppress(OSError):
+                    st = e.lstat()
+                    if not e.is_file() or e.is_symlink():
+                        continue
+                    old = now - st.st_mtime
+                    if old > IMAGE_CACHE_DAYS * 86400 or (e.name.endswith(".tmp") and old > 3600):
+                        e.unlink()
+                        removed += 1
+                    else:
+                        imgs.append((st.st_mtime, st.st_size, e))
+        total = sum(size for _t, size, _e in imgs)
+        for _t, size, e in sorted(imgs, key=lambda x: x[0]):
+            if total <= IMAGE_CACHE_MAX:
+                break
+            with contextlib.suppress(OSError):
+                e.unlink()
+                removed += 1
+                total -= size
+        return removed
+
+    def plan_many(self, planners, workers=DL_PARALLEL, before=None, after=None):
+        """planners: [(Name, Callable -> InstallPlan, Kontext)]. Plant (laedt) bis zu `workers` Pakete gleichzeitig.
+        -> (plans, errs) in der Reihenfolge von planners; errs: [(Name, Ausnahme, Kontext)]. Nach dl_cancel werden
+        noch nicht begonnene Pakete als abgebrochen gemeldet. before(i)/after(i) laufen im Worker-Thread."""
+        cancel = self.dl_cancel
+        out = [None] * len(planners)
+
+        def run(i):
+            if cancel.is_set():
+                out[i] = (False, ApiError(_("Download abgebrochen"), "cancel"))
+                return
+            if before:
+                before(i)
+            try:
+                out[i] = (True, planners[i][1]())
+            except Exception as e:  # noqa: BLE001 - ein Paket darf die anderen nicht aufhalten
+                out[i] = (False, e)
+            finally:
+                if after:
+                    after(i)
+        if not planners:
+            return [], []
+        ex = ThreadPoolExecutor(max_workers=max(1, min(int(workers), len(planners))), thread_name_prefix="wfa-dl")
+        try:
+            for f in [ex.submit(run, i) for i in range(len(planners))]:
+                f.result()
+        except BaseException:      # z. B. Strg+C in der Kommandozeile: laufende Downloads abbrechen, Reste wegraeumen
+            cancel.set()
+            ex.shutdown(wait=True)
+            cancel.clear()
+            for r in out:
+                if r and r[0]:
+                    self.discard(r[1])
+            raise
+        ex.shutdown(wait=True)
+        plans = [r[1] for r in out if r[0]]
+        errs = [(planners[i][0], r[1], planners[i][2]) for i, r in enumerate(out) if not r[0]]
+        return plans, errs
 
     def discard(self, plan):
         if plan and plan.staging:

@@ -1,12 +1,16 @@
 """HTTP und Download."""
 from __future__ import annotations
 
+import gzip
 import http.client
 import json
 import os
 import shutil
 import socket
+import ssl
 import subprocess
+import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -44,27 +48,125 @@ def github_token():
     return _gh_token["value"]
 
 
-def _open(url, headers=None, timeout=25, data=None, opener=None):
-    host = urllib.parse.urlparse(url).netloc
+def _headers(host, headers):
     h = {"User-Agent": UA}
     if host == "api.github.com":
         h["Accept"] = "application/vnd.github+json"
         if github_token():
             h["Authorization"] = f"Bearer {github_token()}"
     h.update(headers or {})
+    return h
+
+
+def _http_error(code, host):
+    if host == "api.curseforge.com":
+        if code == 401:
+            return ApiError(_("CurseForge: nicht autorisiert (HTTP 401)"), "key")
+        if code == 403:
+            return ApiError(_("CurseForge: Zugriff verweigert (HTTP 403)"), "forbidden")
+    if code == 429 or (code == 403 and host == "api.github.com"):
+        return ApiError(_("Rate-Limit erreicht ({host})").format(host=host), "rate")
+    return ApiError(_("HTTP {code} für {host}").format(code=code, host=host), "http", code)
+
+
+def _open(url, headers=None, timeout=25, data=None, opener=None):
+    host = urllib.parse.urlparse(url).netloc
     try:
-        return (opener or _opener).open(urllib.request.Request(url, headers=h, data=data), timeout=timeout)
+        return (opener or _opener).open(urllib.request.Request(url, headers=_headers(host, headers), data=data),
+                                        timeout=timeout)
     except urllib.error.HTTPError as e:
-        if host == "api.curseforge.com":
-            if e.code == 401:
-                raise ApiError(_("CurseForge: nicht autorisiert (HTTP 401)"), "key")
-            if e.code == 403:
-                raise ApiError(_("CurseForge: Zugriff verweigert (HTTP 403)"), "forbidden")
-        if e.code == 429 or (e.code == 403 and host == "api.github.com"):
-            raise ApiError(_("Rate-Limit erreicht ({host})").format(host=host), "rate")
-        raise ApiError(_("HTTP {code} für {host}").format(code=e.code, host=host), "http", e.code)
+        raise _http_error(e.code, host)
     except (urllib.error.URLError, OSError, TimeoutError) as e:
         raise ApiError(_("Netzwerkfehler ({reason})").format(reason=getattr(e, "reason", e)), "net")
+
+
+# -- Offene Verbindungen fuer API-Anfragen: urllib baut fuer jede Anfrage eine neue TLS-Verbindung auf, das kostet
+#    je Anfrage etwa so viel wie die Anfrage selbst. Downloads laufen weiter ueber urllib (Weiterleitungen zum CDN).
+_POOL_MAX = 8        # unbenutzte Verbindungen je Host
+_POOL_IDLE = 50      # Sekunden; laenger unbenutzte Verbindungen werden geschlossen (Server schliessen sie ohnehin)
+_pool = {}           # Host -> [(Verbindung, zuletzt benutzt)]
+_pool_lock = threading.Lock()
+
+
+def _take_conn(host, timeout):
+    """-> (Verbindung, wiederverwendet)."""
+    now, stale = time.monotonic(), []
+    found = None
+    with _pool_lock:
+        idle = _pool.get(host) or []
+        while idle:
+            c, t = idle.pop()
+            if now - t < _POOL_IDLE:
+                found = c
+                break
+            stale.append(c)
+    for c in stale:
+        c.close()
+    if found is not None:
+        return found, True
+    return http.client.HTTPSConnection(host, timeout=timeout), False
+
+
+def _give_conn(host, c):
+    with _pool_lock:
+        idle = _pool.setdefault(host, [])
+        if len(idle) < _POOL_MAX:
+            idle.append((c, time.monotonic()))
+            return
+    c.close()
+
+
+def close_connections():
+    """Schliesst alle unbenutzten offenen Verbindungen."""
+    with _pool_lock:
+        conns = [c for idle in _pool.values() for c, _t in idle]
+        _pool.clear()
+    for c in conns:
+        c.close()
+
+
+def _direct(host):
+    """True, wenn fuer host kein Proxy eingestellt ist (Proxys beachtet nur urllib)."""
+    proxies = urllib.request.getproxies()
+    return not (proxies.get("https") or proxies.get("all")) or bool(urllib.request.proxy_bypass(host))
+
+
+def _keepalive(url, headers=None, data=None, timeout=25):
+    """Anfrage ueber eine offene Verbindung, Antwort gzip-komprimiert. -> Bytes des Inhalts, oder None, wenn urllib
+    sie erledigen soll (Weiterleitung, Proxy, kein https). Fehler als ApiError wie bei _open."""
+    u = urllib.parse.urlsplit(url)
+    if u.scheme != "https" or not u.hostname or not _direct(u.hostname):
+        return None
+    host = u.netloc
+    path = (u.path or "/") + ("?" + u.query if u.query else "")
+    h = dict(_headers(host, headers), **{"Accept-Encoding": "gzip"})
+    for attempt in (1, 2):
+        c, reused = _take_conn(host, timeout)
+        try:
+            c.request("POST" if data is not None else "GET", path, body=data, headers=h)
+            r = c.getresponse()
+            raw = r.read()
+        except (OSError, http.client.HTTPException) as e:
+            c.close()
+            # Der Server hat eine unbenutzte Verbindung inzwischen geschlossen: einmal mit neuer Verbindung
+            if reused and attempt == 1 and isinstance(e, (ConnectionError, http.client.HTTPException, ssl.SSLError)):
+                continue
+            raise ApiError(_("Netzwerkfehler ({reason})").format(reason=e), "net") from e
+        if r.will_close:
+            c.close()
+        else:
+            _give_conn(host, c)
+        if 300 <= r.status < 400:
+            return None
+        if r.status >= 400:
+            raise _http_error(r.status, host)
+        if (r.getheader("Content-Encoding") or "").lower() == "gzip":
+            try:
+                raw = gzip.decompress(raw)
+            except (OSError, EOFError) as e:
+                raise ApiError(_("Ungültige Antwort (kein JSON)"), "other") from e
+        return raw
+    return None
 
 
 def http_json(url, headers=None, body=None):
@@ -73,11 +175,14 @@ def http_json(url, headers=None, body=None):
     if body is not None:
         data = json.dumps(body).encode()
         h["Content-Type"] = "application/json"
-    with _open(url, h, data=data) as r:
-        try:
-            return json.loads(r.read().decode("utf-8"))
-        except ValueError:
-            raise ApiError(_("Ungültige Antwort (kein JSON)"), "other")
+    raw = _keepalive(url, h, data)
+    if raw is None:
+        with _open(url, h, data=data) as r:
+            raw = r.read()
+    try:
+        return json.loads(raw.decode("utf-8"))
+    except ValueError:
+        raise ApiError(_("Ungültige Antwort (kein JSON)"), "other")
 
 
 def fmt_size(n):

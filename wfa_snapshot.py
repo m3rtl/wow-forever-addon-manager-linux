@@ -50,10 +50,11 @@ def _account_dir(wtf):
 
 
 def _pack(src, out):
-    """Inhalt von src als tar.gz (nur Dateien/Ordner, Links werden uebersprungen)."""
+    """Inhalt von src als tar.gz (nur Dateien/Ordner, Links werden uebersprungen). Stufe 1 statt 9: etwa viermal so
+    schnell bei rund 5 % groesseren Archiven (gemessen an 440 MB AddOns: 5 s statt 20 s)."""
     def flt(ti):
         return ti if (ti.isreg() or ti.isdir()) else None
-    with tarfile.open(out, "w:gz") as tf:
+    with tarfile.open(out, "w:gz", compresslevel=1) as tf:
         if src is not None and Path(src).is_dir():
             for c in sorted(Path(src).iterdir()):
                 tf.add(c, arcname=c.name, filter=flt)

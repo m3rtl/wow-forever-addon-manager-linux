@@ -312,20 +312,12 @@ def menu_updates(mgr, pkgs):
     if not sel:
         print(_("Nichts auszuwählen."))
         return
-    plans, queue = [], []
-    try:
-        for i in sel:
-            p = pkgs[i - 1]
-            try:
-                plans.append(mgr.plan_update(p))
-            except ApiError as e:
-                print(paint("{}: {}".format(p.name, e), "red"))
-                if e.kind == "download":
-                    queue.append((p.name, p))
-    except BaseException:
-        for pl in plans:
-            mgr.discard(pl)
-        raise
+    queue = []
+    plans, errs = mgr.plan_many([(pkgs[i - 1].name, (lambda p=pkgs[i - 1]: mgr.plan_update(p)), pkgs[i - 1]) for i in sel])
+    for name, e, p in errs:
+        print(paint("{}: {}".format(name, e), "red"))
+        if isinstance(e, ApiError) and e.kind == "download":
+            queue.append((name, p))
     confirm_apply(mgr, plans)
     if queue and yn(_("{n} Datei(en) nacheinander im Browser laden?").format(n=len(queue))):
         browser_queue(mgr, queue)
@@ -567,11 +559,10 @@ def import_cmd(mgr, source):
         return 0
     plans = []
     try:
-        for it in todo:
-            try:
-                plans.append(mgr.plan_candidate(mgr.import_candidate(it), it.get("channel")))
-            except ApiError as e:
-                print(paint("{}: {}".format(it["name"], e), "red"))
+        plans, errs = mgr.plan_many([(it["name"], (lambda it=it: mgr.plan_candidate(mgr.import_candidate(it), it.get("channel"))), it)
+                                     for it in todo])
+        for name, e, _item in errs:
+            print(paint("{}: {}".format(name, e), "red"))
         results = confirm_apply(mgr, plans)
     finally:
         for pl in plans:

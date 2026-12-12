@@ -32,12 +32,8 @@ def _err(e):
 def plan_with_deps(mgr, pkgs, log=None):
     """Plaene fuer pkgs samt fehlenden CurseForge-Pflichtabhaengigkeiten. -> (plans, [(name, fehler)])."""
     log = log or (lambda s: None)
-    plans, errs = [], []
-    for p in pkgs:
-        try:
-            plans.append(mgr.plan_update(p))
-        except Exception as e:  # noqa: BLE001
-            errs.append((p.name, _err(e)))
+    plans, failed = mgr.plan_many([(p.name, (lambda p=p: mgr.plan_update(p)), p) for p in pkgs])
+    errs = [(name, _err(e)) for name, e, _p in failed]
     if plans:
         try:
             needs = mgr.resolve_deps(plans, cf_only=True)
