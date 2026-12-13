@@ -43,7 +43,7 @@ Danach siehst du alle deine Addons und welche ein Update brauchen.
 - **WoW direkt starten:** Der Knopf **▶ WoW starten** oben rechts startet das Spiel über Battle.net, ohne dass du erst Steam, den Launcher und dann „Spielen“ anklicken musst. Über den kleinen Pfeil daneben öffnest du stattdessen nur den Battle.net-Launcher. Der Startweg (Steam/Proton, Lutris, Bottles, Wine) wird erkannt; klappt das nicht, trägst du unter „Startbefehl anpassen …“ einen eigenen Befehl ein.
 - **Automatisch vor dem Spielstart aktualisieren:** Einmal einrichten, danach sind deine Addons bei jedem Start aktuell (siehe unten).
 - **Im Hintergrund:** Läuft auf Wunsch im Tray und meldet neue Updates.
-- **Nichts geht verloren:** Vor jedem Update wird eine Sicherung angelegt. Unter **☰ → Backups** holst du alte Versionen zurück.
+- **Nichts geht verloren:** Vor jedem Update wird eine Sicherung angelegt. Unter **☰ → Sichern & Wiederherstellen → Backups** holst du alte Versionen zurück.
 - **Addons kurz abschalten:** Rechtsklick → „Deaktivieren“, ohne das Addon zu löschen.
 - **Mehrere WoW-Installationen** (z. B. Steam und Lutris) in einem Programm.
 - **Drei Quellen:** Addons kommen von CurseForge, GitHub oder WoWInterface. Addons, die ihre WoWInterface-Nummer mitbringen, erkennt der Manager selbst; die übrigen ordnest du per Rechtsklick → „Zuordnen …“ zu (auch mit `wi:Nummer` oder der WoWInterface-Adresse).

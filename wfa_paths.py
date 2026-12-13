@@ -199,7 +199,7 @@ SCHEMA = {
     "self_update_check": (bool, True), "self_auto_update": (bool, False), "self_update_skipped": (str, ""),
     "pins": (dict, {}), "channels": (dict, {}), "sv_backup": (bool, True), "assign_failed": (dict, {}),
     "autostart_portal": (bool, False),   # Flatpak: Autostart ueber das Hintergrund-Portal eingerichtet
-    "expert": (bool, False),             # Erweiterte Funktionen im Menue zeigen
+    "expert": (bool, False),             # nicht mehr gelesen (Werkzeuge sind immer im Menue); bleibt fuer alte Konfigurationen im Schema
     "language": (str, "auto"),           # auto, de oder en (wfa_i18n)
     "installations": (list, []),         # weitere Installationen: [{"name": str, "path": AddOns-Ordner}]
     "auto_snapshot_min": (int, 5),       # Gesamtstand vor Updates ab so vielen Addons, 0 = aus

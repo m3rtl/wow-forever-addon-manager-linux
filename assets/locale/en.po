@@ -1124,14 +1124,6 @@ msgid "Verlauf …"
 msgstr "History …"
 
 #: wfa_gui.py
-msgid "Addon-Liste exportieren …"
-msgstr "Export addon list …"
-
-#: wfa_gui.py
-msgid "Addon-Liste importieren …"
-msgstr "Import addon list …"
-
-#: wfa_gui.py
 msgid "Startmenü-Eintrag anlegen"
 msgstr "Create start menu entry"
 
@@ -1154,10 +1146,6 @@ msgstr "Clean up …"
 #: wfa_gui.py
 msgid "Gesamtstände …"
 msgstr "Full snapshots …"
-
-#: wfa_gui.py
-msgid "Erweitert"
-msgstr "Advanced"
 
 #: wfa_gui.py
 msgid "Key eintragen …"
@@ -1592,8 +1580,8 @@ msgid "Ordner: {names}"
 msgstr "Folders: {names}"
 
 #: wfa_gui.py
-msgid "\nDie Ordner werden in ein Backup verschoben und lassen sich unter ☰ → Backups wiederherstellen. Einstellungen (SavedVariables/WTF) bleiben erhalten."
-msgstr "\nThe folders are moved to a backup and can be restored under ☰ → Backups. Settings (SavedVariables/WTF) are kept."
+msgid "\nDie Ordner werden in ein Backup verschoben und lassen sich unter ☰ → Sichern & Wiederherstellen → Backups wiederherstellen. Einstellungen (SavedVariables/WTF) bleiben erhalten."
+msgstr "\nThe folders are moved to a backup and can be restored under ☰ → Back up & restore → Backups. Settings (SavedVariables/WTF) are kept."
 
 #: wfa_gui.py
 msgid "Deinstallation bestätigen"
@@ -2180,14 +2168,6 @@ msgstr "Install program updates automatically"
 #: wfa_gui.py
 msgid "Programm-Updates kommen über {channel}."
 msgstr "Program updates come through {channel}."
-
-#: wfa_gui.py
-msgid "Erweiterte Funktionen anzeigen"
-msgstr "Show advanced features"
-
-#: wfa_gui.py
-msgid "Blendet im Menü „Erweitert“ ein: Addons je Charakter, Aufräumen und Gesamtstände."
-msgstr "Shows in the “Advanced” menu: addons per character, clean up and full snapshots."
 
 #: wfa_gui.py
 msgid "Autostart fehlgeschlagen"
@@ -3418,8 +3398,8 @@ msgid "Bei neuer WoW-Version automatisch sichern"
 msgstr "Back up automatically when WoW was updated"
 
 #: wfa_gui.py
-msgid "Es bleiben die letzten 2 automatischen Stände; eigene Stände werden nie verdrängt. Wiederherstellen: ☰ → Gesamtstände."
-msgstr "The last 2 automatic snapshots are kept; your own snapshots are never replaced. Restore: ☰ → Full snapshots."
+msgid "Es bleiben die letzten 2 automatischen Stände; eigene Stände werden nie verdrängt. Wiederherstellen: ☰ → Sichern & Wiederherstellen → Gesamtstände."
+msgstr "The last 2 automatic snapshots are kept; your own snapshots are never replaced. Restore: ☰ → Back up & restore → Full snapshots."
 
 #: wfa_gui.py
 msgid "Installationen"
@@ -3460,10 +3440,6 @@ msgstr "No files are deleted. Backups and full snapshots of this installation ar
 #: wfa_gui.py
 msgid "Updates vor dem Spielstart …"
 msgstr "Updates before the game starts …"
-
-#: wfa_gui.py
-msgid "Blendet im Menü „Erweitert“ ein: Addons je Charakter und Sets, Aufräumen, Fehleranalyse."
-msgstr "Adds to the “Advanced” menu: addons per character and sets, clean up, error analysis."
 
 #: wfa_gui.py
 msgid "Updates vor dem Spielstart"
@@ -3518,8 +3494,8 @@ msgid "Startskript speichern"
 msgstr "Save launch script"
 
 #: wfa_gui.py
-msgid "Die Menünamen können je nach Launcher-Version abweichen. Ergebnis jedes Laufs: ☰ → Verlauf."
-msgstr "Menu names may differ between launcher versions. Result of each run: ☰ → History."
+msgid "Die Menünamen können je nach Launcher-Version abweichen. Ergebnis jedes Laufs: ☰ → Sichern & Wiederherstellen → Verlauf."
+msgstr "Menu names may differ between launcher versions. Result of each run: ☰ → Back up & restore → History."
 
 #: wfa_gui.py
 msgid "1 Konflikt"
@@ -4745,3 +4721,27 @@ msgstr "Sync: an export is already running, skipped."
 #: wfa_cli.py
 msgid "Bitte nur eine Aktion je Aufruf (erlaubt sind --update mit --run oder --launch)."
 msgstr "Please use only one action per call (--update may be combined with --run or --launch)."
+
+#: wfa_gui.py
+msgid "Addon-Liste"
+msgstr "Addon list"
+
+#: wfa_gui.py
+msgid "Exportieren …"
+msgstr "Export …"
+
+#: wfa_gui.py
+msgid "Importieren …"
+msgstr "Import …"
+
+#: wfa_gui.py
+msgid "Sichern & Wiederherstellen"
+msgstr "Back up & restore"
+
+#: wfa_gui.py
+msgid "Werkzeuge"
+msgstr "Tools"
+
+#: wfa_gui.py
+msgid "Hilfe"
+msgstr "Help"

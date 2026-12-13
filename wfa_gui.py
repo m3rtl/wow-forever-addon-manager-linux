@@ -539,33 +539,53 @@ class App:
         menu_btn.add(Gtk.Image.new_from_icon_name("open-menu-symbolic", Gtk.IconSize.BUTTON))
         menu = Gtk.Menu()
         managed = core.managed_install()   # Paket/Flatpak: Startmenue-Eintrag und Updates kommen von dort
-        for label, cb in ((_("Protokoll …"), self.show_log), (_("Backups …"), self.on_backups), (_("Gesamtstände …"), self.on_expert_snapshots),
-                          (_("WeakAuras-Updates …"), self.on_weakauras),
-                          (_("Abgleich zwischen Rechnern …"), self.on_sync),
-                          (_("Verlauf …"), self.on_history),
-                          (_("Addon-Liste exportieren …"), self.on_export), (_("Addon-Liste importieren …"), self.on_import),
-                          (_("Einstellungen …"), self.on_settings),
-                          *(() if managed else ((_("Startmenü-Eintrag anlegen"), self.on_desktop_entry),
-                                                (_("Nach Programm-Updates suchen …"),
-                                                 lambda *_a: self.check_self_update(True)))),
-                          (_("Neuigkeiten …"), self.on_changelog), (_("Über"), self.on_about), (None, None), (_("Beenden"), self.on_quit_item)):
-            mi = Gtk.SeparatorMenuItem() if label is None else Gtk.MenuItem(label=label)
-            if cb:
-                mi.connect("activate", cb)
-            menu.append(mi)
-        # Untermenue "Erweitert": nur bei Einstellung expert sichtbar, siehe apply_expert
-        sub = Gtk.Menu()
-        for label, cb in ((_("Addons je Charakter und Sets …"), self.on_expert_chars), (_("Aufräumen …"), self.on_expert_cleanup),
-                          (_("Fehleranalyse …"), self.on_expert_errors)):
-            mi = Gtk.MenuItem(label=label)
+        ctrl = Gdk.ModifierType.CONTROL_MASK
+
+        def entry(label, cb, accel=None):
+            """Menueeintrag; mit Kuerzel ueber die Fenster-AccelGroup (gilt auch bei geschlossenem Menue)."""
+            mi = Gtk.MenuItem()
+            lab = Gtk.AccelLabel(label=label, xalign=0)
+            lab.set_accel_widget(mi)
+            mi.add(lab)
             mi.connect("activate", cb)
-            sub.append(mi)
-        sub.show_all()   # noetig: show_all am Hauptmenue erreicht das Untermenue des ausgeblendeten Eintrags nicht
-        self.expert_item = Gtk.MenuItem(label=_("Erweitert"), no_show_all=True)
-        self.expert_item.set_submenu(sub)
-        menu.insert(self.expert_item, 6)   # vor _("Einstellungen …")
+            if accel:
+                mi.add_accelerator("activate", ag, accel[0], accel[1], Gtk.AccelFlags.VISIBLE)
+            return mi
+
+        def submenu(label, items):
+            """Untermenue; show_all gleich hier, weil show_all am Hauptmenue es nicht zuverlaessig erreicht."""
+            sub = Gtk.Menu()
+            for it in items:
+                sub.append(Gtk.SeparatorMenuItem() if it is None else entry(*it))
+            sub.show_all()
+            mi = Gtk.MenuItem(label=label)
+            mi.set_submenu(sub)
+            return mi
+
+        help_items = [(_("Neuigkeiten …"), self.on_changelog)]
+        if not managed:
+            help_items += [(_("Nach Programm-Updates suchen …"), lambda *_a: self.check_self_update(True)),
+                           (_("Startmenü-Eintrag anlegen"), self.on_desktop_entry)]
+        help_items += [None, (_("Über"), self.on_about)]
+        for mi in (entry(_("Neues Addon …"), self.on_new_addon, (Gdk.KEY_n, ctrl)),
+                   entry(_("WeakAuras-Updates …"), self.on_weakauras),
+                   entry(_("Abgleich zwischen Rechnern …"), self.on_sync),
+                   submenu(_("Addon-Liste"), [(_("Exportieren …"), self.on_export), (_("Importieren …"), self.on_import)]),
+                   Gtk.SeparatorMenuItem(),
+                   submenu(_("Sichern & Wiederherstellen"), [(_("Backups …"), self.on_backups),
+                                                             (_("Gesamtstände …"), self.on_expert_snapshots),
+                                                             (_("Verlauf …"), self.on_history)]),
+                   submenu(_("Werkzeuge"), [(_("Addons je Charakter und Sets …"), self.on_expert_chars),
+                                            (_("Aufräumen …"), self.on_expert_cleanup),
+                                            (_("Fehleranalyse …"), self.on_expert_errors),
+                                            (_("Protokoll …"), self.show_log)]),
+                   Gtk.SeparatorMenuItem(),
+                   entry(_("Einstellungen …"), self.on_settings, (Gdk.KEY_comma, ctrl)),
+                   submenu(_("Hilfe"), help_items),
+                   entry(_("Beenden"), self.on_quit_item, (Gdk.KEY_q, ctrl))):
+            menu.append(mi)
         menu.show_all()
-        self.apply_expert()
+        self.main_menu = menu
         menu_btn.set_popup(menu)
         hb.pack_end(menu_btn)
         hb.pack_end(self.build_launch_button())
@@ -1920,7 +1940,7 @@ class App:
             for p in plans:
                 lines.append("• {name}\n    {folders}".format(name=p.name, folders=_("Ordner: {names}").format(names=", ".join(p.folders))))
                 lines += ["    ! {}".format(w) for w in p.warnings]
-            lines.append(_("\nDie Ordner werden in ein Backup verschoben und lassen sich unter ☰ → Backups "
+            lines.append(_("\nDie Ordner werden in ein Backup verschoben und lassen sich unter ☰ → Sichern & Wiederherstellen → Backups "
                            "wiederherstellen. Einstellungen (SavedVariables/WTF) bleiben erhalten."))
             d = make_dialog(_("Deinstallation bestätigen"), self.win, 640, 420)
             d.add_button(_("Abbrechen"), Gtk.ResponseType.CANCEL)
@@ -2456,13 +2476,7 @@ class App:
                     self.confirm_and_apply([res])
             self.bg(lambda: mgr.resolve_input(value), done, _("Prüfe Eingabe …"))
 
-    # ------------------------------------------------------------ Erweiterte Funktionen
-    def apply_expert(self):
-        on = bool(self.mgr.cfg["expert"])
-        self.expert_item.set_visible(on)
-        if on:
-            self.expert_item.show_all()
-
+    # ------------------------------------------------------------ Werkzeuge
     def _expert(self, name):
         try:
             import wfa_expert
@@ -2847,8 +2861,6 @@ class App:
         gbox.pack_start(lang_row, False, False, 0)
         section(gbox, _("Darstellung"))
         classic = check(gbox, _("Klassisches Theme (dunkel, Gold-Akzente)"), m.cfg["classic_theme"])
-        expert = check(gbox, _("Erweiterte Funktionen anzeigen"), m.cfg["expert"],
-                       hint=_("Blendet im Menü „Erweitert“ ein: Addons je Charakter und Sets, Aufräumen, Fehleranalyse."))
         section(gbox, _("Programm-Updates"))
         su_check = check(gbox, _("Beim Start nach Programm-Updates suchen"), m.cfg["self_update_check"])
         su_auto = check(gbox, _("Programm-Updates automatisch installieren"), m.cfg["self_auto_update"])
@@ -3041,7 +3053,7 @@ class App:
         sbox.pack_start(arow, False, False, 0)
         snap_client = check(sbox, _("Bei neuer WoW-Version automatisch sichern"), m.cfg["auto_snapshot_client"])
         note(sbox, _("Es bleiben die letzten 2 automatischen Stände; eigene Stände werden nie verdrängt. "
-                     "Wiederherstellen: ☰ → Gesamtstände."))
+                     "Wiederherstellen: ☰ → Sichern & Wiederherstellen → Gesamtstände."))
 
         # --- Hintergrund
         bbox = page("background", _("Hintergrund"))
@@ -3077,7 +3089,7 @@ class App:
             new = dict(classic_theme=classic.get_active(), direct_download=direct.get_active(),
                        close_to_tray=to_tray.get_active(), check_interval_min=int(spin.get_value()),
                        auto_update=auto.get_active(), sv_backup=sv.get_active(), self_update_check=su_check.get_active(),
-                       self_auto_update=su_auto.get_active(), expert=expert.get_active(),
+                       self_auto_update=su_auto.get_active(),
                        language=lang.get_active_id() or "auto", stale_days=int(stale.get_value()),
                        auto_snapshot_min=int(snap_n.get_value()) if snap_on.get_active() else 0,
                        auto_snapshot_client=snap_client.get_active())
@@ -3089,7 +3101,6 @@ class App:
                 m.cfg.save()
             if theme_changed:
                 self.set_theme(new["classic_theme"])
-            self.apply_expert()
             if stale_changed and self.pkgs and not changed:
                 self.update_health(self.pkgs, wfa_health.assess(self.pkgs, m.cfg, m.client_interface), self.conflicts)
                 for p in self.pkgs:
@@ -3176,7 +3187,7 @@ class App:
             status.set_text(_("Gespeichert: {path}").format(path=f))
         save.connect("clicked", save_script)
         box.pack_start(save, False, False, 0)
-        para(_("Die Menünamen können je nach Launcher-Version abweichen. Ergebnis jedes Laufs: ☰ → Verlauf."), dim=True)
+        para(_("Die Menünamen können je nach Launcher-Version abweichen. Ergebnis jedes Laufs: ☰ → Sichern & Wiederherstellen → Verlauf."), dim=True)
         box.pack_start(status, False, False, 0)
         d.show_all()
         d.run()
