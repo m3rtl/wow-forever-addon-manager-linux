@@ -1007,7 +1007,7 @@ def update_cmd(mgr, args):
 def launch_cmd(mgr, target):
     """WoW bzw. den Battle.net-Launcher zur aktiven Installation starten. Exit-Code 0 gestartet, 1 nicht moeglich."""
     import wfa_launch
-    if target != "launcher" and mgr.wow_running():
+    if target == "wow" and mgr.wow_running():
         print(_("WoW läuft bereits."))
         return 0
     try:
@@ -1018,7 +1018,7 @@ def launch_cmd(mgr, target):
     except wfa_launch.LaunchError as e:
         print(paint(str(e), "red"), file=sys.stderr)
         return 1
-    print((_("Starte Battle.net über {how} …") if target == "launcher" else _("Starte WoW über {how} …")).format(how=plan.label))
+    print((_("Starte WoW über {how} …") if target == "wow" else _("Starte Battle.net über {how} …")).format(how=plan.label))
     return 0
 
 
@@ -1102,11 +1102,19 @@ def main(argv=None):
     ap.add_argument("--errors", nargs="?", const="", metavar="ADDON", help=_("Fehleranalyse aus !BugGrabber; Exit-Code 0 Analyse lief (auch ohne Treffer), 1 nicht möglich"))
     ap.add_argument("--installations", action="store_true", help=_("bekannte Installationen auflisten"))
     ap.add_argument("--use", metavar=_("NAME|PFAD"), help=_("Installation dauerhaft wechseln"))
-    ap.add_argument("--launch", nargs="?", const="wow", choices=("wow", "launcher", "game"),
-                    help=_("WoW über Battle.net starten (launcher: nur den Battle.net-Launcher; game: Wow.exe ohne Battle.net, "
-                           "experimentell); mit --update erst nach dem Update"))
+    ap.add_argument("--launch", nargs="?", const="wow", choices=("wow", "launcher"),
+                    help=_("WoW über Battle.net starten (launcher: nur den Battle.net-Launcher); mit --update erst nach dem Update"))
     ap.add_argument("--version", action="version", version=f"%(prog)s {core.__version__}")
+    argv = list(sys.argv[1:] if argv is None else argv)
+    # Alles nach --run gehoert dem Befehl. argparse wertet ein "--" darin (Steam %command% mit Proton enthaelt
+    # "--verb=... --") sonst selbst aus und bricht mit "unrecognized arguments" ab.
+    run = None
+    if "--run" in argv:
+        i = argv.index("--run")
+        argv, run = argv[:i + 1], argv[i + 1:]
     args = ap.parse_args(argv)
+    if run is not None:
+        args.run = run
     if args.apply and not args.cleanup:
         ap.error(_("--apply gehört zu --cleanup"))
     if args.char and not args.set:

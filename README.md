@@ -61,6 +61,16 @@ Läuft WoW schon oder fehlt das Internet, startet das Spiel ganz normal.
 
 Oder andersherum: `wow-forever-addon-manager --update --launch` aktualisiert die Addons und startet danach WoW, z. B. als eigener Startmenü-Eintrag.
 
+## Steam Deck
+
+WoW: Forever läuft auf dem Steam Deck über Battle.net als Nicht-Steam-Spiel mit Proton. Die Addons lassen sich dort vor jedem Spielstart aktualisieren, auch im Gaming-Modus, ohne dass ein Fenster aufgeht:
+
+1. Im **Desktop-Modus** den Manager einmal starten, den WoW-Ordner und den CurseForge-Key einrichten.
+2. Unter **☰ → Einstellungen → Hintergrund → „Updates vor dem Spielstart …“** den Befehl für Steam kopieren.
+3. In Steam: Rechtsklick auf den Battle.net- bzw. WoW-Eintrag → Eigenschaften → **Startoptionen** → einfügen.
+
+Ab dann aktualisiert jeder Start aus dem Gaming-Modus erst die Addons und startet danach das Spiel. Fehlt das Internet oder klappt ein Update nicht, startet das Spiel trotzdem.
+
 ## Häufige Fragen
 
 **Mein WoW liegt woanders und wird nicht gefunden.**<br>

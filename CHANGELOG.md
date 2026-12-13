@@ -2,6 +2,22 @@
 
 Alle nennenswerten Änderungen am WoW: Forever Addon-Manager. Die Abschnitte dienen zugleich als Text der GitHub-Releases.
 
+## 0.8.2 – unveröffentlicht
+
+### Neu
+
+- **Schnellfilter**: Über der Addon-Liste filtert ein Suchfeld nach Name oder Ordner (Strg+F springt hinein, Esc leert es). Daneben schränkt eine Auswahl die Liste ein: Updates, festgehaltene/ausgelassene, deaktivierte Addons, Addons mit Problemen (fehlende Abhängigkeit, verwaist, Konflikt) oder ohne Quelle. Haken in ausgeblendeten Zeilen bleiben erhalten; der Knopf „Aktualisieren“ nennt dann, wie viele davon ausgeblendet sind. Einfaches Lostippen in der Liste springt nicht mehr zu einem Addon; dafür ist jetzt das Suchfeld da.
+- **Neuerungen der Updates**: Rechtsklick → „Neuerungen der Updates …“ oder der Knopf „Was ist neu?“ zeigt die Changelogs aller anstehenden Updates untereinander in einem Fenster (bei angehakten Addons nur deren). Fehlende Changelogs werden im Hintergrund nachgeladen.
+- **Steam Deck**: Die README beschreibt, wie die Addons im Gaming-Modus vor jedem Spielstart aktualisiert werden (über die Startoptionen, ohne Fenster).
+
+### Behoben
+
+- **Updates vor dem Spielstart mit Proton**: `--update --run %command%` brach ab, wenn Steam den Spielbefehl über die Steam Linux Runtime startet (der Befehl enthält dann eigene Optionen und `--`). Der Befehl wird jetzt unverändert weitergereicht.
+
+### Entfernt
+
+- **WoW ohne Battle.net starten (experimentell)** aus 0.8.1: Battle.net wird für die Anmeldung gebraucht. Eine gespeicherte Einstellung fällt auf „WoW direkt starten“ zurück; `--launch game` gibt es nicht mehr.
+
 ## 0.8.1 – 2026-12-12
 
 ### Neu

@@ -7,6 +7,7 @@ import copy
 import ctypes
 import json
 import os
+import queue
 import re
 import subprocess
 import sys
@@ -58,6 +59,28 @@ CHANNEL_MARK = {"beta": "β", "alpha": "α"}
 CHANNEL_NAMES = ((N_("Standard (wie Einstellung)"), None), (N_("Nur Release"), "release"), (N_("Beta"), "beta"),
                  (N_("Alpha"), "alpha"))
 FOREVER_SHOW = {"ok": "✓", "veraltet": N_("⚠ veraltet"), "nein": "✗"}
+# Auswahl des Schnellfilters: (Anzeigetext, Kennung)
+STATUS_FILTERS = ((N_("Alle"), "all"), (N_("Updates"), "update"), (N_("Festgehalten/ausgelassen"), "held"),
+                  (N_("Deaktiviert"), "disabled"), (N_("Probleme"), "problem"), (N_("Ohne Quelle"), "nosource"))
+
+
+def filter_match(p, text="", mode="all", disabled=False, problem=False):
+    """Schnellfilter der Hauptliste ohne GUI: Teilstring (Gross/Klein egal) auf Anzeigename und Ordnernamen,
+    dazu die Status-Auswahl. disabled/problem kennt nur die Oberflaeche (AddOns.txt, Health, Konflikte)."""
+    text = text.strip().lower()
+    if text and text not in p.name.lower() and not any(text in f.lower() for f in p.folders):
+        return False
+    if mode == "update":
+        return p.status == core.UPDATE and not p.ignored
+    if mode == "held":
+        return p.status in (core.HELD, core.SKIPPED)
+    if mode == "disabled":
+        return disabled
+    if mode == "problem":
+        return problem or bool(p.missing)
+    if mode == "nosource":
+        return p.status == core.UNASSIGNED or bool(p.meta.get("unassigned"))
+    return True
 
 
 # ---------------------------------------------------------------- Theme
@@ -507,6 +530,8 @@ class App:
         w.add_accel_group(ag)
         for key, mod in ((Gdk.KEY_F5, 0), (Gdk.KEY_r, Gdk.ModifierType.CONTROL_MASK)):
             ag.connect(key, mod, Gtk.AccelFlags.VISIBLE, lambda *_a: (self.refresh_btn.get_sensitive() and self.rescan(), True)[1])
+        ag.connect(Gdk.KEY_f, Gdk.ModifierType.CONTROL_MASK, Gtk.AccelFlags.VISIBLE,
+                   lambda *_a: (self.filter_entry.grab_focus(), True)[1])
         menu_btn = self.menu_btn = Gtk.MenuButton()
         menu_btn.add(Gtk.Image.new_from_icon_name("open-menu-symbolic", Gtk.IconSize.BUTTON))
         menu = Gtk.Menu()
@@ -567,8 +592,25 @@ class App:
         info.pack_end(self.key_btn, False, False, 0)
         outer.pack_start(info, False, False, 0)
 
+        frow = Gtk.Box(spacing=8)
+        self.filter_entry = Gtk.SearchEntry(placeholder_text=_("Addons filtern …"), hexpand=True)
+        self.filter_entry.connect("search-changed", self.on_filter_changed)
+        self.filter_entry.connect("stop-search", self.on_filter_stop)
+        self.filter_combo = Gtk.ComboBoxText()
+        for label, ident in STATUS_FILTERS:
+            self.filter_combo.append(ident, _(label))
+        self.filter_combo.set_active_id("all")
+        self.filter_combo.connect("changed", self.on_filter_changed)
+        frow.pack_start(self.filter_entry, True, True, 0)
+        frow.pack_start(self.filter_combo, False, False, 0)
+        outer.pack_start(frow, False, False, 0)
+
+        # ListStore = Daten; darueber der Filter, darueber die Sortierung (Spaltenkoepfe)
         self.store = Gtk.ListStore(*COL_TYPES)
-        self.tree = Gtk.TreeView(model=self.store, has_tooltip=True)
+        self.filtered = self.store.filter_new()
+        self.filtered.set_visible_func(self.row_visible)
+        self.sorted = Gtk.TreeModelSort(model=self.filtered)
+        self.tree = Gtk.TreeView(model=self.sorted, has_tooltip=True)
         tog = Gtk.CellRendererToggle()
         tog.connect("toggled", self.on_toggled)
         self.tree.append_column(Gtk.TreeViewColumn("", tog, active=C_CHECK, visible=C_CAN, activatable=C_CAN))
@@ -591,7 +633,7 @@ class App:
             if col_id == C_NAME:
                 tc.set_min_width(240)
             self.tree.append_column(tc)
-        self.tree.set_search_column(C_NAME)
+        self.tree.set_enable_search(False)   # Tippen sucht nicht in der Liste; dafuer gibt es das Filterfeld
         self.tree.connect("button-press-event", self.on_tree_button)
         self.tree.connect("popup-menu", self.on_tree_popup)
         self.tree.connect("query-tooltip", self.on_query_tooltip)
@@ -604,6 +646,9 @@ class App:
         self.table_stack = Gtk.Stack()
         self.table_stack.add_named(sw, "list")
         self.table_stack.add_named(self.empty_label, "empty")
+        self.nomatch_label = Gtk.Label(label=_("Keine Addons passen zum Filter."), wrap=True)
+        self.nomatch_label.get_style_context().add_class("wfa-empty")
+        self.table_stack.add_named(self.nomatch_label, "nomatch")
         outer.pack_start(self.table_stack, True, True, 0)
 
         outer.pack_start(divider(), False, False, 0)
@@ -613,18 +658,20 @@ class App:
         self.update_btn.connect("clicked", self.on_update_selected)
         self.mark_btn = Gtk.Button(label=_("Alle Updates markieren"))
         self.mark_btn.connect("clicked", self.on_mark_all)
+        self.news_btn = Gtk.Button(label=_("Was ist neu?"), tooltip_text=_("Zeigt, was die anstehenden Updates ändern"))
+        self.news_btn.connect("clicked", self.show_news)
         self.uninstall_btn = Gtk.Button(label=_("Deinstallieren …"))
         self.uninstall_btn.connect("clicked", self.on_uninstall)
         self.browser_btn = Gtk.Button(label=_("Im Browser laden …"))
         self.browser_btn.connect("clicked", self.on_browser_selected)
-        for b in (self.uninstall_btn, self.browser_btn):
+        for b in (self.news_btn, self.uninstall_btn, self.browser_btn):
             b.get_style_context().add_class("wfa-flat")
         self.new_btn = Gtk.Button(label=_("Neues Addon …"))
         self.new_btn.connect("clicked", self.on_new_addon)
-        for b in (self.update_btn, self.mark_btn, self.uninstall_btn, self.browser_btn):
+        for b in (self.update_btn, self.mark_btn, self.news_btn, self.uninstall_btn, self.browser_btn):
             bar.pack_start(b, False, False, 0)
         bar.pack_end(self.new_btn, False, False, 0)
-        self.buttons = [self.update_btn, self.mark_btn, self.uninstall_btn, self.browser_btn, self.new_btn]
+        self.buttons = [self.update_btn, self.mark_btn, self.news_btn, self.uninstall_btn, self.browser_btn, self.new_btn]
         outer.pack_start(bar, False, False, 0)
 
         # Download-Fortschritt: nur sichtbar, solange etwas geladen wird
@@ -816,9 +863,14 @@ class App:
         working = self.busy
         n = sum(1 for r in self.store if r[C_CHECK] and self.rows.get(r[C_KEY]) is not None
                 and self.rows[r[C_KEY]].status == core.UPDATE and self.rows[r[C_KEY]].remote is not None)
-        self.update_btn.set_label(ngettext("1 aktualisieren", "{n} aktualisieren", n).format(n=n) if n else _("Aktualisieren"))
+        label = ngettext("1 aktualisieren", "{n} aktualisieren", n).format(n=n) if n else _("Aktualisieren")
+        hidden = self.hidden_marked()
+        if hidden:   # Haken ausgeblendeter Zeilen bleiben und zaehlen mit; das soll sichtbar sein
+            label += " " + ngettext("(1 ausgeblendet)", "({n} ausgeblendet)", hidden).format(n=hidden)
+        self.update_btn.set_label(label)
         self.update_btn.set_sensitive(n > 0 and not working)
         self.mark_btn.set_sensitive(not working)
+        self.news_btn.set_sensitive(bool(self.mgr.updatable(self.pkgs)) and not working)
         for b in (self.uninstall_btn, self.browser_btn, self.new_btn):
             b.set_sensitive(not working)
 
@@ -1156,7 +1208,7 @@ class App:
                     hint=GLib.markup_escape_text(_("Über „Neues Addon …“ lassen sich Addons installieren."))))
             self.table_stack.set_visible_child_name("empty")
         else:
-            self.table_stack.set_visible_child_name("list")
+            self.show_list_or_nomatch()
 
     def refresh_row(self, p):
         for row in self.store:
@@ -1168,8 +1220,51 @@ class App:
         self.update_info()
         self.update_actions()
 
+    def child_path(self, path):
+        """Pfad der Ansicht (sortiert, gefiltert) -> Pfad im ListStore."""
+        if not isinstance(path, Gtk.TreePath):
+            path = Gtk.TreePath.new_from_string(path)
+        return self.filtered.convert_path_to_child_path(self.sorted.convert_path_to_child_path(path))
+
+    def view_path(self, store_path):
+        """Pfad im ListStore -> Pfad der Ansicht; None, wenn die Zeile ausgeblendet ist."""
+        fp = self.filtered.convert_child_path_to_path(store_path)
+        return None if fp is None else self.sorted.convert_child_path_to_path(fp)
+
+    def row_visible(self, model, it, _data=None):
+        key = model[it][C_KEY]
+        p = self.rows.get(key)
+        if p is None:
+            return True   # waehrend render() noch nicht eingetragen
+        mode = self.filter_combo.get_active_id() or "all"
+        problem = bool(self.health_status(p) != "ok" or p.key in self.conf_keys or p.status in (core.ERROR, core.NO_FOREVER))
+        return filter_match(p, self.filter_entry.get_text(), mode, self.pkg_disabled(p), problem)
+
+    def filter_active(self):
+        return bool(self.filter_entry.get_text().strip()) or self.filter_combo.get_active_id() not in (None, "all")
+
+    def hidden_marked(self):
+        """Anzahl angehakter Zeilen, die der Filter gerade ausblendet."""
+        if not self.filter_active():
+            return 0
+        shown = {r[C_KEY] for r in self.filtered}
+        return sum(1 for r in self.store if r[C_CHECK] and r[C_KEY] not in shown)
+
+    def show_list_or_nomatch(self):
+        empty = self.filtered.get_iter_first() is None and len(self.store) > 0
+        self.table_stack.set_visible_child_name("nomatch" if empty else "list")
+
+    def on_filter_changed(self, *_a):
+        self.filtered.refilter()
+        self.show_list_or_nomatch()
+        self.update_actions()
+
+    def on_filter_stop(self, *_a):
+        self.filter_entry.set_text("")
+        self.tree.grab_focus()
+
     def on_toggled(self, _r, path):
-        row = self.store[path]
+        row = self.store[self.child_path(path)]
         if row[C_CAN]:
             row[C_CHECK] = not row[C_CHECK]
             self.update_actions()
@@ -1198,9 +1293,17 @@ class App:
         """Zeile des Pakets in der Hauptliste wählen und sichtbar machen."""
         for row in self.store:
             if row[C_KEY] == p.key:
-                self.tree.get_selection().select_path(row.path)
-                self.tree.scroll_to_cell(row.path, None, True, 0.5, 0.0)
-                self.tree.set_cursor(row.path, None, False)
+                vp = self.view_path(row.path)
+                if vp is None:   # vom Filter ausgeblendet: Filter zuruecksetzen, sonst waere nichts zu sehen
+                    self.filter_entry.set_text("")
+                    self.filter_combo.set_active_id("all")
+                    self.on_filter_changed()
+                    vp = self.view_path(row.path)
+                if vp is None:
+                    return False
+                self.tree.get_selection().select_path(vp)
+                self.tree.scroll_to_cell(vp, None, True, 0.5, 0.0)
+                self.tree.set_cursor(vp, None, False)
                 self.tree.grab_focus()
                 return True
         return False
@@ -1313,6 +1416,7 @@ class App:
             (_("Aktualisieren"), lambda: self.install_flow([(p.name, (lambda: self.mgr.plan_update(p)), p)]),
              p.status == core.UPDATE and p.remote is not None),
             (_("Changelog …"), lambda: self.show_changelog(p), p.remote is not None),
+            (_("Neuerungen der Updates …"), self.show_news, bool(self.mgr.updatable(self.pkgs)) and not self.busy),
             (_("Verlauf …"), lambda: self.on_history(name=p.name), True),
             (_("Andere Version …"), lambda: self.pick_version(p),
              not p.meta.get("unassigned") and bool(p.cf_mod_id or p.meta.get("gh")) and not self.busy),
@@ -1598,7 +1702,7 @@ class App:
         hit = tree.get_path_at_pos(bx, by)
         if not hit or hit[1].get_title() not in (_("Addon"), _("Verfügbar"), _("Status")):
             return False
-        p = self.rows.get(self.store[hit[0]][C_KEY])
+        p = self.rows.get(self.sorted[hit[0]][C_KEY])
         if p is None:
             return False
         missing = _("Fehlt: {names} (Abhängigkeit laut TOC)").format(names=", ".join(p.missing)) if p.missing else ""
@@ -1643,6 +1747,79 @@ class App:
             self.changelogs[self.changelog_key(p)] = "" if err else (res or "")
             show()
         self.bg(lambda: self.mgr.changelog(p), fetched, _("Lade Changelog …"))
+
+    def news_pkgs(self):
+        """Updates fuer die Sammeluebersicht: nur die angehakten, sonst alle; in Listenreihenfolge (Name)."""
+        ups = [p for p in self.mgr.updatable(self.pkgs) if p.remote is not None]
+        marked = {r[C_KEY] for r in self.store if r[C_CHECK]}
+        return sorted([p for p in ups if p.key in marked] or ups, key=lambda p: p.name.lower())
+
+    def show_news(self, *_a):
+        """Changelogs aller anstehenden Updates in einem Dialog; fehlende werden im Hintergrund nachgeladen."""
+        pkgs = self.news_pkgs()
+        if not pkgs:
+            message(self.win, _("Keine Updates"), _("Aktuell stehen keine Updates an."))
+            return
+        d = make_dialog(_("Neuerungen der Updates"), self.win, 720, 520)
+        add_button(d, _("Schließen"), Gtk.ResponseType.CLOSE, suggested=True)
+        wait = Gtk.Label(label=_("Lade Changelogs …"), xalign=0)
+        wait.get_style_context().add_class("wfa-dim")
+        sw = text_view_scroller("", 640, 400)
+        buf = sw.get_child().get_buffer()
+        head = buf.create_tag(None, weight=Pango.Weight.BOLD)
+        d.get_content_area().pack_start(wait, False, False, 0)
+        d.get_content_area().pack_start(sw, True, True, 0)
+
+        def body_text(p):
+            text = self.changelogs.get(self.changelog_key(p))
+            return _("Kein Changelog verfügbar.") if text is not None and not text.strip() else \
+                _("Lade Changelogs …") if text is None else text.strip()
+        marks = {}
+        for p in pkgs:
+            buf.insert_with_tags(buf.get_end_iter(), "{name}: {old} → {new}\n".format(
+                name=p.name, old=core.display_version(p.local_version) or "?",
+                new=core.display_version(p.remote.version) or "?"), head)
+            start = buf.create_mark(None, buf.get_end_iter(), True)
+            buf.insert(buf.get_end_iter(), body_text(p))
+            marks[p.key] = (start, buf.create_mark(None, buf.get_end_iter(), True))
+            buf.insert(buf.get_end_iter(), "\n\n")
+        todo = [p for p in pkgs if self.changelog_key(p) not in self.changelogs]
+        state = dict(closed=False, left=len(todo))
+        wait.set_visible(bool(todo))
+        jobs = queue.Queue()
+        for p in todo:
+            jobs.put(p)
+
+        def got(p, text):
+            self.changelogs[self.changelog_key(p)] = text   # auch bei geschlossenem Dialog: spart den Abruf spaeter
+            state["left"] -= 1
+            if state["closed"]:
+                return False
+            start, end = marks[p.key]
+            buf.delete(buf.get_iter_at_mark(start), buf.get_iter_at_mark(end))
+            buf.insert(buf.get_iter_at_mark(start), body_text(p))
+            wait.set_visible(state["left"] > 0)
+            return False
+
+        def worker():
+            while True:
+                try:
+                    p = jobs.get_nowait()
+                except queue.Empty:
+                    return
+                try:
+                    text = self.mgr.changelog(p) or ""
+                except Exception:  # noqa: BLE001
+                    traceback.print_exc()
+                    text = ""
+                GLib.idle_add(got, p, text)
+        for _i in range(min(3, len(todo))):   # hoechstens drei Abrufe gleichzeitig
+            threading.Thread(target=worker, daemon=True).start()
+        d.show_all()
+        wait.set_visible(bool(todo))
+        d.run()
+        state["closed"] = True
+        d.destroy()
 
     # ------------------------------------------------------------ Installieren
     def on_update_selected(self, *_a):
@@ -2965,8 +3142,7 @@ class App:
         grp = None
         self._launch_items = {}
         self._launch_lock = False
-        for target, label in (("wow", _("WoW direkt starten")), ("game", _("WoW ohne Battle.net starten (experimentell)")),
-                              ("launcher", _("Battle.net-Launcher starten"))):
+        for target, label in (("wow", _("WoW direkt starten")), ("launcher", _("Battle.net-Launcher starten"))):
             mi = Gtk.RadioMenuItem.new_with_label_from_widget(grp, label)
             grp = grp or mi
             mi.connect("activate", self.on_launch_item, target)
@@ -2998,10 +3174,8 @@ class App:
             how = _("Eigener Befehl") if plan.kind == "custom" else plan.label
         except wfa_launch.LaunchError as e:
             how = str(e)
-        first = {"wow": _("Startet WoW: Forever über Battle.net"),
-                 "game": _("Startet Wow.exe direkt, ohne Battle.net (experimentell: meist verlangt Blizzard "
-                           "die Anmeldung über Battle.net)"),
-                 "launcher": _("Öffnet den Battle.net-Launcher")}[target]
+        first = (_("Startet WoW: Forever über Battle.net") if target == "wow"
+                 else _("Öffnet den Battle.net-Launcher"))
         self.launch_btn.set_tooltip_text("{}\n{}".format(first, how))
 
     def on_launch_item(self, mi, target):
@@ -3085,8 +3259,7 @@ class App:
             "Klappt das nicht, trage einen eigenen Befehl ein; er läuft über die Shell. Leer lassen = erkannter Weg.")),
             False, False, 0)
         entries = {}
-        for target, title in (("wow", _("WoW starten")), ("game", _("WoW ohne Battle.net starten (experimentell)")),
-                              ("launcher", _("Battle.net-Launcher starten"))):
+        for target, title in (("wow", _("WoW starten")), ("launcher", _("Battle.net-Launcher starten"))):
             lbl = Gtk.Label(xalign=0, use_markup=True)
             lbl.set_markup("<b>{}</b>".format(GLib.markup_escape_text(title)))
             box.pack_start(lbl, False, False, 0)

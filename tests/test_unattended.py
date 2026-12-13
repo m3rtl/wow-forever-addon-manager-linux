@@ -187,6 +187,14 @@ class CliTests(UnattendedCase):
         code, _ru, _ex = self.run_main("--run", "gibtsnicht", exec_side=FileNotFoundError("nix"))
         self.assertEqual(code, 127)
 
+    def test_steam_command_is_passed_through_unchanged(self):
+        # %command% aus Steam (Nicht-Steam-Spiel mit Proton, z. B. Steam Deck) bringt eigene Optionen und "--" mit
+        steam = ["/s/SteamLinuxRuntime_sniper/_v2-entry-point", "--verb=waitforexitandrun", "--",
+                 "/s/proton", "waitforexitandrun", "/p/drive_c/Program Files (x86)/Battle.net/Battle.net Launcher.exe"]
+        code, ru, ex = self.run_main("--update", "--quiet", "--run", *steam)
+        ru.assert_called_once()
+        ex.assert_called_once_with(steam[0], steam)
+
     def test_flag_errors(self):
         for argv in (["--quiet"], ["--run"]):
             with self.assertRaises(SystemExit) as cm, mock.patch("sys.stderr"):
@@ -197,3 +205,19 @@ class CliTests(UnattendedCase):
 if __name__ == "__main__":
     import unittest
     unittest.main()
+
+
+class EntryPointTests(OfflineCase):
+    def test_update_with_display_stays_headless(self):
+        # Gaming-Modus des Steam Deck setzt DISPLAY; --update darf trotzdem kein Fenster oeffnen
+        import importlib.util
+        from pathlib import Path
+        spec = importlib.util.spec_from_file_location(
+            "wfa_entry", Path(__file__).resolve().parent.parent / "wow-forever-addon-manager.py")
+        entry = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(entry)
+        with mock.patch.dict(os.environ, {"DISPLAY": ":0"}), mock.patch.object(entry, "_gui") as gui, \
+                mock.patch("wfa_cli.main", return_value=0) as cli:
+            self.assertEqual(entry.main(["--update", "--quiet", "--run", "/s/proton", "run", "x.exe"]), 0)
+        gui.assert_not_called()
+        cli.assert_called_once()

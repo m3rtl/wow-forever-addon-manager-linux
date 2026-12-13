@@ -3998,8 +3998,8 @@ msgstr "Starting WoW via {how} …"
 msgid "Starte Battle.net über {how} …"
 msgstr "Starting Battle.net via {how} …"
 
-msgid "WoW über Battle.net starten (launcher: nur den Battle.net-Launcher; game: Wow.exe ohne Battle.net, experimentell); mit --update erst nach dem Update"
-msgstr "start WoW via Battle.net (launcher: only open the Battle.net launcher; game: Wow.exe without Battle.net, experimental); with --update after the update"
+msgid "WoW über Battle.net starten (launcher: nur den Battle.net-Launcher); mit --update erst nach dem Update"
+msgstr "start WoW via Battle.net (launcher: only open the Battle.net launcher); with --update after the update"
 
 msgid "--launch und --run passen nicht zusammen"
 msgstr "--launch and --run cannot be combined"
@@ -4099,21 +4099,63 @@ msgid "+{count} gleichzeitig"
 msgstr "+{count} at the same time"
 
 #: wfa_gui.py
-msgid "WoW ohne Battle.net starten (experimentell)"
-msgstr "Start WoW without Battle.net (experimental)"
+msgid "Alle"
+msgstr "All"
 
 #: wfa_gui.py
-msgid "Startet Wow.exe direkt, ohne Battle.net (experimentell: meist verlangt Blizzard die Anmeldung über Battle.net)"
-msgstr "Starts Wow.exe directly, without Battle.net (experimental: Blizzard usually requires logging in through Battle.net)"
+msgid "Updates"
+msgstr "Updates"
 
-#: wfa_launch.py
-msgid "Proton dieses Prefixes nicht gefunden; ohne Battle.net lässt sich WoW so nicht starten."
-msgstr "Proton for this prefix not found; WoW cannot be started without Battle.net this way."
+#: wfa_gui.py
+msgid "Festgehalten/ausgelassen"
+msgstr "Held/skipped"
 
-#: wfa_launch.py
-msgid "Wow.exe wurde im Ordner _forever_ nicht gefunden."
-msgstr "Wow.exe was not found in the _forever_ folder."
+#: wfa_gui.py
+msgid "Deaktiviert"
+msgstr "Disabled"
 
-#: wfa_launch.py
-msgid "Die Wine-Version des Lutris-Eintrags ist nicht erkennbar. Trage unter „Startbefehl anpassen …“ einen eigenen Befehl ein."
-msgstr "The Wine version of the Lutris entry cannot be determined. Enter your own command under “Customize start command …”."
+#: wfa_gui.py
+msgid "Probleme"
+msgstr "Problems"
+
+#: wfa_gui.py
+msgid "Ohne Quelle"
+msgstr "No source"
+
+#: wfa_gui.py
+msgid "Addons filtern …"
+msgstr "Filter addons …"
+
+#: wfa_gui.py
+msgid "Keine Addons passen zum Filter."
+msgstr "No addons match the filter."
+
+#: wfa_gui.py
+msgid "Was ist neu?"
+msgstr "What's new?"
+
+#: wfa_gui.py
+msgid "Zeigt, was die anstehenden Updates ändern"
+msgstr "Shows what the pending updates change"
+
+#: wfa_gui.py
+msgid "(1 ausgeblendet)"
+msgid_plural "({n} ausgeblendet)"
+msgstr[0] "(1 hidden)"
+msgstr[1] "({n} hidden)"
+
+#: wfa_gui.py
+msgid "Neuerungen der Updates …"
+msgstr "What's new in the updates …"
+
+#: wfa_gui.py
+msgid "Neuerungen der Updates"
+msgstr "What's new in the updates"
+
+#: wfa_gui.py
+msgid "Aktuell stehen keine Updates an."
+msgstr "There are no updates pending."
+
+#: wfa_gui.py
+msgid "Lade Changelogs …"
+msgstr "Loading changelogs …"
