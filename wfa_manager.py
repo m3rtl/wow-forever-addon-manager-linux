@@ -20,9 +20,10 @@ from wfa_pins import _pin_record, _remote_newer
 from wfa_plan import PlanMixin
 from wfa_savedvars import SavedVarsMixin
 from wfa_sources import CurseForge, channel_types, gh_latest, gh_repo_info, mod_info, parse_github
+from wfa_wowi import WowiMixin, page_url as wi_page_url
 from wfa_toc import _file_hash, clean_title, client_interface, client_version, compare, fingerprint, forever_toc, parse_toc, toc_dependency_names, toc_files
 
-class Manager(PlanMixin, ApplyMixin, SavedVarsMixin, AssignMixin):
+class Manager(PlanMixin, ApplyMixin, SavedVarsMixin, AssignMixin, WowiMixin):
     def __init__(self, home=None, addons_dir=None, log=None, progress=None):
         self.log = log or (lambda s: None)
         # progress(**ereignis) aus dem Worker-Thread, siehe _fetch
@@ -41,6 +42,7 @@ class Manager(PlanMixin, ApplyMixin, SavedVarsMixin, AssignMixin):
         self._fps = {}
         self._installed_ids = set()
         self._installed_gh = set()
+        self._installed_wi = set()
         self._assign_tried = set()
         self._meta = {}
         self._hash_lock = threading.Lock()
@@ -428,7 +430,7 @@ class Manager(PlanMixin, ApplyMixin, SavedVarsMixin, AssignMixin):
             sid = self._spec_cf_id(spec)
             pats = spec.get("folders") or []
             hit = [f for f in folders if f not in claimed and any(fnmatch.fnmatchcase(f, pt) for pt in pats)]
-            meta = {k: spec.get(k) for k in ("gh", "tag_prefix", "asset_regex", "vfolder") if spec.get(k)}
+            meta = {k: spec.get(k) for k in ("gh", "tag_prefix", "asset_regex", "vfolder", "wi") if spec.get(k)}
             g = by_mod.get(sid) if sid else None
             if g is not None and not g["adopted"]:
                 g.update(key=spec["key"], adopted=True, name=self._mod_name(sid) or spec.get("name") or g["name"])
@@ -498,7 +500,8 @@ class Manager(PlanMixin, ApplyMixin, SavedVarsMixin, AssignMixin):
                 if best is None or (e.get("file_date") or "") > (best.get("file_date") or ""):
                     best = e
         mid = g["cf"]
-        page = self._mod_url(mid) if mid else (f"https://github.com/{meta['gh']}/releases" if meta.get("gh") else None)
+        page = self._mod_url(mid) if mid else (f"https://github.com/{meta['gh']}/releases" if meta.get("gh") else (
+            wi_page_url(meta["wi"]) if meta.get("wi") else None))
         return Package(g["key"], g["name"], folders, ver, st, "–", None, UNCHECKED, mid,
                        best.get("file_id") if best else None, page, "", meta,
                        pin=self.pin(g["key"]), channel=self.channel(g["key"]))
@@ -558,6 +561,7 @@ class Manager(PlanMixin, ApplyMixin, SavedVarsMixin, AssignMixin):
         pkgs = self._group(self._folders, self._fps)
         self._installed_ids = {p.cf_mod_id for p in pkgs if p.cf_mod_id}
         self._installed_gh = {p.meta["gh"].lower() for p in pkgs if p.meta.get("gh")}
+        self._installed_wi = {str(p.meta["wi"]) for p in pkgs if p.meta.get("wi")}
         self._meta = {p.key: p.meta for p in pkgs}
         self._mark_ignored(pkgs)
         self._mark_missing(pkgs)
@@ -659,12 +663,24 @@ class Manager(PlanMixin, ApplyMixin, SavedVarsMixin, AssignMixin):
                     self._mark_missing(packages)
             except ApiError as e:
                 self.notes.append(_("CurseForge-Erkennung: {error}").format(error=e))
-            for p in packages:  # Namen/Links nachziehen
-                if p.cf_mod_id:
-                    p.page_url = self._mod_url(p.cf_mod_id)
-                    if not p.meta.get("unassigned"):
-                        p.name = self._mod_name(p.cf_mod_id) or p.name
+        try:
+            if self._auto_assign_wi(packages):
+                packages[:] = self._group(self._folders, self._fps)
+                self._mark_missing(packages)
+        except ApiError as e:
+            self.notes.append(f"WoWInterface: {e}")
+        # Warum nach dem WI-Block: dessen Neugruppierung wuerde die nachgezogenen CF-Namen sonst verwerfen
+        for p in packages if cf else ():  # Namen/Links nachziehen
+            if p.cf_mod_id:
+                p.page_url = self._mod_url(p.cf_mod_id)
+                if not p.meta.get("unassigned"):
+                    p.name = self._mod_name(p.cf_mod_id) or p.name
         self._installed_ids = {p.cf_mod_id for p in packages if p.cf_mod_id}
+        self._installed_wi = {str(p.meta["wi"]) for p in packages if p.meta.get("wi")}
+        try:
+            self._wi_prefetch(packages)
+        except ApiError as e:   # fetch_details meldet Fehler je Block; hier nur Unerwartetes
+            self.notes.append(f"WoWInterface: {e}")
         if any(p.meta.get("gh") for p in packages):
             github_token()
         total = len(packages)
@@ -722,6 +738,14 @@ class Manager(PlanMixin, ApplyMixin, SavedVarsMixin, AssignMixin):
                     nofile += 1
             except ApiError as e:
                 errs.append(f"GH: {e}")
+        if rem is None and p.meta.get("wi"):
+            try:
+                rem = self.wi_remote(p.meta["wi"])
+                if rem is None:
+                    errs.append(_("WoWInterface: Datei nicht gefunden"))
+                    nofile += 1
+            except ApiError as e:
+                errs.append(f"WoWInterface: {e}")
         p.remote = rem
         p.source = rem.source if rem else "–"
         p.note = "; ".join(errs)
@@ -747,7 +771,11 @@ class Manager(PlanMixin, ApplyMixin, SavedVarsMixin, AssignMixin):
 
     def _status(self, p, rem):
         rec = self.cfg["installed"].get(p.key) or {}
-        if rem.source == "CF":
+        if rem.source == "WI":
+            st = self._wi_status(p, rem)
+            if st:
+                return st
+        elif rem.source == "CF":
             fid = p.installed_file_id or rec.get("file_id")
             if fid:
                 if fid == rem.ident:

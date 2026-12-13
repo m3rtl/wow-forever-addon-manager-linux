@@ -13,6 +13,7 @@ from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango  # noqa: E402
 import wfa_gui as G  # noqa: E402
 from wfa_core import UPDATE, ApiError  # noqa: E402
 from wfa_i18n import N_, _, current, ngettext  # noqa: E402
+from wfa_wowi import page_url as wi_page_url  # noqa: E402
 
 PAGE_SIZE = 20
 SORTS = (("downloads", N_("Downloads")), ("popularity", N_("Beliebtheit")), ("updated", N_("Zuletzt aktualisiert")),
@@ -63,11 +64,11 @@ def fmt_date(iso):
 
 def short_ref(c):
     """Kurzangabe wie in der Addon-Liste: cf:ID bzw. gh:owner/repo."""
-    return f"cf:{c.ident}" if c.source == "CF" else f"gh:{c.ident}"
+    return f"cf:{c.ident}" if c.source == "CF" else (f"wi:{c.ident}" if c.source == "WI" else f"gh:{c.ident}")
 
 
 def page_url(c):
-    return c.page_url or (f"https://github.com/{c.ident}" if c.source == "GH" else None)
+    return c.page_url or (f"https://github.com/{c.ident}" if c.source == "GH" else (wi_page_url(c.ident) if c.source == "WI" else None))
 
 
 class NewAddonDialog(Gtk.Dialog):
@@ -110,6 +111,7 @@ class NewAddonDialog(Gtk.Dialog):
         self._syncing = False
         self.by_cf = {p.cf_mod_id: p for p in packages or [] if getattr(p, "cf_mod_id", None)}
         self.by_gh = {str(p.meta.get("gh")).lower(): p for p in packages or [] if getattr(p, "meta", None) and p.meta.get("gh")}
+        self.by_wi = {str(p.meta.get("wi")): p for p in packages or [] if getattr(p, "meta", None) and p.meta.get("wi")}
         self.set_default_size(880, 760)
         self.connect("destroy", self._on_destroy)
         self.connect("key-press-event", self._on_key)
@@ -534,6 +536,8 @@ class NewAddonDialog(Gtk.Dialog):
         """Installiertes Paket zum Kandidaten oder None."""
         if c.source == "CF":
             p = self.by_cf.get(c.ident)
+        elif c.source == "WI":
+            p = self.by_wi.get(str(c.ident))
         else:
             p = self.by_gh.get(str(c.ident).lower())
         if p is None and c.installed:
@@ -858,8 +862,8 @@ class NewAddonDialog(Gtk.Dialog):
         page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         page.pack_start(Gtk.Label(
             xalign=0, wrap=True,
-            label=_("CurseForge-Projekt-ID, gh:Besitzer/Repo, GitHub-URL oder direkter Zip-Link:")), False, False, 0)
-        self.dentry = Gtk.Entry(placeholder_text=_("z. B. 3358  oder  gh:Besitzer/Repo  oder  https://…/addon.zip"))
+            label=_("CurseForge-Projekt-ID, gh:Besitzer/Repo, GitHub-URL, wi:ID, WoWInterface-Adresse oder direkter Zip-Link:")), False, False, 0)
+        self.dentry = Gtk.Entry(placeholder_text=_("z. B. 3358  oder  gh:Besitzer/Repo  oder  wi:7032  oder  https://…/addon.zip"))
         self.dentry.connect("changed", lambda *_: self._update_btn())
         self.dentry.connect("activate", lambda *_: self.install_btn.get_sensitive() and self.response(Gtk.ResponseType.OK))
         page.pack_start(self.dentry, False, False, 0)

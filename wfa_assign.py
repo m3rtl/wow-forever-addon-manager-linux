@@ -11,20 +11,22 @@ from wfa_i18n import _
 from wfa_base import ApiError, Candidate, DepNeed, Suggestion, __version__
 from wfa_sources import CurseForge, parse_github
 from wfa_toc import _slug, clean_title, display_version, toc_dependency_names, toc_meta
+from wfa_wowi import page_url as wi_page_url, parse_wowi
 
 class AssignMixin:
     # -- Zuordnung unbekannter Ordner
-    def assign_folders(self, folders, name=None, cf_id=None, gh=None):
-        """Ordner manuell einem CF-Projekt (ID) oder GitHub-Repo zuordnen. -> Paket-Key."""
-        if not cf_id and not gh:
+    def assign_folders(self, folders, name=None, cf_id=None, gh=None, wi=None):
+        """Ordner manuell einem CF-Projekt (ID), GitHub-Repo oder einer WoWInterface-Datei (ID) zuordnen. -> Paket-Key."""
+        if not cf_id and not gh and not wi:
             raise ValueError(_("CF-ID oder GitHub-Repo nötig"))
-        key = f"cf-{cf_id}" if cf_id else "gh-" + gh.replace("/", "-")
+        key = f"cf-{cf_id}" if cf_id else ("gh-" + gh.replace("/", "-") if gh else f"wi-{wi}")
         folders = list(folders)
         with self.cfg.lock:
             old = self.cfg["packages"].get(key) or {}
             allf = sorted(set(old.get("folders", [])) | set(folders))
             self.cfg["packages"][key] = dict(key=key, name=name or old.get("name") or folders[0], folders=allf,
-                                             vfolder=min(allf, key=len), cf=int(cf_id) if cf_id else None, gh=gh)
+                                             vfolder=min(allf, key=len), cf=int(cf_id) if cf_id else None, gh=gh,
+                                             **({"wi": str(wi)} if wi and not cf_id and not gh else {}))
             self.cfg.save()
         return key
 
@@ -167,11 +169,16 @@ class AssignMixin:
                                 from_cf(m, _("Name passt (CurseForge-Suche)"), folder, False)
             except ApiError as e:
                 self.notes.append(_("Zuordnung {folder}: {error}").format(folder=folder, error=e))
+        if names:
+            self._wi_suggestions(pkg, add, verify)
         return out[:6]
 
     def assign_target(self, text):
-        """Freitext (CF-ID, CF-Adresse, gh:owner/repo, GitHub-URL) -> Candidate fuer assign_folders."""
+        """Freitext (CF-ID, CF-Adresse, gh:owner/repo, GitHub-URL, wi:ID, WoWInterface-Adresse) -> Candidate fuer assign_folders."""
         t = (text or "").strip()
+        wid = parse_wowi(t)
+        if wid:
+            return self.wi_candidate(wid)
         repo = parse_github(t if re.match(r"(?i)(https?://|gh:)", t) else re.sub(r"(?i)^(www\.)?github\.com/", "https://github.com/", t))
         if repo:
             return Candidate("GH", repo, repo.split("/")[1], repo.split("/")[0], "", 0, None, False,
@@ -184,7 +191,7 @@ class AssignMixin:
                 if (m.get("slug") or "").lower() == slug.group(1).lower():
                     return self._candidate(m)
             raise ApiError(_("Zu dieser CurseForge-Adresse wurde kein Projekt gefunden."))
-        raise ApiError(_("Bitte eine CurseForge-Projekt-ID, eine CurseForge-/GitHub-Adresse oder gh:owner/repo angeben."))
+        raise ApiError(_("Bitte eine CurseForge-Projekt-ID, eine CurseForge-/GitHub-/WoWInterface-Adresse, gh:owner/repo oder wi:ID angeben."))
 
     def _auto_assign(self, packages):
         """Ordner mit CF-Adresse im TOC, deren Forever-Datei genau diesen Ordner enthaelt, automatisch zuordnen."""
@@ -224,7 +231,8 @@ class AssignMixin:
         """Addon-Liste als Dict (siehe parse_import); Pakete ohne CF-/GitHub-Quelle stehen unter „untransferable“."""
         items, lost = [], []
         for p in pkgs:
-            src = f"cf:{p.cf_mod_id}" if p.cf_mod_id else (f"gh:{p.meta['gh']}" if p.meta.get("gh") else None)
+            src = f"cf:{p.cf_mod_id}" if p.cf_mod_id else (f"gh:{p.meta['gh']}" if p.meta.get("gh") else (
+                f"wi:{p.meta['wi']}" if p.meta.get("wi") else None))
             if src and not p.meta.get("unassigned"):
                 item = dict(source=src, name=p.name, version=display_version(p.local_version) or "")
                 if p.channel:
@@ -244,8 +252,10 @@ class AssignMixin:
         out = []
         for e in entries:
             kind, ident = e["source"].split(":", 1)
-            installed = int(ident) in self._installed_ids if kind == "cf" else ident.lower() in self._installed_gh
-            name = e.get("name") or (self._mod_name(int(ident)) if kind == "cf" else ident.split("/")[1]) or e["source"]
+            installed = int(ident) in self._installed_ids if kind == "cf" else (
+                ident in self._installed_wi if kind == "wi" else ident.lower() in self._installed_gh)
+            name = e.get("name") or (self._mod_name(int(ident)) if kind == "cf" else (
+                f"WoWInterface {ident}" if kind == "wi" else ident.split("/")[1])) or e["source"]
             out.append(dict(e, name=name, installed=installed))
         return out
 
@@ -253,6 +263,8 @@ class AssignMixin:
         kind, ident = entry["source"].split(":", 1)
         if kind == "cf":
             return Candidate("CF", int(ident), entry["name"], page_url=self._mod_url(int(ident)))
+        if kind == "wi":
+            return Candidate("WI", ident, entry["name"], page_url=wi_page_url(ident))
         return Candidate("GH", ident, entry["name"], ident.split("/")[0], "", 0, None, False,
                          f"https://github.com/{ident}")
 
@@ -260,7 +272,14 @@ class AssignMixin:
 EXPORT_FORMAT = 1
 ASSIGN_MAX_LOOKUPS = 10            # Netzabfragen je Lauf bei der automatischen Zuordnung
 ASSIGN_RETRY_S = 7 * 86400         # erfolglose Zuordnungen frühestens nach 7 Tagen wiederholen
-_SRC_RE = re.compile(r"^(cf:\d+|gh:[\w.-]+/[\w.-]+)(?:@(release|beta|alpha))?$", re.I)
+_SRC_RE = re.compile(r"^(cf:\d+|gh:[\w.-]+/[\w.-]+|wowi:\d+|wi:\d+)(?:@(release|beta|alpha))?$", re.I)
+
+
+def _norm_src(s):
+    """Kurzangabe vereinheitlichen: cf:ID, gh:Besitzer/Repo, wi:ID (wowi: ist ein Alias)."""
+    kind, _sep, rest = s.partition(":")
+    kind = kind.lower()
+    return ("wi" if kind == "wowi" else kind) + ":" + rest
 
 
 def export_text(data):
@@ -286,7 +305,7 @@ def parse_import(text):
         for p in doc["packages"]:
             m = _SRC_RE.match(str(p.get("source", "")).strip()) if isinstance(p, dict) else None
             if m:
-                e = dict(source=m.group(1).lower() if m.group(1)[:2].lower() == "cf" else "gh:" + m.group(1)[3:],
+                e = dict(source=_norm_src(m.group(1)),
                          name=str(p.get("name") or ""), version=str(p.get("version") or ""))
                 if p.get("channel") in ("release", "beta", "alpha"):
                     e["channel"] = p["channel"]
@@ -304,7 +323,7 @@ def parse_import(text):
             m = _SRC_RE.match(tok)
             if not m:
                 raise ApiError(_("Unbekannter Eintrag in der Liste: „{entry}“").format(entry=tok[:40]))
-            e = dict(source="cf:" + m.group(1)[3:] if m.group(1)[:2].lower() == "cf" else "gh:" + m.group(1)[3:])
+            e = dict(source=_norm_src(m.group(1)))
             if m.group(2):
                 e["channel"] = m.group(2).lower()
             out.append(e)
