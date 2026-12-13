@@ -164,4 +164,7 @@ def run_update(manager, log=print, quiet=False, timeout=None) -> UnattendedResul
         else:
             res.failed.append((r.name, r.message))
     res.exit_code = EXIT_ERROR if res.failed else EXIT_OK
+    if not manager.dl_cancel.is_set():   # WeakAuras-Updates: nur nach vollstaendigem Lauf, wirft nie
+        import wfa_wago
+        wfa_wago.run_unattended(manager, say)
     return summary()

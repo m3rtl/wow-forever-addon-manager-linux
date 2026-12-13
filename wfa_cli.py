@@ -13,6 +13,7 @@ from pathlib import Path
 import wfa_core as core
 from wfa_core import ApiError, InstallPlan, Manager
 from wfa_i18n import N_, _, ngettext
+from wfa_wowi import parse_wowi
 
 USE_COLOR = sys.stdout.isatty() and not os.environ.get("NO_COLOR")
 COLORS = {"red": "31", "green": "32", "yellow": "33", "cyan": "36", "grey": "90", "bold": "1"}
@@ -428,7 +429,7 @@ def forbidden_alternatives(mgr, q):
 
 
 def menu_new(mgr, pkgs):
-    q = ask(_("Suchbegriff, CF-Projekt-ID, gh:owner/repo, URL, Zip-Pfad, 'p' = beliebte Addons (Enter = zurück): "))
+    q = ask(_("Suchbegriff, CF-Projekt-ID, gh:owner/repo, wi:ID, URL, Zip-Pfad, 'p' = beliebte Addons (Enter = zurück): "))
     if not q:
         return
     try:
@@ -473,23 +474,27 @@ def menu_assign(mgr, pkgs):
         print(paint(_("Vorschläge nicht ermittelbar: {error}").format(error=e), "yellow"))
         sugs = []
     for i, sg in enumerate(sugs, 1):
-        print(f"  v{i}) {sg.cand.name}  ({sg.cand.source} {sg.cand.ident})  – {sg.reason}")
-    q = ask((_("Vorschlag (v1 …), CF-Projekt-ID, gh:owner/repo oder CF-Suchbegriff [{title}]: ") if sugs
-             else _("CF-Projekt-ID, gh:owner/repo oder CF-Suchbegriff [{title}]: ")).format(title=title)) or title
+        src = {"CF": "CurseForge", "GH": "GitHub", "WI": "WoWInterface"}.get(sg.cand.source, sg.cand.source)
+        print(f"  v{i}) {sg.cand.name}  ({src} {sg.cand.ident})  – {sg.reason}")
+    q = ask((_("Vorschlag (v1 …), CF-Projekt-ID, gh:owner/repo, wi:ID oder CF-Suchbegriff [{title}]: ") if sugs
+             else _("CF-Projekt-ID, gh:owner/repo, wi:ID oder CF-Suchbegriff [{title}]: ")).format(title=title)) or title
     pre = re.fullmatch(r"v(\d+)", q.lower())
+    target = None   # Quelle + Kennung getrennt halten: eine WI-Kennung darf nie als CF-ID enden
     if pre and 1 <= int(pre.group(1)) <= len(sugs):
-        c = sugs[int(pre.group(1)) - 1].cand
-        q = f"gh:{c.ident}" if c.source == "GH" else str(c.ident)
-    repo = None
-    if q.lower().startswith("gh:") or "github.com/" in q.lower():
+        target = sugs[int(pre.group(1)) - 1].cand
+        if target.source == "CF":
+            q, target = str(target.ident), None
+    elif q.lower().startswith(("gh:", "wi:", "wowi:")) or "github.com/" in q.lower() or parse_wowi(q):
         try:
-            repo = mgr.assign_target(q).ident
+            target = mgr.assign_target(q)
         except ApiError as e:
             print(paint(_("Fehler: {error}").format(error=e), "red"))
             return
     try:
-        if repo:
-            mgr.assign_folders(folders, title, gh=repo)
+        if target is not None and target.source == "WI":
+            mgr.assign_folders(folders, target.name or title, wi=str(target.ident))
+        elif target is not None:
+            mgr.assign_folders(folders, title, gh=str(target.ident))
         elif q.isdigit():
             mgr.assign_folders(folders, title, cf_id=int(q))
         else:
@@ -498,7 +503,7 @@ def menu_assign(mgr, pkgs):
             except ApiError as e:
                 if e.kind == "forbidden":
                     print(paint(_("Suche ist für diesen API-Key nicht freigeschaltet. "
-                                  "Gib die CF-Projekt-ID oder gh:owner/repo direkt ein."), "yellow"))
+                                  "Gib die CF-Projekt-ID, gh:owner/repo oder wi:ID direkt ein."), "yellow"))
                 else:
                     print(paint(_("Fehler: {error}").format(error=e), "red"))
                 return
@@ -1077,19 +1082,21 @@ def run(mgr):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="wow-forever-addon-manager",
-                                 description=_("Addon-Manager für WoW: Forever (CurseForge/GitHub, mit Sicherungen)."))
+                                 description=_("Addon-Manager für WoW: Forever (CurseForge/GitHub/WoWInterface, mit Sicherungen)."))
     ap.add_argument("--cli", action="store_true", help=_("Kommandozeile erzwingen (statt GUI)"))
     ap.add_argument("--check", action="store_true", help=_("nur Tabelle ausgeben, nicht interaktiv"))
     ap.add_argument("--addons-dir", metavar=_("PFAD"), help=_("AddOns-Ordner (nur für diesen Lauf, wird nicht gespeichert)"))
     ap.add_argument("--export", metavar=_("PFAD"), help=_("Addon-Liste als JSON (oder Kurztext bei .txt) schreiben, „-“ = stdout"))
     ap.add_argument("--import", dest="import_list", metavar=_("PFAD|TEXT"),
-                    help=_("Addon-Liste aus Datei oder Kurztext (WFA1 cf:… gh:…) installieren"))
+                    help=_("Addon-Liste aus Datei oder Kurztext (WFA1 cf:… gh:… wi:…) installieren"))
     ap.add_argument("--snapshot", nargs="?", const="", metavar=_("BEZEICHNUNG"),
                     help=_("Gesamtstand (AddOns und WTF) sichern, Bezeichnung optional"))
     ap.add_argument("--snapshots", action="store_true", help=_("Gesamtstände auflisten"))
     ap.add_argument("--restore-snapshot", metavar="ID", help=_("Gesamtstand wiederherstellen (ID aus --snapshots)"))
     ap.add_argument("--cleanup", action="store_true", help=_("Funde zum Aufräumen auflisten"))
-    ap.add_argument("--apply", action="store_true", help=_("mit --cleanup: Funde in den Papierkorb verschieben"))
+    ap.add_argument("--weakauras", action="store_true", help=_("WeakAuras-Updates von wago.io anzeigen"))
+    ap.add_argument("--apply", action="store_true",
+                    help=_("mit --cleanup: Funde in den Papierkorb verschieben; mit --weakauras: Updates bereitstellen"))
     ap.add_argument("--update", action="store_true",
                     help=_("veraltete Addons ohne Rückfragen aktualisieren (nicht bei laufendem WoW); Exit-Code 0 ok, 1 Fehler, 2 übersprungen"))
     ap.add_argument("--quiet", action="store_true", help=_("mit --update: nur Zusammenfassung und Fehler ausgeben"))
@@ -1115,8 +1122,8 @@ def main(argv=None):
     args = ap.parse_args(argv)
     if run is not None:
         args.run = run
-    if args.apply and not args.cleanup:
-        ap.error(_("--apply gehört zu --cleanup"))
+    if args.apply and not (args.cleanup or args.weakauras):
+        ap.error(_("--apply gehört zu --cleanup oder --weakauras"))
     if args.char and not args.set:
         ap.error(_("--char gehört zu --set"))
     if args.run is not None and args.run[:1] == ["--"]:
@@ -1167,6 +1174,9 @@ def main(argv=None):
             return snapshots_cmd(mgr)
         if args.restore_snapshot:
             return restore_snapshot_cmd(mgr, args.restore_snapshot)
+        if args.weakauras:
+            import wfa_wago
+            return wfa_wago.cli_weakauras(mgr, apply=args.apply)
         if args.cleanup:
             return cleanup_cmd(mgr, args.apply)
         if args.export:

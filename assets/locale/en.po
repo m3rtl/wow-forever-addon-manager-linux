@@ -184,10 +184,6 @@ msgid "Bild-Redirect auf nicht erlaubten Host"
 msgstr "Image redirect to a disallowed host"
 
 #: wfa_plan.py
-msgid "Nur direkte .zip-Links, GitHub-Repos oder CurseForge-Projekt-IDs werden unterstützt."
-msgstr "Only direct .zip links, GitHub repos or CurseForge project IDs are supported."
-
-#: wfa_plan.py
 msgid "Datei nicht gefunden."
 msgstr "File not found."
 
@@ -424,10 +420,6 @@ msgstr "Matching {folder}: {error}"
 #: wfa_assign.py
 msgid "Zu dieser CurseForge-Adresse wurde kein Projekt gefunden."
 msgstr "No project found for this CurseForge address."
-
-#: wfa_assign.py
-msgid "Bitte eine CurseForge-Projekt-ID, eine CurseForge-/GitHub-Adresse oder gh:owner/repo angeben."
-msgstr "Please enter a CurseForge project ID, a CurseForge or GitHub address, or gh:owner/repo."
 
 #: wfa_assign.py
 msgid "Automatisch zugeordnet: {folder} → {name} (CurseForge {ident}, {reason})"
@@ -674,14 +666,6 @@ msgstr "{count} downloads"
 #: wfa_newaddon.py
 msgid "aktualisiert {date}"
 msgstr "updated {date}"
-
-#: wfa_newaddon.py
-msgid "CurseForge-Projekt-ID, gh:Besitzer/Repo, GitHub-URL oder direkter Zip-Link:"
-msgstr "CurseForge project ID, gh:owner/repo, GitHub URL or direct zip link:"
-
-#: wfa_newaddon.py
-msgid "z. B. 3358  oder  gh:Besitzer/Repo  oder  https://…/addon.zip"
-msgstr "e.g. 3358  or  gh:owner/repo  or  https://…/addon.zip"
 
 #: wfa_newaddon.py
 msgid "Zip-Datei wählen …"
@@ -1436,8 +1420,8 @@ msgid "Vorschläge nicht ermittelbar: {error}"
 msgstr "Could not determine suggestions: {error}"
 
 #: wfa_gui.py
-msgid "Oder Projekt-ID, CurseForge-/GitHub-Adresse, gh:owner/repo:"
-msgstr "Or project ID, CurseForge/GitHub address, gh:owner/repo:"
+msgid "Oder Projekt-ID, CurseForge-/GitHub-/WoWInterface-Adresse, gh:owner/repo, wi:ID:"
+msgstr "Or project ID, CurseForge/GitHub/WoWInterface address, gh:owner/repo, wi:ID:"
 
 #: wfa_gui.py
 msgid "Zuordnung nicht möglich"
@@ -2622,8 +2606,8 @@ msgid "Ungültige ID."
 msgstr "Invalid ID."
 
 #: wfa_cli.py
-msgid "Suchbegriff, CF-Projekt-ID, gh:owner/repo, URL, Zip-Pfad, 'p' = beliebte Addons (Enter = zurück): "
-msgstr "Search term, CF project ID, gh:owner/repo, URL, zip path, 'p' = popular addons (Enter = back): "
+msgid "Suchbegriff, CF-Projekt-ID, gh:owner/repo, wi:ID, URL, Zip-Pfad, 'p' = beliebte Addons (Enter = zurück): "
+msgstr "Search term, CF project ID, gh:owner/repo, wi:ID, URL, zip path, 'p' = popular addons (Enter = back): "
 
 #: wfa_cli.py
 msgid "Keine nicht zugeordneten Ordner."
@@ -2634,16 +2618,16 @@ msgid "Ordner (z. B. 1 3; Enter = zurück): "
 msgstr "Folders (e.g. 1 3; Enter = back): "
 
 #: wfa_cli.py
-msgid "Vorschlag (v1 …), CF-Projekt-ID, gh:owner/repo oder CF-Suchbegriff [{title}]: "
-msgstr "Suggestion (v1 …), CF project ID, gh:owner/repo or CF search term [{title}]: "
+msgid "Vorschlag (v1 …), CF-Projekt-ID, gh:owner/repo, wi:ID oder CF-Suchbegriff [{title}]: "
+msgstr "Suggestion (v1 …), CF project ID, gh:owner/repo, wi:ID or CF search term [{title}]: "
 
 #: wfa_cli.py
-msgid "CF-Projekt-ID, gh:owner/repo oder CF-Suchbegriff [{title}]: "
-msgstr "CF project ID, gh:owner/repo or CF search term [{title}]: "
+msgid "CF-Projekt-ID, gh:owner/repo, wi:ID oder CF-Suchbegriff [{title}]: "
+msgstr "CF project ID, gh:owner/repo, wi:ID or CF search term [{title}]: "
 
 #: wfa_cli.py
-msgid "Suche ist für diesen API-Key nicht freigeschaltet. Gib die CF-Projekt-ID oder gh:owner/repo direkt ein."
-msgstr "Search is not enabled for this API key. Enter the CF project ID or gh:owner/repo directly."
+msgid "Suche ist für diesen API-Key nicht freigeschaltet. Gib die CF-Projekt-ID, gh:owner/repo oder wi:ID direkt ein."
+msgstr "Search is not enabled for this API key. Enter the CF project ID, gh:owner/repo or wi:ID directly."
 
 #: wfa_cli.py
 msgid "Zugeordnet: {folders}"
@@ -2826,8 +2810,8 @@ msgid "Dateifehler: {error}"
 msgstr "File error: {error}"
 
 #: wfa_cli.py
-msgid "Addon-Manager für WoW: Forever (CurseForge/GitHub, mit Sicherungen)."
-msgstr "Addon manager for WoW: Forever (CurseForge/GitHub, with backups)."
+msgid "Addon-Manager für WoW: Forever (CurseForge/GitHub/WoWInterface, mit Sicherungen)."
+msgstr "Addon manager for WoW: Forever (CurseForge/GitHub/WoWInterface, with backups)."
 
 #: wfa_cli.py
 msgid "Kommandozeile erzwingen (statt GUI)"
@@ -2854,8 +2838,8 @@ msgid "PFAD|TEXT"
 msgstr "PATH|TEXT"
 
 #: wfa_cli.py
-msgid "Addon-Liste aus Datei oder Kurztext (WFA1 cf:… gh:…) installieren"
-msgstr "install an addon list from a file or short text (WFA1 cf:… gh:…)"
+msgid "Addon-Liste aus Datei oder Kurztext (WFA1 cf:… gh:… wi:…) installieren"
+msgstr "install an addon list from a file or short text (WFA1 cf:… gh:… wi:…)"
 
 #: wfa_cli.py
 msgid "BEZEICHNUNG"
@@ -2878,12 +2862,12 @@ msgid "Funde zum Aufräumen auflisten"
 msgstr "list clean-up findings"
 
 #: wfa_cli.py
-msgid "mit --cleanup: Funde in den Papierkorb verschieben"
-msgstr "with --cleanup: move findings to the trash"
+msgid "mit --cleanup: Funde in den Papierkorb verschieben; mit --weakauras: Updates bereitstellen"
+msgstr "with --cleanup: move findings to the trash; with --weakauras: make updates available"
 
 #: wfa_cli.py
-msgid "--apply gehört zu --cleanup"
-msgstr "--apply belongs to --cleanup"
+msgid "--apply gehört zu --cleanup oder --weakauras"
+msgstr "--apply belongs to --cleanup or --weakauras"
 
 #: wfa_cli.py
 msgid "AddOns-Ordner nicht gefunden: {path}"
@@ -4159,3 +4143,203 @@ msgstr "There are no updates pending."
 #: wfa_gui.py
 msgid "Lade Changelogs …"
 msgstr "Loading changelogs …"
+
+#: wfa_wago.py
+msgid "Alle Auras sind aktuell."
+msgstr "All auras are up to date."
+
+#: wfa_wago.py
+msgid "Update verfügbar"
+msgstr "update available"
+
+#: wfa_wago.py
+msgid "übersprungen"
+msgstr "skipped"
+
+#: wfa_wago.py
+msgid "nicht auf wago.io gefunden"
+msgstr "not found on wago.io"
+
+#: wfa_wago.py
+msgid "Kein unterstütztes WeakAuras-Addon gefunden."
+msgstr "No supported WeakAuras addon found."
+
+#: wfa_wago.py
+msgid "Die Prüfung ist nicht vollständig gelungen."
+msgstr "The check did not complete."
+
+#: wfa_wago.py
+msgid "Kein unterstütztes WeakAuras-Addon gefunden. Unterstützt wird zum Beispiel Musca Auras."
+msgstr "No supported WeakAuras addon found. Musca Auras is one example that is supported."
+
+#: wfa_wago.py
+msgid "Mit --apply werden sie bereitgestellt."
+msgstr "Use --apply to make them available."
+
+#: wfa_wago.py
+msgid "WeakAuras: {text}"
+msgstr "WeakAuras: {text}"
+
+#: wfa_wago.py
+msgid "Prüfe {title} …"
+msgstr "Checking {title} …"
+
+#: wfa_wago.py
+msgid "WeakAuras: Fehler ({error})"
+msgstr "WeakAuras: error ({error})"
+
+#: wfa_wago_ui.py
+msgid "WeakAuras-Updates"
+msgstr "WeakAuras updates"
+
+#: wfa_wago_ui.py
+msgid "Aura"
+msgstr "Aura"
+
+#: wfa_wago_ui.py
+msgid "Neu"
+msgstr "New"
+
+#: wfa_wago_ui.py
+msgid "Prüfen"
+msgstr "Check"
+
+#: wfa_wago_ui.py
+msgid "Updates bereitstellen"
+msgstr "Make updates available"
+
+#: wfa_wago_ui.py
+msgid "Prüfe auf wago.io …"
+msgstr "Checking wago.io …"
+
+#: wfa_wago_ui.py
+msgid "Stelle Updates bereit …"
+msgstr "Preparing updates …"
+
+#: wfa_wago_ui.py
+msgid "Kein unterstütztes WeakAuras-Addon gefunden"
+msgstr "No supported WeakAuras addon found"
+
+#: wfa_wago_ui.py
+msgid "Updates für WeakAuras gibt es für Addons, die den Companion-Weg unterstützen, zum Beispiel Musca Auras (über „Neues Addon“ installierbar). Starte das Spiel nach der Installation einmal, damit es seine Einstellungen anlegt."
+msgstr "WeakAuras updates work for addons that support the Companion method, for example Musca Auras (installable via \"New addon\"). Start the game once after installing so it creates its settings."
+
+#: wfa_wago_ui.py
+msgid "Prüft deine WeakAuras auf wago.io. Gefundene Updates legt der Manager für das Spiel bereit – sie erscheinen dort nach /reload oder beim nächsten Anmelden. Das geht auch, während WoW läuft."
+msgstr "Checks your WeakAuras against wago.io. Updates found are prepared for the game – they show up there after /reload or at the next login. This also works while WoW is running."
+
+#: wfa_wago_ui.py
+msgid "Bei jeder Update-Prüfung automatisch bereitstellen"
+msgstr "Make updates available automatically at every update check"
+
+#: wfa_wago_ui.py
+msgid "Im Spiel erscheinen sie nach /reload oder beim nächsten Anmelden (WeakAuras-Fenster, Bereich „Updates“)."
+msgstr "In the game they show up after /reload or at the next login (WeakAuras window, \"Updates\" section)."
+
+#: wfa_wago_ui.py
+msgid "Auf wago.io öffnen"
+msgstr "Open on wago.io"
+
+#: wfa_wago_ui.py
+msgid "Nicht mehr ignorieren"
+msgstr "Stop ignoring"
+
+#: wfa_wago_ui.py
+msgid "Ignorieren"
+msgstr "Ignore"
+
+#: wfa_wago.py
+msgid "{n} Update für eine Aura gefunden."
+msgid_plural "{n} Updates für Auras gefunden."
+msgstr[0] "{n} update found for an aura."
+msgstr[1] "{n} updates found for auras."
+
+#: wfa_wago.py
+msgid "{n} Update bereitgestellt; sie erscheint im Spiel nach /reload oder beim nächsten Anmelden."
+msgid_plural "{n} Updates bereitgestellt; sie erscheinen im Spiel nach /reload oder beim nächsten Anmelden."
+msgstr[0] "{n} update made available; it shows up in the game after /reload or at the next login."
+msgstr[1] "{n} updates made available; they show up in the game after /reload or at the next login."
+
+#: wfa_wago_ui.py
+msgid "{n} Update bereitgestellt"
+msgid_plural "{n} Updates bereitgestellt"
+msgstr[0] "{n} update made available"
+msgstr[1] "{n} updates made available"
+
+#: wfa_wago_ui.py
+msgid "{n} Update gefunden."
+msgid_plural "{n} Updates gefunden."
+msgstr[0] "{n} update found."
+msgstr[1] "{n} updates found."
+
+#: wfa_wago_ui.py
+msgid "Nicht bereitgestellt"
+msgstr "Not provided"
+
+#: wfa_wago_ui.py
+msgid "Die Prüfung war nicht vollständig. Bitte erneut prüfen; der bisherige Stand bleibt erhalten."
+msgstr "The check was incomplete. Please check again; the previous state is kept."
+
+#: wfa_plan.py
+msgid "Nur direkte .zip-Links, GitHub-Repos, WoWInterface-Adressen oder CurseForge-Projekt-IDs werden unterstützt."
+msgstr "Only direct .zip links, GitHub repos, WoWInterface addresses or CurseForge project IDs are supported."
+
+#: wfa_assign.py
+msgid "Bitte eine CurseForge-Projekt-ID, eine CurseForge-/GitHub-/WoWInterface-Adresse, gh:owner/repo oder wi:ID angeben."
+msgstr "Please enter a CurseForge project ID, a CurseForge, GitHub or WoWInterface address, gh:owner/repo or wi:ID."
+
+#: wfa_newaddon.py
+msgid "CurseForge-Projekt-ID, gh:Besitzer/Repo, GitHub-URL, wi:ID, WoWInterface-Adresse oder direkter Zip-Link:"
+msgstr "CurseForge project ID, gh:owner/repo, GitHub URL, wi:ID, WoWInterface address or direct zip link:"
+
+#: wfa_newaddon.py
+msgid "z. B. 3358  oder  gh:Besitzer/Repo  oder  wi:7032  oder  https://…/addon.zip"
+msgstr "e.g. 3358  or  gh:owner/repo  or  wi:7032  or  https://…/addon.zip"
+
+#: wfa_plan.py
+msgid "Diese Datei gibt es bei WoWInterface nicht."
+msgstr "This file does not exist on WoWInterface."
+
+#: wfa_plan.py
+msgid "Diese WoWInterface-Datei ist nicht für WoW: Forever gedacht (im Paket steht kein Interface 16xxx). Sie wird nicht installiert."
+msgstr "This WoWInterface file is not meant for WoW: Forever (the package contains no Interface 16xxx). It will not be installed."
+
+#: wfa_manager.py
+msgid "WoWInterface: Datei nicht gefunden"
+msgstr "WoWInterface: file not found"
+
+#: wfa_wowi.py
+msgid "WoWInterface: {error}"
+msgstr "WoWInterface: {error}"
+
+#: wfa_wowi.py
+msgid "WoWInterface-ID aus TOC"
+msgstr "WoWInterface ID from TOC"
+
+#: wfa_wowi.py
+msgid "Ordnername passt (WoWInterface)"
+msgstr "Folder name matches (WoWInterface)"
+
+#: wfa_wowi.py
+msgid "Automatisch zugeordnet: {folder} → {name} (WoWInterface {ident})"
+msgstr "Matched automatically: {folder} → {name} (WoWInterface {ident})"
+
+#: wfa_plan.py
+msgid "Ordner „{folder}“ gehört bereits zu {package} – nicht überschrieben."
+msgstr "Folder “{folder}” already belongs to {package} – not overwritten."
+
+#: wfa_plan.py
+msgid "Ordner „{folder}“ wird ignoriert – nicht überschrieben."
+msgstr "Folder “{folder}” is ignored – not overwritten."
+
+#: wfa_newaddon.py
+msgid "Datei-ID"
+msgstr "File ID"
+
+#: wfa_gui.py
+msgid "WeakAuras-Updates …"
+msgstr "WeakAuras updates …"
+
+#: wfa_cli.py
+msgid "WeakAuras-Updates von wago.io anzeigen"
+msgstr "show WeakAuras updates from wago.io"

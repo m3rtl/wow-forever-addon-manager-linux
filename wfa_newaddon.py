@@ -803,7 +803,7 @@ class NewAddonDialog(Gtk.Dialog):
                                                    browse_ok and cid != self.category) for name, cid in cats]))
         items.append((_("Ähnliche suchen"), lambda: self.entry.set_text(c.name), not self.forbidden))
         copy = [(_("Link"), lambda: self._copy(url), bool(url)),
-                (_("Projekt-ID") if c.source == "CF" else _("Repository"), lambda: self._copy(str(c.ident)), True),
+                (_("Projekt-ID") if c.source == "CF" else (_("Datei-ID") if c.source == "WI" else _("Repository")), lambda: self._copy(str(c.ident)), True),
                 (_("Kurzangabe ({ref})").format(ref=short_ref(c)), lambda: self._copy(short_ref(c)), True),
                 (_("Name"), lambda: self._copy(c.name), True)]
         items += [None, (_("Kopieren"), copy)]

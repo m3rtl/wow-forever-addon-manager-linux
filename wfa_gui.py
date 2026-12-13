@@ -55,6 +55,8 @@ set_status_colors(False)
 (C_CHECK, C_NAME, C_LOCAL, C_REMOTE, C_SOURCE, C_FOREVER, C_STATUS, C_KEY, C_WEIGHT, C_SCOLOR, C_FCOLOR, C_CAN,
  C_SSET, C_FSET, C_STYLE, C_DIM, C_DIMCOLOR) = range(17)
 COL_TYPES = (bool, str, str, str, str, str, str, str, int, str, str, bool, bool, bool, int, bool, str)
+SOURCE_NAMES = {"CF": "CurseForge", "GH": "GitHub", "WI": "WoWInterface"}   # Eigennamen, nicht uebersetzt
+SOURCE_SHORT = {"WI": "WoWI"}   # Quellspalte: CF/GH sind gelaeufig, WI waere kryptisch
 CHANNEL_MARK = {"beta": "β", "alpha": "α"}
 CHANNEL_NAMES = ((N_("Standard (wie Einstellung)"), None), (N_("Nur Release"), "release"), (N_("Beta"), "beta"),
                  (N_("Alpha"), "alpha"))
@@ -537,6 +539,7 @@ class App:
         menu = Gtk.Menu()
         managed = core.managed_install()   # Paket/Flatpak: Startmenue-Eintrag und Updates kommen von dort
         for label, cb in ((_("Protokoll …"), self.show_log), (_("Backups …"), self.on_backups), (_("Gesamtstände …"), self.on_expert_snapshots),
+                          (_("WeakAuras-Updates …"), self.on_weakauras),
                           (_("Verlauf …"), self.on_history),
                           (_("Addon-Liste exportieren …"), self.on_export), (_("Addon-Liste importieren …"), self.on_import),
                           (_("Einstellungen …"), self.on_settings),
@@ -1102,7 +1105,7 @@ class App:
             remote += " " + CHANNEL_MARK[p.channel]
         name = p.name + (" ⚠" if p.key in self.conf_keys else "")
         return [checked, name, core.display_version(p.local_version) or "?",
-                remote, p.source,
+                remote, SOURCE_SHORT.get(p.source, p.source),
                 _(FOREVER_SHOW.get(p.forever, p.forever)), stext, p.key, weight, scolor, fcolor or GREY, True, sset,
                 fcolor is not None, style, p.ignored, GREY]
 
@@ -1460,7 +1463,7 @@ class App:
             if sugs:
                 box.pack_start(none_rb, False, False, 0)
             for sg in sugs or []:
-                src = "CurseForge" if sg.cand.source == "CF" else "GitHub"
+                src = SOURCE_NAMES.get(sg.cand.source, sg.cand.source)
                 rb = Gtk.RadioButton.new_with_label_from_widget(
                     group, "{name}  ({src} {ident})\n{reason}".format(name=sg.cand.name, src=src, ident=sg.cand.ident, reason=sg.reason)
                     + (_("  – eindeutig") if sg.strong else ""))
@@ -1475,7 +1478,7 @@ class App:
                                else _("Vorschläge nicht ermittelbar: {error}").format(error=err_text(err)),
                                xalign=0, wrap=True)
                 box.pack_start(lb, False, False, 0)
-            box.pack_start(Gtk.Label(label=_("Oder Projekt-ID, CurseForge-/GitHub-Adresse, gh:owner/repo:"), xalign=0), False, False, 0)
+            box.pack_start(Gtk.Label(label=_("Oder Projekt-ID, CurseForge-/GitHub-/WoWInterface-Adresse, gh:owner/repo, wi:ID:"), xalign=0), False, False, 0)
             entry = Gtk.Entry(activates_default=True)
             box.pack_start(entry, False, False, 0)
             d.set_default_response(Gtk.ResponseType.OK)
@@ -1500,10 +1503,12 @@ class App:
     def do_assign(self, p, cand):
         if cand.source == "CF":
             self.mgr.assign_folders(p.folders, cand.name, cf_id=int(cand.ident))
+        elif cand.source == "WI":   # nie als CF-/GitHub-Kennung weitergeben
+            self.mgr.assign_folders(p.folders, cand.name, wi=str(cand.ident))
         else:
             self.mgr.assign_folders(p.folders, cand.name, gh=str(cand.ident))
         self.log(_("Zugeordnet: {folders} → {name} ({source} {ident})").format(
-            folders=", ".join(p.folders), name=cand.name, source=cand.source, ident=cand.ident))
+            folders=", ".join(p.folders), name=cand.name, source=SOURCE_NAMES.get(cand.source, cand.source), ident=cand.ident))
         self.rescan()
 
     def channel_item(self, p):
@@ -1652,6 +1657,10 @@ class App:
             if mode:   # bleibt wirksam, falls der Download im Browser nachgeholt wird
                 self.fallback_pins[p.key] = core._pin_record(mode, r if mode == "hold" else newest)
             self.install_flow([(p.name, (lambda: mgr.plan_version(p, r, mode, newest)), p)])
+
+    def on_weakauras(self, *_a):
+        import wfa_wago_ui
+        wfa_wago_ui.open_weakauras(self)
 
     def open_uri(self, url):
         if not url or not url.startswith(("http://", "https://", "file://")):
@@ -2030,7 +2039,25 @@ class App:
             for x in m.list_snapshots():
                 if x.auto and x.id not in before:
                     self.log(_("Automatischer Gesamtstand {id} angelegt ({reason}).").format(id=x.id, reason=x.reason))
+        if any(r.ok for r in res) and any(p.old_version for p in plans):
+            self.weakauras_after_update()
         return res
+
+    def weakauras_after_update(self):
+        """Stellt WeakAuras-Updates bereit (falls eingestellt); eigener Thread, damit das Update nie darauf wartet."""
+        if getattr(self, "_wago_busy", False):
+            return
+        self._wago_busy = True
+
+        def work():
+            try:
+                import wfa_wago
+                wfa_wago.run_unattended(self.mgr, self.log)
+            except Exception:  # noqa: BLE001 - darf das Addon-Update nie stoeren
+                traceback.print_exc()
+            finally:
+                self._wago_busy = False
+        threading.Thread(target=work, daemon=True).start()
 
     def auto_deps(self, plans):
         """Hintergrund-Update: fehlende CF-Pflicht-Abhängigkeiten mitladen, alles andere nur ins Protokoll (Worker)."""
@@ -2068,7 +2095,7 @@ class App:
         for p in plans:
             lines.append("• {name}: {old} → {new} ({source})".format(
                 name=p.name, old=core.display_version(p.old_version) or "–", new=core.display_version(p.new_version) or "?",
-                source=p.source))
+                source=SOURCE_NAMES.get(p.source, p.source)))
             lines.append("    " + _("Ordner: {names}").format(names=", ".join(p.install_folders)))
             if p.skipped_folders:
                 lines.append("    " + _("Übersprungen (werden von WoW: Forever nicht geladen): {names}").format(
@@ -2334,7 +2361,8 @@ class App:
         elif kind == "version":
             if self.busy:
                 return
-            p = next((x for x in self.pkgs if value.source == "CF" and x.cf_mod_id == value.ident), None)
+            p = next((x for x in self.pkgs if (value.source == "CF" and x.cf_mod_id == value.ident)
+                      or (value.source == "WI" and str(x.meta.get("wi")) == str(value.ident))), None)
             self.pick_version(p or mgr.package_for_candidate(value))
         elif kind == "browser_cand":
             self.browser_flow(value)
