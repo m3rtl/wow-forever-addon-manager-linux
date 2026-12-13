@@ -2,6 +2,18 @@
 
 Alle nennenswerten Änderungen am WoW: Forever Addon-Manager. Die Abschnitte dienen zugleich als Text der GitHub-Releases.
 
+## 0.9.1 – 2026-12-13
+
+### Geändert
+
+- **Übersichtlicheres ☰-Menü**: Statt einer langen Liste gibt es jetzt neun Einträge in klaren Gruppen:
+  - oben die häufigen Aufgaben: „Neues Addon …“, „WeakAuras-Updates …“, „Abgleich zwischen Rechnern …“ und „Addon-Liste“ (Exportieren/Importieren),
+  - „Sichern & Wiederherstellen“ mit Backups, Gesamtständen und Verlauf,
+  - „Werkzeuge“ mit Addons je Charakter und Sets, Aufräumen, Fehleranalyse und Protokoll,
+  - „Einstellungen …“, „Hilfe“ (Neuigkeiten, Programm-Updates, Startmenü-Eintrag, Über) und „Beenden“.
+- **Werkzeuge immer sichtbar**: Addons je Charakter und Sets, Aufräumen und Fehleranalyse waren bisher hinter der Einstellung „Erweiterte Funktionen anzeigen“ versteckt. Die Einstellung entfällt, die Werkzeuge stehen für alle im Menü.
+- **Tastenkürzel**: Strg+N (Neues Addon), Strg+, (Einstellungen) und Strg+Q (Beenden); sie stehen auch im Menü.
+
 ## 0.9.0 – 2026-12-13
 
 ### Neu
