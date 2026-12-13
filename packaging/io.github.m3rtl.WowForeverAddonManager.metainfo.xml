@@ -76,6 +76,11 @@
   </supports>
 
   <releases>
+    <release version="0.8.2" date="2026-12-13">
+      <description>
+        <p>A quick filter above the addon list (search field and status choice), a "What's new?" window with the changelogs of all pending updates, and a Steam Deck section in the README. Fixed: updating before game start with --run failed when Steam starts the game through the Steam Linux Runtime. Removed the experimental start option without Battle.net.</p>
+      </description>
+    </release>
     <release version="0.8.1" date="2026-12-12">
       <description>
         <p>The addon list appears right after reading the AddOns folder, before the online check finishes. The "Play WoW" split button looks like one button in both themes. New experimental start option that runs Wow.exe without Battle.net.</p>

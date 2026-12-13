@@ -2,7 +2,7 @@
 
 Alle nennenswerten Änderungen am WoW: Forever Addon-Manager. Die Abschnitte dienen zugleich als Text der GitHub-Releases.
 
-## 0.8.2 – unveröffentlicht
+## 0.8.2 – 2026-12-13
 
 ### Neu
 
