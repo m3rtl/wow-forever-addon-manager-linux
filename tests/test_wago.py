@@ -313,8 +313,11 @@ class FindingTests(WagoCase):
         self.assertFalse(W.safe_to_write([ok, bad]))
         self.assertTrue(W.safe_to_write([ok]))
         import inspect
-        import wfa_wago_ui
-        self.assertIn("safe_to_write", inspect.getsource(wfa_wago_ui.WagoDialog.on_apply))
+        from pathlib import Path
+        # Quelltext statt Import: der Dialog braucht GTK, das in der CI fehlt
+        ui = (Path(__file__).resolve().parent.parent / "wfa_wago_ui.py").read_text("utf-8")
+        on_apply = ui[ui.index("def on_apply"):]
+        self.assertIn("safe_to_write", on_apply[:on_apply.find("\n    def ", 1)])
         self.assertIn("safe_to_write", inspect.getsource(W.run))
 
     def test_lua_long_leading_cr(self):
