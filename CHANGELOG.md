@@ -2,6 +2,20 @@
 
 Alle nennenswerten Änderungen am WoW: Forever Addon-Manager. Die Abschnitte dienen zugleich als Text der GitHub-Releases.
 
+## 0.9.0 – 2026-12-13
+
+### Neu
+
+- **WoWInterface als dritte Quelle**: Neben CurseForge und GitHub lassen sich Addons von WoWInterface zuordnen, prüfen, installieren und aktualisieren. Addons, die ihre WoWInterface-Nummer im TOC tragen, werden automatisch erkannt; sonst per Rechtsklick → „Zuordnen …“ (Vorschläge nach Ordnernamen, `wi:Nummer` oder WoWInterface-Adresse). Direkt-Eingabe im Dialog „Neues Addon“ und Addon-Listen verstehen `wi:Nummer`. Jede WoWInterface-Datei wird vor dem Installieren geprüft: Ist sie nicht für WoW: Forever gedacht oder würde sie Ordner eines anderen Addons überschreiben, wird nichts installiert.
+- **WeakAuras-Updates von wago.io**: ☰ → „WeakAuras-Updates …“ liest deine WeakAuras, prüft sie auf wago.io und legt neue Versionen so bereit wie der offizielle WeakAuras Companion; im Spiel erscheinen sie nach `/reload` oder beim nächsten Anmelden als Update. Auf Wunsch geschieht das automatisch nach jedem Addon-Update. Unterstützt werden WeakAuras-Versionen für Forever mit Companion-Unterstützung (z. B. Musca Auras). Kommandozeile: `--weakauras [--apply]`.
+- **Abgleich zwischen Rechnern**: ☰ → „Abgleich zwischen Rechnern …“ legt Addon-Liste und Addon-Einstellungen (SavedVariables) in einem Ordner ab, den ein Sync-Programm (Syncthing, Nextcloud, Dropbox …) abgleicht. Auf dem anderen Rechner zeigt der Manager einen neueren Stand an und übernimmt ihn auf Wunsch: fehlende Addons werden installiert, Einstellungen zurückgespielt, vorher wird gesichert, nie bei laufendem WoW. Tastenbelegungen, Makros und Spieleinstellungen bleiben unberührt (die gleicht Blizzard selbst ab). Optional automatisch nach Updates und beim Beenden. Kommandozeile: `--sync status|export|import [--yes]`.
+
+### Geändert
+
+- `--apply` gilt jetzt für `--cleanup` und `--weakauras`.
+- Die Kommandozeile lehnt mehrere Aktionen in einem Aufruf ab, statt still nur eine auszuführen (erlaubt bleiben `--update --run`, `--update --launch`, `--cleanup --apply`, `--weakauras --apply`, `--sync import --yes`).
+- Vor dem Spielstart (`--update --run` bzw. `--update --launch`) laufen die WeakAuras-Prüfung höchstens wenige Sekunden und kein Abgleich; der Spielstart wird nie aufgehalten.
+
 ## 0.8.2 – 2026-12-13
 
 ### Neu

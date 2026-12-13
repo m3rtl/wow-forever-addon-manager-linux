@@ -46,6 +46,9 @@ Danach siehst du alle deine Addons und welche ein Update brauchen.
 - **Nichts geht verloren:** Vor jedem Update wird eine Sicherung angelegt. Unter **☰ → Backups** holst du alte Versionen zurück.
 - **Addons kurz abschalten:** Rechtsklick → „Deaktivieren“, ohne das Addon zu löschen.
 - **Mehrere WoW-Installationen** (z. B. Steam und Lutris) in einem Programm.
+- **Drei Quellen:** Addons kommen von CurseForge, GitHub oder WoWInterface. Addons, die ihre WoWInterface-Nummer mitbringen, erkennt der Manager selbst; die übrigen ordnest du per Rechtsklick → „Zuordnen …“ zu (auch mit `wi:Nummer` oder der WoWInterface-Adresse).
+- **WeakAuras aktuell halten:** Unter **☰ → WeakAuras-Updates …** prüft der Manager deine Auras auf wago.io und legt neue Versionen bereit; im Spiel erscheinen sie nach `/reload` als Update. Funktioniert mit WeakAuras-Versionen für Forever, die den Companion-Weg unterstützen (z. B. Musca Auras).
+- **Zwei Rechner, ein Stand:** Unter **☰ → Abgleich zwischen Rechnern …** legt der Manager Addon-Liste und Addon-Einstellungen in einem Ordner ab, den Syncthing, Nextcloud oder Dropbox abgleicht. Auf dem anderen Rechner übernimmst du den Stand mit einem Klick; fehlende Addons werden installiert, vorher wird gesichert.
 - Deutsch und Englisch.
 
 Fast alles erreichst du per **Rechtsklick auf ein Addon** oder über das **☰-Menü** oben rechts.
@@ -80,7 +83,7 @@ Unter **☰ → Einstellungen → Installationen → Hinzufügen … → Anderen
 Installiere die GNOME-Erweiterung „AppIndicator and KStatusNotifierItem Support“.
 
 **Was passiert mit meinen Daten?**<br>
-Alles bleibt auf deinem Rechner. Das Programm spricht nur mit CurseForge, GitHub und den Download-Servern der Addons. Keine Telemetrie.
+Alles bleibt auf deinem Rechner. Das Programm spricht nur mit CurseForge, GitHub, WoWInterface, wago.io (nur für WeakAuras-Updates) und den Download-Servern der Addons. Keine Telemetrie.
 
 ## Aus dem Quellcode starten
 
@@ -88,6 +91,6 @@ Python 3.10+ sowie `python3-gi` und `gir1.2-gtk-3.0` installieren, den Quellcode
 
 ## Hinweis
 
-Inoffizielles Community-Projekt, nicht verbunden mit Blizzard Entertainment oder CurseForge/Overwolf. Alle Marken gehören ihren Inhabern. Titelschrift: [Cinzel](https://github.com/NDISCOVER/Cinzel) (SIL OFL 1.1).
+Inoffizielles Community-Projekt, nicht verbunden mit Blizzard Entertainment, CurseForge/Overwolf, WoWInterface/MMOUI oder wago.io. Alle Marken gehören ihren Inhabern. Titelschrift: [Cinzel](https://github.com/NDISCOVER/Cinzel) (SIL OFL 1.1).
 
 Lizenz: [MIT](LICENSE), © 2026 m3rtl
