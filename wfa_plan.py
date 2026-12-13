@@ -22,6 +22,7 @@ from wfa_http import _Redirect, _open, check_zip, download_file, fmt_size
 from wfa_pins import _pin_record
 from wfa_sources import CurseForge, _html_to_text, channel_types, gh_latest, gh_releases, is_zip_url, parse_github
 from wfa_toc import forever_toc
+from wfa_wowi import page_url as wi_page_url, parse_wowi
 
 class PlanMixin:
     # -- Neue Addons
@@ -106,7 +107,7 @@ class PlanMixin:
         try:
             if rem.source == "CF" and rem.cf_id:
                 text = _html_to_text(self._cf().changelog(rem.cf_id, rem.ident))
-            elif rem.source == "GH":
+            elif rem.source in ("GH", "WI"):
                 text = (rem.notes or "").strip()
         except ApiError:
             return ""  # nicht cachen, naechster Versuch moeglich
@@ -128,6 +129,13 @@ class PlanMixin:
                 if self._spec_cf_id(spec) == cand.ident:
                     key, meta = spec["key"], {k: spec.get(k) for k in ("vfolder", "gh") if spec.get(k)}
             return Package(key, cand.name, [], source="CF", cf_mod_id=int(cand.ident), page_url=cand.page_url, meta=meta)
+        if cand.source == "WI":
+            uid = str(cand.ident)
+            key, meta = f"wi-{uid}", {"wi": uid}
+            for spec in self._specs():
+                if str(spec.get("wi") or "") == uid:
+                    key, meta = spec["key"], {k: spec.get(k) for k in ("vfolder", "wi") if spec.get(k)}
+            return Package(key, cand.name, [], source="WI", page_url=cand.page_url or wi_page_url(uid), meta=meta)
         repo = str(cand.ident)
         key, meta = "gh-" + repo.replace("/", "-"), {}
         for spec in self._specs():
@@ -154,6 +162,9 @@ class PlanMixin:
             return []
         if is_zip_url(t):
             return self._plan_zip_url(t)
+        wid = parse_wowi(t)
+        if wid:
+            return [self.wi_candidate(wid)]
         repo = parse_github(t)
         if repo:
             return [Candidate("GH", repo, repo.split("/")[1], repo.split("/")[0], "", 0, None,
@@ -161,13 +172,31 @@ class PlanMixin:
         if t.isdigit():
             return [self._candidate(self._cf().get(f"/v1/mods/{int(t)}")["data"])]
         if re.match(r"^https?://", t):
-            raise ApiError(_("Nur direkte .zip-Links, GitHub-Repos oder CurseForge-Projekt-IDs werden unterstützt."))
+            raise ApiError(_("Nur direkte .zip-Links, GitHub-Repos, WoWInterface-Adressen oder CurseForge-Projekt-IDs werden unterstützt."))
         p = _expand(t)
         if t.lower().endswith(".zip") or p.is_file():
             if not p.is_file():
                 raise ApiError(_("Datei nicht gefunden."))
             return self.plan_zip(p)
-        return self.search(t)
+        try:
+            found = self.search(t)
+        except ApiError as e:
+            if e.kind not in ("nokey", "forbidden"):
+                raise
+            # Warum: nur bei Treffern ersetzen; sonst bleibt der CF-Fehler (Hinweis, Ausweichauswahl der CLI)
+            try:
+                wi = self._wi_search(t)
+            except ApiError:
+                wi = []
+            if not wi:
+                raise e
+            return wi
+        if found:
+            return found
+        try:
+            return self._wi_search(t)
+        except ApiError:
+            return found
 
     # -- Planen
     def _new_staging(self):
@@ -294,6 +323,16 @@ class PlanMixin:
             if not rem:
                 raise ApiError(_("Keine Forever-Datei bei CurseForge."), "nofile")
             return self._plan_remote(rem, key, cand.name, meta, int(cand.ident), channel=channel)
+        if cand.source == "WI":
+            uid = str(cand.ident)
+            meta, key = {"wi": uid}, f"wi-{uid}"
+            for spec in self._specs():
+                if str(spec.get("wi") or "") == uid:
+                    key, meta = spec["key"], {k: spec.get(k) for k in ("vfolder", "wi") if spec.get(k)}
+            rem = self.wi_remote(uid)
+            if not rem:
+                raise ApiError(_("Diese Datei gibt es bei WoWInterface nicht."), "nofile")
+            return self._plan_remote(rem, key, cand.name, meta, None, save_package=key.startswith("wi-"), channel=channel)
         repo = str(cand.ident)
         meta = {}
         key = "gh-" + repo.replace("/", "-")
@@ -310,6 +349,9 @@ class PlanMixin:
     def versions(self, pkg, page=0):
         """Verfuegbare Forever-Versionen (neueste zuerst) -> (Remotes, gibt_es_mehr)."""
         rem = pkg.remote
+        if (rem and rem.source == "WI") or (not rem and pkg.meta.get("wi")):
+            latest = rem or self.wi_remote(pkg.meta["wi"])   # WoWInterface kennt nur die neueste Datei
+            return ([latest] if latest else []), False
         if (rem and rem.source == "CF") or (not rem and pkg.cf_mod_id and self.api_key):
             if not pkg.cf_mod_id:
                 raise ApiError(_("Keine Versionsquelle bekannt."), "nofile")
@@ -328,6 +370,8 @@ class PlanMixin:
     def installed_ident(self, pkg):
         rec = self.cfg["installed"].get(pkg.key) or {}
         src = pkg.remote.source if pkg.remote else pkg.source
+        if src == "WI":
+            return rec.get("wi_ident")
         return rec.get("tag") if src == "GH" else (pkg.installed_file_id or rec.get("file_id"))
 
     def newest_allowed(self, pkg, remotes):
@@ -338,13 +382,15 @@ class PlanMixin:
     def plan_version(self, pkg, rem, pin_mode=None, newest=None):
         """Eine bestimmte Version installieren; pin_mode "hold" haelt sie fest, "skip" laesst alles bis `newest` aus."""
         pin = _pin_record(pin_mode, rem if pin_mode == "hold" else newest) if pin_mode else None
-        new_gh = not pkg.folders and pkg.key.startswith("gh-")   # noch nicht installiert (Versionswahl aus dem Browser)
+        new_gh = not pkg.folders and pkg.key.startswith(("gh-", "wi-"))   # noch nicht installiert (Versionswahl aus dem Browser)
         return self._plan_remote(rem, pkg.key, pkg.name, pkg.meta, pkg.cf_mod_id, save_package=new_gh, pin=pin)
 
     def _download_ways(self, rem):
         """Reihenfolge der Download-Wege -> Liste (Label, URL, Header, ist_direkt)."""
         if rem.source == "GH":
             return [("GitHub", rem.url, None, False)] if rem.url else []
+        if rem.source == "WI":
+            return [("WoWInterface", rem.url, None, False)] if rem.url else []
         ways = [("CurseForge-API", u, None, False) for u in self._cf().download_urls(rem)]
         if self.cfg["direct_download"] and rem.cf_id:
             hdr = {"User-Agent": BROWSER_UA}
@@ -367,7 +413,7 @@ class PlanMixin:
         try:
             self.log(_("Lade {name} ...").format(name=rem.filename or rem.display))
             self._fetch(ways, st / "download.zip", name)
-            info = dict(source=rem.source, ident_key="file_id" if rem.source == "CF" else "tag", ident=rem.ident,
+            info = dict(source=rem.source, ident_key={"CF": "file_id", "WI": "wi_ident"}.get(rem.source, "tag"), ident=rem.ident,
                         version=rem.version, cf_mod_id=mod_id, file_date=rem.file_date, display=rem.display,
                         save_package=save_package, pin=pin, cf_deps=list(rem.deps), channel=channel)
             return self._build_plan(st / "download.zip", st, key, name, rem.source, meta, info)
@@ -436,10 +482,26 @@ class PlanMixin:
             chosen = [n for n in dirs if comp[n] != "nein" or (self.addons_dir / n).exists()]
             vf = meta.get("vfolder")
             strong = (comp[vf] == "nein") if vf in dirs else not any(c != "nein" for c in comp.values())
+            if strong and source == "WI":   # Mehrdatei-Falle: der Download zeigt oft auf die Retail-Datei
+                raise ApiError(_("Diese WoWInterface-Datei ist nicht für WoW: Forever gedacht (im Paket steht kein "
+                                 "Interface 16xxx). Sie wird nicht installiert."), "nofile")
             if strong:
                 chosen = list(dirs)
                 warnings.append(_("Dieses Paket enthält keine für WoW: Forever (Interface 16xxx) markierte Hauptdatei – "
                                   "es wird vermutlich nicht geladen."))
+            if source == "WI":
+                # Warum: filedetails nennt die Ordner einer Datei nicht; erst das Zip zeigt, ob es fremde oder
+                # ignorierte Ordner mitbringt. Vor jedem Schreiben abbrechen, damit nichts ueberschrieben wird.
+                owners = {f.lower(): q.name for q in self._group(self._folders, self._fps)
+                          if q.key != key and not q.meta.get("unassigned") for f in q.folders}
+                ign = {i[7:].lower() for i in self.cfg["ignored"] if isinstance(i, str) and i.startswith("folder:")}
+                for n in chosen:
+                    if n.lower() in owners:
+                        raise ApiError(_("Ordner „{folder}“ gehört bereits zu {package} – nicht überschrieben.").format(
+                            folder=n, package=owners[n.lower()]), "conflict")
+                    if n.lower() in ign:
+                        raise ApiError(_("Ordner „{folder}“ wird ignoriert – nicht überschrieben.").format(folder=n),
+                                       "conflict")
             skipped = [n for n in dirs if n not in chosen]
             if skipped:
                 warnings.append(_("Übersprungen (werden von WoW: Forever nicht geladen): ") + ", ".join(skipped))

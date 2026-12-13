@@ -79,7 +79,7 @@ CATALOG = [
 
 
 class ApiError(Exception):
-    """kind: key | forbidden | rate | http | net | stall | corrupt | cancel | nokey | nofile | download | setup | other
+    """kind: key | forbidden | rate | http | net | stall | corrupt | cancel | nokey | nofile | download | conflict | setup | other
     code: HTTP-Status bei kind=http."""
 
     def __init__(self, msg, kind="other", code=None):
@@ -99,9 +99,9 @@ class ApiError(Exception):
 class Remote:
     version: str
     display: str
-    source: str  # "CF" | "GH"
+    source: str  # "CF" | "GH" | "WI"
     url: str | None
-    ident: object  # file_id (CF) oder tag (GH)
+    ident: object  # file_id (CF), tag (GH) oder "<ID>:<Version>" (WI)
     filename: str
     page_url: str | None = None
     modules: list = field(default_factory=list)
@@ -135,8 +135,8 @@ class Package:
 
 @dataclass
 class Candidate:
-    source: str  # "CF" | "GH"
-    ident: object  # CF-Projekt-ID bzw. "owner/repo"
+    source: str  # "CF" | "GH" | "WI"
+    ident: object  # CF-Projekt-ID, "owner/repo" bzw. WoWInterface-ID
     name: str
     author: str = ""
     summary: str = ""

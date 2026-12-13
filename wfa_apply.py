@@ -261,6 +261,8 @@ class ApplyMixin:
             rec = dict(source=src, version=plan.new_version, folders=names, installed_at=time.strftime("%Y-%m-%dT%H:%M:%S"))
             if info.get("ident_key"):
                 rec[info["ident_key"]] = info["ident"]
+            if src == "WI":
+                rec["wi_date"] = info.get("file_date") or ""
             self.cfg["installed"][plan.key] = rec
             self.cfg["pins"].pop(plan.key, None)  # ein Update loest „Auslassen“/„Festhalten“ ab
             if info.get("pin"):
@@ -269,7 +271,7 @@ class ApplyMixin:
                 self.cfg["channels"][plan.key] = info["channel"]
             if info.get("save_package"):
                 meta = info.get("meta") or {}
-                sp = {k: meta.get(k) for k in ("gh", "tag_prefix", "asset_regex") if meta.get(k)}
+                sp = {k: meta.get(k) for k in ("gh", "tag_prefix", "asset_regex", "wi") if meta.get(k)}
                 self.cfg["packages"][plan.key] = dict(sp, key=plan.key, name=plan.name, folders=names,
                                                       vfolder=info.get("vfolder"))
             elif plan.key in self.cfg["packages"]:
@@ -285,7 +287,7 @@ class ApplyMixin:
                                                           display=info.get("display") or "", file_date=info.get("file_date") or "")
                         learned = True
             self.cfg.save()
-        if not learned and self.api_key and not self._key_invalid:  # Zip/Browser: Mod ueber Fingerprint lernen
+        if not learned and src != "WI" and self.api_key and not self._key_invalid:  # Zip/Browser: Mod ueber Fingerprint lernen
             try:
                 for n in names:
                     with contextlib.suppress(OSError):
