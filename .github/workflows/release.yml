@@ -37,7 +37,7 @@ jobs:
             --hidden-import wfa_tray --hidden-import wfa_background --hidden-import wfa_newaddon --hidden-import wfa_selfupdate \
             --hidden-import wfa_portal --hidden-import wfa_i18n --hidden-import wfa_expert --hidden-import wfa_chars --hidden-import wfa_cleanup --hidden-import wfa_snapshot \
             --hidden-import wfa_unattended --hidden-import wfa_bugs --hidden-import wfa_sets --hidden-import wfa_health --hidden-import wfa_launch \
-            --hidden-import wfa_wowi --hidden-import wfa_wago --hidden-import wfa_wago_ui \
+            --hidden-import wfa_wowi --hidden-import wfa_wago --hidden-import wfa_wago_ui --hidden-import wfa_sync --hidden-import wfa_sync_ui \
             wow-forever-addon-manager.py
 
       - name: Smoke test
@@ -53,6 +53,13 @@ jobs:
           # ohne AddOns-Ordner: sauberer Exit mit Code 1, kein Absturz
           rc=0; ./dist/wow-forever-addon-manager --check || rc=$?
           test "$rc" -eq 1
+          # neue Module sind im Binary: --sync/--weakauras importieren sie vor der Einrichtungspruefung
+          # (Exit-Code darf 1 sein, nur ein fehlendes Modul ist ein Fehler)
+          for flag in "--sync status" "--weakauras"; do
+            out=$(./dist/wow-forever-addon-manager $flag 2>&1) || true
+            echo "$out"
+            if echo "$out" | grep -Eq "ModuleNotFoundError|No module named"; then exit 1; fi
+          done
 
       - name: Package
         run: |

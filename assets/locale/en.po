@@ -4343,3 +4343,405 @@ msgstr "WeakAuras updates …"
 #: wfa_cli.py
 msgid "WeakAuras-Updates von wago.io anzeigen"
 msgstr "show WeakAuras updates from wago.io"
+
+#: wfa_sync.py
+msgid "%d.%m.%Y %H:%M"
+msgstr "%Y-%m-%d %H:%M"
+
+#: wfa_sync.py
+msgid "Der Abgleich-Ordner ist nicht gewählt oder nicht erreichbar."
+msgstr "The sync folder is not chosen or not reachable."
+
+#: wfa_sync.py
+msgid "Das ist kein Stand dieses Programms."
+msgstr "This is not a state file of this program."
+
+#: wfa_sync.py
+msgid "Hinweis: Der andere Rechner nutzt eine andere Spielversion."
+msgstr "Note: the other computer uses a different game version."
+
+#: wfa_sync.py
+msgid "Es gibt nichts zu übernehmen."
+msgstr "There is nothing to apply."
+
+#: wfa_sync.py
+msgid "WoW läuft – bitte beenden, sonst überschreibt es die übernommenen Einstellungen beim Beenden wieder."
+msgstr "WoW is running – please close it, otherwise it overwrites the applied settings again when it exits."
+
+#: wfa_sync.py
+msgid "Ob WoW läuft, ist nicht feststellbar. Bitte WoW beenden und bestätigen."
+msgstr "It cannot be determined whether WoW is running. Please close WoW and confirm."
+
+#: wfa_sync.py
+msgid "Kein Abgleich-Ordner eingerichtet (Einstellung im Menü „Abgleich zwischen Rechnern“)."
+msgstr "No sync folder set up (see the menu “Sync between computers”)."
+
+#: wfa_sync.py
+msgid "Der Stand ist unplausibel groß."
+msgstr "The state is implausibly large."
+
+#: wfa_sync.py
+msgid "Stand von {machine}, {time}"
+msgstr "State from {machine}, {time}"
+
+#: wfa_sync.py
+msgid "Übernommen: {ok}, übersprungen: {skipped}, Fehler: {error}"
+msgstr "Applied: {ok}, skipped: {skipped}, errors: {error}"
+
+#: wfa_sync.py
+msgid "Unbekannte Aktion: {action}"
+msgstr "Unknown action: {action}"
+
+#: wfa_sync.py
+msgid "Auf {machine} gibt es einen neueren Stand von {time}."
+msgstr "There is a newer state on {machine} from {time}."
+
+#: wfa_sync.py
+msgid "1 Addon fehlt hier und wird installiert: {names}"
+msgid_plural "{n} Addons fehlen hier und werden installiert: {names}"
+msgstr[0] "1 addon is missing here and will be installed: {names}"
+msgstr[1] "{n} addons are missing here and will be installed: {names}"
+
+#: wfa_sync.py
+msgid "1 Addon gibt es nur hier (bleibt unberührt): {names}"
+msgid_plural "{n} Addons gibt es nur hier (bleiben unberührt): {names}"
+msgstr[0] "1 addon exists only here (left untouched): {names}"
+msgstr[1] "{n} addons exist only here (left untouched): {names}"
+
+#: wfa_sync.py
+msgid "Andere Versionen: {names}"
+msgstr "Different versions: {names}"
+
+#: wfa_sync.py
+msgid "1 Einstellungsdatei gibt es nur dort: {names}"
+msgid_plural "{n} Einstellungsdateien gibt es nur dort: {names}"
+msgstr[0] "1 settings file exists only there: {names}"
+msgstr[1] "{n} settings files exist only there: {names}"
+
+#: wfa_sync.py
+msgid "1 Einstellungsdatei ist dort neuer: {names}"
+msgid_plural "{n} Einstellungsdateien sind dort neuer: {names}"
+msgstr[0] "1 settings file is newer there: {names}"
+msgstr[1] "{n} settings files are newer there: {names}"
+
+#: wfa_sync.py
+msgid "1 Einstellungsdatei ist hier neuer und bleibt: {names}"
+msgid_plural "{n} Einstellungsdateien sind hier neuer und bleiben: {names}"
+msgstr[0] "1 settings file is newer here and stays: {names}"
+msgstr[1] "{n} settings files are newer here and stay: {names}"
+
+#: wfa_sync.py
+msgid "Konto ohne Gegenstück hier (bitte zuordnen): {names}"
+msgstr "Account without a counterpart here (please assign): {names}"
+
+#: wfa_sync.py
+msgid "Der Stand ist nicht lesbar: {error}"
+msgstr "The state cannot be read: {error}"
+
+#: wfa_sync.py
+msgid "Konto ohne Gegenstück hier, nicht zugeordnet"
+msgstr "Account without a counterpart here, not assigned"
+
+#: wfa_sync.py
+msgid "Kein Stand eines anderen Rechners gefunden."
+msgstr "No state from another computer found."
+
+#: wfa_sync.py
+msgid "WoW läuft: nichts übernommen."
+msgstr "WoW is running: nothing applied."
+
+#: wfa_sync.py
+msgid "Der Stand konnte nicht abgelegt werden: {error}"
+msgstr "The state could not be saved: {error}"
+
+#: wfa_sync.py
+msgid "Dieser Stand hat Format {found}; dieses Programm kennt nur Format {known} – bitte aktualisieren."
+msgstr "This state has format {found}; this program only knows format {known} – please update."
+
+#: wfa_sync.py
+msgid "Unzulässiger Eintrag im Stand: {name}"
+msgstr "Invalid entry in the state: {name}"
+
+#: wfa_sync.py
+msgid " … (+{n})"
+msgstr " … (+{n})"
+
+#: wfa_sync.py
+msgid "hier neuer, bleibt unverändert"
+msgstr "newer here, left unchanged"
+
+#: wfa_sync.py
+msgid "Ziel liegt außerhalb von WTF"
+msgstr "target is outside WTF"
+
+#: wfa_sync.py
+msgid "Prüfsumme stimmt nicht"
+msgstr "checksum does not match"
+
+#: wfa_sync.py
+msgid "erfordert eine Bestätigung, bitte von Hand installieren"
+msgstr "needs confirmation, please install by hand"
+
+#: wfa_sync.py
+msgid "Stand abgelegt: {path} ({files} Dateien, {addons} Addons)"
+msgstr "State saved: {path} ({files} files, {addons} addons)"
+
+#: wfa_sync.py
+msgid "Ohne Terminal nur mit --yes."
+msgstr "Without a terminal only with --yes."
+
+#: wfa_sync.py
+msgid "Abgleich: Stand nicht abgelegt ({error})"
+msgstr "Sync: state not saved ({error})"
+
+#: wfa_sync.py
+msgid "{name} (hier {a}, dort {b})"
+msgstr "{name} (here {a}, there {b})"
+
+#: wfa_sync.py
+msgid "Diesen Stand übernehmen? [j/N] "
+msgstr "Apply this state? [y/N] "
+
+#: wfa_sync_ui.py
+msgid "Abgleich zwischen Rechnern"
+msgstr "Sync between computers"
+
+#: wfa_sync_ui.py
+msgid "Rechner"
+msgstr "Computer"
+
+#: wfa_sync_ui.py
+msgid "Stand vom"
+msgstr "State from"
+
+#: wfa_sync_ui.py
+msgid "Stand ablegen"
+msgstr "Save state"
+
+#: wfa_sync_ui.py
+msgid "Stand übernehmen …"
+msgstr "Apply state …"
+
+#: wfa_sync_ui.py
+msgid "Abgleich-Ordner wählen"
+msgstr "Choose sync folder"
+
+#: wfa_sync_ui.py
+msgid "Vergleiche …"
+msgstr "Comparing …"
+
+#: wfa_sync_ui.py
+msgid "Lege ab …"
+msgstr "Saving …"
+
+#: wfa_sync_ui.py
+msgid "Konten zuordnen"
+msgstr "Assign accounts"
+
+#: wfa_sync_ui.py
+msgid "Übernehme …"
+msgstr "Applying …"
+
+#: wfa_sync_ui.py
+msgid "Wähle einen Ordner, den dein Sync-Programm (z. B. Syncthing, Nextcloud, Dropbox) auf deinen Rechnern abgleicht. Der Manager legt dort Addon-Liste und Einstellungen ab und kann sie auf dem anderen Rechner übernehmen."
+msgstr "Choose a folder that your sync program (e.g. Syncthing, Nextcloud, Dropbox) keeps in sync between your computers. The manager stores the addon list and settings there and can apply them on the other computer."
+
+#: wfa_sync_ui.py
+msgid "Wählen …"
+msgstr "Choose …"
+
+#: wfa_sync_ui.py
+msgid "Automatisch ablegen (nach Updates und beim Beenden)"
+msgstr "Save automatically (after updates and on exit)"
+
+#: wfa_sync_ui.py
+msgid "Bitte zuerst einen Ordner wählen."
+msgstr "Please choose a folder first."
+
+#: wfa_sync_ui.py
+msgid "Noch kein Stand eines anderen Rechners im Ordner."
+msgstr "No state from another computer in the folder yet."
+
+#: wfa_sync_ui.py
+msgid "Das ist der zuletzt abgelegte Stand dieses Rechners."
+msgstr "This is the state last saved by this computer."
+
+#: wfa_sync_ui.py
+msgid "WoW läuft: Übernehmen ist erst nach dem Beenden möglich."
+msgstr "WoW is running: applying is only possible after it has closed."
+
+#: wfa_sync_ui.py
+msgid "Hinweis: WoW läuft. Einstellungen werden erst beim Ausloggen geschrieben; lege den Stand danach noch einmal ab."
+msgstr "Note: WoW is running. Settings are only written when you log out; save the state again afterwards."
+
+#: wfa_sync_ui.py
+msgid "nicht übernehmen"
+msgstr "do not apply"
+
+#: wfa_sync_ui.py
+msgid "Abgleich fertig"
+msgstr "Sync finished"
+
+#: wfa_sync_ui.py
+msgid "Abgleich mit Problemen"
+msgstr "Sync finished with problems"
+
+#: wfa_sync_ui.py
+msgid "Name dieses Rechners"
+msgstr "Name of this computer"
+
+#: wfa_sync_ui.py
+msgid "Die Konten heißen auf den Rechnern verschieden. Wähle, in welches Konto hier die Einstellungen sollen."
+msgstr "The accounts have different names on the computers. Choose which account here should receive the settings."
+
+#: wfa_sync_ui.py
+msgid "Vorher wird eine Sicherung deiner Einstellungen angelegt. Nichts wird gelöscht."
+msgstr "A backup of your settings is made first. Nothing is deleted."
+
+#: wfa_sync_ui.py
+msgid "{machine} (dieser Rechner)"
+msgstr "{machine} (this computer)"
+
+#: wfa_sync_ui.py
+msgid "Abgelegt: 1 Addon"
+msgid_plural "Abgelegt: {n} Addons"
+msgstr[0] "Saved: 1 addon"
+msgstr[1] "Saved: {n} addons"
+
+#: wfa_sync_ui.py
+msgid "Stand von {machine} übernehmen?"
+msgstr "Apply the state from {machine}?"
+
+#: wfa_sync_ui.py
+msgid "Sicherung: {name}"
+msgstr "Backup: {name}"
+
+#: wfa_sync_ui.py
+msgid "nicht übertragbar: {names}"
+msgstr "not transferable: {names}"
+
+#: wfa_sync.py
+msgid "Der Stand ist beschädigt: ungültige Angaben."
+msgstr "This state is damaged: invalid data."
+
+#: wfa_sync.py
+msgid "1 Konfliktkopie ignoriert"
+msgid_plural "{n} Konfliktkopien ignoriert"
+msgstr[0] "1 conflict copy ignored"
+msgstr[1] "{n} conflict copies ignored"
+
+#: wfa_sync.py
+msgid "Der Stand ist unvollständig: Datei ohne Prüfsumme: {name}"
+msgstr "This state is incomplete: file without checksum: {name}"
+
+#: wfa_sync.py
+msgid "Konto {remote} (Rechner {machine}) → Konto {local} (hier)"
+msgstr "Account {remote} (computer {machine}) → account {local} (here)"
+
+#: wfa_sync.py
+msgid "Konto übersprungen (kein Konto mit gleichem Namen hier): {names}"
+msgstr "Account skipped (no account with the same name here): {names}"
+
+#: wfa_sync.py
+msgid "Datei ist unplausibel groß"
+msgstr "File is implausibly large"
+
+#: wfa_sync_ui.py
+msgid "Installation im Ordner"
+msgstr "Installation in folder"
+
+#: wfa_sync_ui.py
+msgid "Eigener: {key}"
+msgstr "Own: {key}"
+
+#: wfa_sync.py
+msgid "Die Einstellungen wurden wohl von einem anderen Rechner kopiert (gleiche Rechner-ID). Bitte im Dialog „Abgleich zwischen Rechnern“ eine neue Rechner-ID erzeugen."
+msgstr "These settings were probably copied from another computer (same computer ID). Please create a new computer ID in the “Sync between computers” dialog."
+
+#: wfa_sync.py
+msgid "Dieser Stand hat keine Rechner-ID."
+msgstr "This state has no computer ID."
+
+#: wfa_sync.py
+msgid "Die Einstellungen des Abgleichs sind beschädigt (Sicherung: {backup}). Zum Zurücksetzen die Datei {path} löschen."
+msgstr "The sync settings are damaged (backup: {backup}). To reset them, delete the file {path}."
+
+#: wfa_sync.py
+msgid "Rechnername bereits von einem anderen Rechner benutzt – bitte anderen Namen wählen oder den Stand im Dialog „Abgleich zwischen Rechnern“ als eigenen übernehmen."
+msgstr "Computer name already used by another computer – please choose a different name, or adopt that state as your own in the “Sync between computers” dialog."
+
+#: wfa_sync.py
+msgid "Der Stand hat sich inzwischen geändert – bitte neu laden."
+msgstr "The state has changed in the meantime – please reload."
+
+#: wfa_sync.py
+msgid "Der Stand ist unvollständig: Datei fehlt im Stand: {name}"
+msgstr "This state is incomplete: file missing from the state: {name}"
+
+#: wfa_sync.py
+msgid "Stand ist schon aktuell: {path}"
+msgstr "State is already up to date: {path}"
+
+#: wfa_sync_ui.py
+msgid "Die Einstellungen wurden wohl von einem anderen Rechner kopiert (gleiche Rechner-ID)."
+msgstr "These settings were probably copied from another computer (same computer ID)."
+
+#: wfa_sync_ui.py
+msgid "Neue Rechner-ID erzeugen"
+msgstr "Create new computer ID"
+
+#: wfa_sync_ui.py
+msgid "Abgleich nicht möglich"
+msgstr "Sync not possible"
+
+#: wfa_sync_ui.py
+msgid "Rechnername schon vergeben"
+msgstr "Computer name already taken"
+
+#: wfa_sync_ui.py
+msgid "Diesen Stand als eigenen übernehmen"
+msgstr "Adopt this state as my own"
+
+#: wfa_sync_ui.py
+msgid "Gehört diese Datei zu diesem Rechner (zum Beispiel nach einer Neuinstallation)? Dann kann ihre Kennung übernommen werden. Sonst bitte oben einen anderen Namen wählen."
+msgstr "Does this file belong to this computer (for example after a reinstall)? Then its ID can be adopted. Otherwise please choose a different name above."
+
+#: wfa_sync_ui.py
+msgid "Der Stand ist schon aktuell."
+msgstr "The state is already up to date."
+
+#: wfa_cli.py
+msgid "Abgleich zwischen Rechnern: Stand anzeigen, ablegen oder übernehmen; Exit-Code 0 ok, 1 Fehler, 2 übersprungen (WoW läuft)"
+msgstr "sync between computers: show status, export or import; exit code 0 ok, 1 error, 2 skipped (WoW running)"
+
+#: wfa_cli.py
+msgid "mit --sync import: ohne Rückfrage übernehmen"
+msgstr "with --sync import: apply without asking"
+
+#: wfa_cli.py
+msgid "--yes gehört zu --sync"
+msgstr "--yes belongs to --sync"
+
+#: wfa_gui.py
+msgid "Abgleich zwischen Rechnern …"
+msgstr "Sync between computers …"
+
+#: wfa_gui.py
+msgid "wfa_sync_ui fehlt: {error}"
+msgstr "wfa_sync_ui is missing: {error}"
+
+#: wfa_gui.py
+msgid "Abgleich öffnen"
+msgstr "Open sync"
+
+#: wfa_sync.py
+msgid "Es läuft bereits ein Abgleich-Export."
+msgstr "A sync export is already running."
+
+#: wfa_sync.py
+msgid "Abgleich: Es läuft bereits ein Export, übersprungen."
+msgstr "Sync: an export is already running, skipped."
+
+#: wfa_cli.py
+msgid "Bitte nur eine Aktion je Aufruf (erlaubt sind --update mit --run oder --launch)."
+msgstr "Please use only one action per call (--update may be combined with --run or --launch)."

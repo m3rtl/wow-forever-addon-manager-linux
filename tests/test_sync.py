@@ -707,7 +707,6 @@ class Round3Tests(SyncCase):
     def touch_sv(self, rig, text="neu"):
         write(rig.wtf / "Account" / "ACC" / "SavedVariables" / "Alpha.lua", text)
 
-    # M1
     def test_auto_export_does_not_swallow_the_hint(self):
         s = sy.load_settings(self.a.mgr)
         s["auto_export"] = True
@@ -721,7 +720,6 @@ class Round3Tests(SyncCase):
         self.a.export()                       # manuell: gilt als Kenntnisnahme
         self.assertIsNone(sy.check_newer(self.a.mgr))
 
-    # M2
     def test_settings_parallel_writers_and_readers(self):
         errors, stop = [], threading.Event()
 
@@ -775,7 +773,6 @@ class Round3Tests(SyncCase):
         with self.assertRaises(sy.SettingsError):
             sy.load_settings(self.a.mgr)
 
-    # M3
     def test_name_taken_offers_adopting_the_state(self):
         s = sy.load_settings(self.b.mgr)
         s["machine"] = "PC-A"
@@ -795,7 +792,6 @@ class Round3Tests(SyncCase):
         self.assertFalse(self.b.export().unchanged)
         self.assertTrue(sy.list_states(self.b.mgr)[0].own)
 
-    # M4
     def test_same_id_other_name_is_warned_and_not_auto_written(self):
         with mock.patch.object(sy, "machine_host", return_value="hostA"):
             self.a.export()
@@ -831,7 +827,6 @@ class Round3Tests(SyncCase):
         self.assertEqual([p.name for p in sy.sync_dir(self.a.mgr).iterdir()], ["PC-A2.wfasync"])
         self.assertTrue(sy.list_states(self.a.mgr)[0].own)
 
-    # K1
     def test_extreme_numbers_are_broken_states_not_exceptions(self):
         p = self.a.export().path
         cases = [lambda m: m.update(created_ts=1e20), lambda m: m.update(created_ts=-5), lambda m: m.update(created_ts=1e300),
@@ -854,7 +849,6 @@ class Round3Tests(SyncCase):
         self.assertEqual(sy.fmt_ts(1e20), "–")
         self.assertEqual(sy._num(1e300, None, 0, sy.MAX_TIME), None)
 
-    # K2
     def test_manifest_row_without_zip_entry_rejects_state(self):
         p = self.a.export().path
         rewrite(p, lambda m: m["files"].append(dict(path="SavedVariables/ACC/Ghost.lua", size=1, sha256="a" * 64, mtime=1)))
@@ -865,7 +859,6 @@ class Round3Tests(SyncCase):
         self.assertIn("fehlt", r.refused)
         self.assertEqual((self.b.wtf / "Account" / "ACC" / "SavedVariables" / "Alpha.lua").read_text(), "Alpha_b = 1")
 
-    # K3
     def test_account_choice_is_remembered_and_texts_consistent(self):
         c = Rig(self, "c", "PC-C", accounts=("OTHER",))
         self.a.export()
@@ -884,7 +877,6 @@ class Round3Tests(SyncCase):
         self.assertEqual((c.wtf / "Account" / "OTHER" / "SavedVariables" / "Alpha.lua").read_text(), "wieder neu")
         self.assertTrue(r.ok)
 
-    # K4
     def test_state_replaced_between_preview_and_apply(self):
         self.a.export()
         st = self.foreign(self.b)
@@ -901,7 +893,6 @@ class Round3Tests(SyncCase):
         # neu geladen klappt es
         self.assertTrue(sy.apply_state(self.b.mgr, self.foreign(self.b), install_missing=False, overwrite_newer=True).ok)
 
-    # Kleinpunkte
     def test_manual_export_without_change_writes_nothing(self):
         r1 = self.a.export()
         stamp1 = sy.list_states(self.a.mgr)[0].manifest["export_id"]

@@ -239,7 +239,7 @@ class WriteTests(WagoCase):
 
 class FindingTests(WagoCase):
     def test_version_scale_is_url_version(self):
-        # Befund 1: version=5, URL 3, wago 4 -> Spiel vergleicht 4 mit 3 -> Update
+        # version=5, URL 3, wago 4 -> Spiel vergleicht 4 mit 3 -> Update
         write(self.sv, SV.replace('["version"] = 3,', '["version"] = 5,'))
         p, auras = self.auras()
         a = next(x for x in auras if x.slug == "AbCdEf123")
@@ -257,7 +257,7 @@ class FindingTests(WagoCase):
         self.assertNotIn("wagoVersion", text)
 
     def test_read_errors_become_api_errors(self):
-        # Befund 2: Fehler beim Lesen des Rumpfs duerfen nicht durchschlagen
+        # Fehler beim Lesen des Rumpfs duerfen nicht durchschlagen
         import http.client
         import wfa_http
         for exc in (http.client.IncompleteRead(b"ab"), TimeoutError("zu langsam")):

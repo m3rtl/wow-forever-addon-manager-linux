@@ -10,7 +10,7 @@ import wfa_plan
 import wfa_wowi as wi
 from helpers import OfflineCase, make_addon, make_wow, make_zip
 
-# gekuerzte Eintraege im Format der echten v3-Feeds (TomTom wie am 2026-12-13 abgerufen)
+# gekuerzte Eintraege im Format der echten v3-Feeds (TomTom nach einem echten Abruf)
 FILELIST = [
     {"UID": "7032", "UICATID": "24", "UIVersion": "v4.5.0-release", "UIDate": 1796197293000, "UIName": "TomTom",
      "UIAuthorName": "Cladhaire", "UIFileInfoURL": "https://www.wowinterface.com/downloads/info7032-TomTom.html",

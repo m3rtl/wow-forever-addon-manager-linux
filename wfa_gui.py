@@ -476,6 +476,7 @@ class App:
         self._inst_lock = False
         self.rows = {}
         self._busy = 0
+        self._sync_checked = False
         self.ready = False
         self._prelim = False         # Liste zeigt nur den lokalen Scan, die Online-Prüfung läuft noch
         self.exit_code = 0
@@ -540,6 +541,7 @@ class App:
         managed = core.managed_install()   # Paket/Flatpak: Startmenue-Eintrag und Updates kommen von dort
         for label, cb in ((_("Protokoll …"), self.show_log), (_("Backups …"), self.on_backups), (_("Gesamtstände …"), self.on_expert_snapshots),
                           (_("WeakAuras-Updates …"), self.on_weakauras),
+                          (_("Abgleich zwischen Rechnern …"), self.on_sync),
                           (_("Verlauf …"), self.on_history),
                           (_("Addon-Liste exportieren …"), self.on_export), (_("Addon-Liste importieren …"), self.on_import),
                           (_("Einstellungen …"), self.on_settings),
@@ -914,6 +916,7 @@ class App:
         if self.busy and not force and not self.confirm_quit_busy():
             return
         self._quitting = True
+        self.sync_export_on_quit()
         if self.background is not None:
             try:
                 self.background.stop()
@@ -924,6 +927,21 @@ class App:
             self.gapp.quit()
         else:
             Gtk.main_quit()
+
+    def sync_export_on_quit(self):
+        """Stand fuer andere Rechner ablegen. Die Signatur-Vorpruefung macht den Normalfall (nichts geaendert) billig;
+        sonst hoechstens 3 s Wartezeit, damit ein langsamer Ordner das Schliessen nie haengen laesst."""
+        pkgs = list(self.pkgs) or None   # leer = noch nie gescannt: export_state scannt dann selbst
+
+        def work():
+            try:
+                import wfa_sync
+                wfa_sync.maybe_auto_export(self.mgr, pkgs)
+            except Exception:  # noqa: BLE001
+                pass
+        t = threading.Thread(target=work, daemon=True)
+        t.start()
+        t.join(3)
 
     def set_busy(self, on, text=""):
         self._busy = max(0, self._busy + (1 if on else -1))
@@ -1362,6 +1380,7 @@ class App:
                 self.render()
                 self.status_label.set_text(err_text(err))
             if res is not None:
+                self.sync_startup_check()
                 for fn in list(self.listeners):
                     try:
                         fn(self.pkgs)
@@ -1657,6 +1676,37 @@ class App:
             if mode:   # bleibt wirksam, falls der Download im Browser nachgeholt wird
                 self.fallback_pins[p.key] = core._pin_record(mode, r if mode == "hold" else newest)
             self.install_flow([(p.name, (lambda: mgr.plan_version(p, r, mode, newest)), p)])
+
+    def on_sync(self, *_a):
+        try:
+            import wfa_sync_ui
+        except ImportError as e:
+            message(self.win, _("Dialog nicht verfügbar"), _("wfa_sync_ui fehlt: {error}").format(error=e), Gtk.MessageType.ERROR)
+            return
+        wfa_sync_ui.open_sync(self)
+
+    def sync_startup_check(self):
+        """Einmal je Start: neuerer Stand eines anderen Rechners? Eigener Thread (Ordner kann ein Netzlaufwerk sein)."""
+        if self._sync_checked:
+            return
+        self._sync_checked = True
+
+        def work():
+            try:
+                import wfa_sync
+                text = wfa_sync.check_newer(self.mgr)
+            except Exception:  # noqa: BLE001 - darf den Start nie stoeren
+                return
+            if text and not self._quitting:
+                GLib.idle_add(self.show_sync_hint, text)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def show_sync_hint(self, text):
+        if not self.infobar_holder.get_children():   # eine andere Meldung (z. B. WoW-Update) hat Vorrang
+            self.show_infobar(text, [(_("Abgleich öffnen"), 1, True)],
+                              lambda r: self.on_sync() if r == 1 else None, closable=True)
+        return False
 
     def on_weakauras(self, *_a):
         import wfa_wago_ui
@@ -2041,7 +2091,23 @@ class App:
                     self.log(_("Automatischer Gesamtstand {id} angelegt ({reason}).").format(id=x.id, reason=x.reason))
         if any(r.ok for r in res) and any(p.old_version for p in plans):
             self.weakauras_after_update()
+            self.sync_after_update()
         return res
+
+    def sync_after_update(self):
+        if getattr(self, "_sync_busy", False):   # export_state sperrt zusaetzlich selbst
+            return
+        self._sync_busy = True
+
+        def work():
+            try:
+                import wfa_sync
+                wfa_sync.maybe_auto_export(self.mgr)
+            except Exception:  # noqa: BLE001
+                traceback.print_exc()
+            finally:
+                self._sync_busy = False
+        threading.Thread(target=work, daemon=True).start()
 
     def weakauras_after_update(self):
         """Stellt WeakAuras-Updates bereit (falls eingestellt); eigener Thread, damit das Update nie darauf wartet."""

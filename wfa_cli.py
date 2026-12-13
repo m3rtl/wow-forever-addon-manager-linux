@@ -991,7 +991,8 @@ def update_cmd(mgr, args):
     import wfa_unattended
     code = 1
     try:
-        res = wfa_unattended.run_update(mgr, log=print, quiet=args.quiet)
+        game_follows = bool(args.run or getattr(args, "launch", None))   # Spielstart folgt direkt
+        res = wfa_unattended.run_update(mgr, log=print, quiet=args.quiet, run_follows=game_follows)
         code = res.exit_code
     except KeyboardInterrupt:
         print(file=sys.stderr)
@@ -1094,6 +1095,9 @@ def main(argv=None):
     ap.add_argument("--snapshots", action="store_true", help=_("Gesamtstände auflisten"))
     ap.add_argument("--restore-snapshot", metavar="ID", help=_("Gesamtstand wiederherstellen (ID aus --snapshots)"))
     ap.add_argument("--cleanup", action="store_true", help=_("Funde zum Aufräumen auflisten"))
+    ap.add_argument("--sync", choices=("status", "export", "import"),
+                    help=_("Abgleich zwischen Rechnern: Stand anzeigen, ablegen oder übernehmen; Exit-Code 0 ok, 1 Fehler, 2 übersprungen (WoW läuft)"))
+    ap.add_argument("--yes", action="store_true", help=_("mit --sync import: ohne Rückfrage übernehmen"))
     ap.add_argument("--weakauras", action="store_true", help=_("WeakAuras-Updates von wago.io anzeigen"))
     ap.add_argument("--apply", action="store_true",
                     help=_("mit --cleanup: Funde in den Papierkorb verschieben; mit --weakauras: Updates bereitstellen"))
@@ -1124,6 +1128,8 @@ def main(argv=None):
         args.run = run
     if args.apply and not (args.cleanup or args.weakauras):
         ap.error(_("--apply gehört zu --cleanup oder --weakauras"))
+    if args.yes and not args.sync:
+        ap.error(_("--yes gehört zu --sync"))
     if args.char and not args.set:
         ap.error(_("--char gehört zu --set"))
     if args.run is not None and args.run[:1] == ["--"]:
@@ -1134,11 +1140,20 @@ def main(argv=None):
         ap.error(_("--launch und --run passen nicht zusammen"))
     if args.quiet and not (args.update or args.run):
         ap.error(_("--quiet gehört zu --update"))
+    actions = [bool(args.update or args.run), bool(args.launch) and not (args.update or args.run), args.installations,
+               bool(args.use), args.sets, bool(args.set), args.errors is not None, args.snapshot is not None,
+               args.snapshots, bool(args.restore_snapshot), bool(args.sync), args.weakauras, args.cleanup,
+               bool(args.export), bool(args.import_list)]
+    if sum(map(bool, actions)) > 1:   # sonst liefe nur die erste still, der Rest wuerde verschluckt
+        ap.error(_("Bitte nur eine Aktion je Aufruf (erlaubt sind --update mit --run oder --launch)."))
     if args.use and args.addons_dir:
         print(paint(_("--use und --addons-dir passen nicht zusammen: --addons-dir gilt nur für diesen Lauf und wird nicht gespeichert."),
                     "red"), file=sys.stderr)
         return 1
     try:
+        if args.sync or args.weakauras:   # vor der Einrichtungspruefung: ein fehlendes Modul faellt sofort auf
+            import wfa_sync  # noqa: F401
+            import wfa_wago  # noqa: F401
         quiet = args.quiet and bool(args.update or args.run)
         mgr = Manager(addons_dir=args.addons_dir, log=(lambda _s: None) if quiet else print)
         if args.update or args.run:
@@ -1174,6 +1189,9 @@ def main(argv=None):
             return snapshots_cmd(mgr)
         if args.restore_snapshot:
             return restore_snapshot_cmd(mgr, args.restore_snapshot)
+        if args.sync:
+            import wfa_sync
+            return wfa_sync.cli_sync(mgr, args.sync, yes=args.yes)
         if args.weakauras:
             import wfa_wago
             return wfa_wago.cli_weakauras(mgr, apply=args.apply)

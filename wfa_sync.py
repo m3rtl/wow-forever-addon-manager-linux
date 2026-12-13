@@ -15,6 +15,7 @@ import re
 import socket
 import stat
 import sys
+import threading
 import time
 import uuid
 import zipfile
@@ -48,6 +49,10 @@ EXIT_OK, EXIT_ERROR, EXIT_SKIPPED = 0, 1, 2
 
 class SyncError(Exception):
     """Fehler mit laienverstaendlichem Text."""
+
+
+class ExportBusy(SyncError):
+    """Es laeuft schon ein Export (anderer Thread oder anderes Programm auf diesem Rechner)."""
 
 
 class SettingsError(SyncError):
@@ -433,7 +438,46 @@ def _remember_export(mgr, key, sig, manual):
         update_settings(mgr, upd)
 
 
+_EXPORT_LOCK = threading.Lock()
+PART_MAX_AGE = 3600   # eigene Reste eines abgebrochenen Exports werden nach 1 h aufgeraeumt
+
+
 def export_state(mgr, folder=None, pkgs=None, auto=False) -> ExportResult:
+    """Wie _export_state, aber nie zwei Exporte gleichzeitig (Thread-Lock plus Sperrdatei im config_dir, bewusst nicht
+    im Sync-Ordner, damit das Sync-Programm keine Sperrdateien verteilt). Laeuft schon einer: nicht warten, ExportBusy."""
+    if not _EXPORT_LOCK.acquire(blocking=False):
+        raise ExportBusy(_("Es läuft bereits ein Abgleich-Export."))
+    fd = None
+    try:
+        lock = mgr.paths.config_dir / "sync.lock"
+        with contextlib.suppress(OSError):
+            lock.parent.mkdir(parents=True, exist_ok=True)
+            fd = os.open(lock, os.O_RDWR | os.O_CREAT, 0o600)
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError as e:
+                os.close(fd)
+                fd = None
+                raise ExportBusy(_("Es läuft bereits ein Abgleich-Export.")) from e
+        return _export_state(mgr, folder, pkgs, auto)
+    finally:
+        if fd is not None:
+            os.close(fd)   # gibt die Sperre frei
+        _EXPORT_LOCK.release()
+
+
+def _clean_parts(target_dir, target):
+    """Eigene, alte .part-Reste (abgebrochener Export) entfernen; fremde Rechner und frische Dateien bleiben."""
+    prefix = "." + target.name + "."
+    with contextlib.suppress(OSError):
+        for f in target_dir.iterdir():
+            if f.name.startswith(prefix) and f.name.endswith(".part"):
+                with contextlib.suppress(OSError):
+                    if time.time() - f.stat().st_mtime > PART_MAX_AGE:
+                        f.unlink()
+
+
+def _export_state(mgr, folder=None, pkgs=None, auto=False) -> ExportResult:
     """Legt den Stand dieses Rechners im Sync-Ordner ab (atomar, Dateien werden gestreamt). pkgs: bereits gescannte
     Pakete (sonst wird lokal gescannt). auto: nichts schreiben, wenn der Inhalt unveraendert ist. Wirft SyncError."""
     s = load_settings(mgr)
@@ -472,7 +516,8 @@ def export_state(mgr, folder=None, pkgs=None, auto=False) -> ExportResult:
                               "oder den Stand im Dialog „Abgleich zwischen Rechnern“ als eigenen übernehmen."),
                             next((x for x in states if x.path == target), None))
         target_dir.mkdir(parents=True, exist_ok=True)
-        tmp = target_dir / ("." + target.name + ".part")
+        _clean_parts(target_dir, target)
+        tmp = target_dir / "{}.{}.{}.part".format("." + target.name, os.getpid(), uuid.uuid4().hex[:8])
         now = _utc_now()
         entries = []
         with zipfile.ZipFile(tmp, "w") as z:
@@ -525,6 +570,10 @@ def maybe_auto_export(manager, pkgs=None):
         if not (s["auto_export"] and configured(manager, s) and manager.addons_dir):
             return None
         return export_state(manager, pkgs=pkgs, auto=True)
+    except ExportBusy:   # der laufende Export legt den Stand ab
+        with contextlib.suppress(Exception):
+            manager.log(_("Abgleich: Es läuft bereits ein Export, übersprungen."))
+        return None
     except Exception as e:  # noqa: BLE001
         with contextlib.suppress(Exception):
             manager.log(_("Abgleich: Stand nicht abgelegt ({error})").format(error=e))

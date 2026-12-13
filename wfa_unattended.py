@@ -74,9 +74,51 @@ def write_prelaunch_script(path) -> Path:
     return path
 
 
-def run_update(manager, log=print, quiet=False, timeout=None) -> UnattendedResult:
+class _LogProxy:
+    """Manager mit anderem log (nur fuer den Sync-Export); alles andere geht an den echten Manager."""
+
+    def __init__(self, manager, log):
+        self._m, self.log = manager, log
+
+    def __getattr__(self, name):
+        return getattr(self._m, name)
+
+
+def _after_update(manager, res, say, quiet, run_follows, remaining):
+    """WeakAuras-Updates und Sync-Export. Beides haengt am Netz bzw. an einem Sync-Ordner (evtl. Netzlaufwerk) und darf
+    den Spielstart nie verzoegern: Daemon-Thread, hoechstens Restzeit des Limits abwarten, danach nicht mehr.
+    Mit --run kein Sync-Export (SavedVariables aendern sich erst beim Spielen) und WeakAuras nur kurz."""
+    def err(text):   # Fehler auch bei --quiet, Erfolgsmeldungen nicht
+        print(text, file=sys.stderr)
+
+    def work():
+        try:
+            import wfa_wago
+            r = wfa_wago.run_unattended(manager, (lambda m: err(m) if m.startswith("WeakAuras: Fehler (") else None)
+                                        if quiet else say)
+            if quiet and r is not None:
+                for e in r.errors:
+                    err(_("WeakAuras: {text}").format(text=e))
+        except Exception:  # noqa: BLE001 - darf den Lauf nie stoeren
+            pass
+        if run_follows or not res.updated or manager.dl_cancel.is_set():
+            return
+        try:
+            import wfa_sync
+            wfa_sync.maybe_auto_export(_LogProxy(manager, err) if quiet else manager)
+        except Exception:  # noqa: BLE001
+            pass
+
+    t = threading.Thread(target=work, daemon=True)
+    t.start()
+    t.join(min(remaining, 10.0 if run_follows else 60.0))
+
+
+def run_update(manager, log=print, quiet=False, timeout=None, run_follows=False) -> UnattendedResult:
     """Prueft und aktualisiert veraltete Addons ohne Rueckfragen (ignorierte und festgehaltene bleiben aussen vor,
-    der Kanal wird beachtet). Laeuft WoW, passiert nichts. Zeitlimit gilt fuer Pruefung und Download."""
+    der Kanal wird beachtet). Laeuft WoW, passiert nichts. Zeitlimit gilt fuer Pruefung und Download.
+    run_follows: gleich startet das Spiel (--run); dann darf nichts den Start aufhalten (siehe _after_update)."""
+    t_start = time.monotonic()
     res = UnattendedResult()
     say = (lambda s: None) if quiet else log
     limit = TOTAL_TIMEOUT_S if timeout is None else timeout
@@ -164,7 +206,6 @@ def run_update(manager, log=print, quiet=False, timeout=None) -> UnattendedResul
         else:
             res.failed.append((r.name, r.message))
     res.exit_code = EXIT_ERROR if res.failed else EXIT_OK
-    if not manager.dl_cancel.is_set():   # WeakAuras-Updates: nur nach vollstaendigem Lauf, wirft nie
-        import wfa_wago
-        wfa_wago.run_unattended(manager, say)
+    if not manager.dl_cancel.is_set():
+        _after_update(manager, res, say, quiet, run_follows, max(0.0, limit - (time.monotonic() - t_start)))
     return summary()
