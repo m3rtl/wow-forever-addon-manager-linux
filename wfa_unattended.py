@@ -10,6 +10,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import wfa_guard
 from wfa_base import APP_ID, APP_NAME, ApiError, ERROR, install_kind
 from wfa_i18n import _, ngettext
 
@@ -22,6 +23,7 @@ class UnattendedResult:
     updated: list[str] = field(default_factory=list)
     failed: list[tuple[str, str]] = field(default_factory=list)
     skipped: str | None = None
+    waiting: list[str] = field(default_factory=list)   # Updates, die noch nicht „reif“ sind (Wartezeit)
     exit_code: int = EXIT_OK
 
 
@@ -114,10 +116,11 @@ def _after_update(manager, res, say, quiet, run_follows, remaining):
     t.join(min(remaining, 10.0 if run_follows else 60.0))
 
 
-def run_update(manager, log=print, quiet=False, timeout=None, run_follows=False) -> UnattendedResult:
+def run_update(manager, log=print, quiet=False, timeout=None, run_follows=False, ignore_wait=False) -> UnattendedResult:
     """Prueft und aktualisiert veraltete Addons ohne Rueckfragen (ignorierte und festgehaltene bleiben aussen vor,
     der Kanal wird beachtet). Laeuft WoW, passiert nichts. Zeitlimit gilt fuer Pruefung und Download.
-    run_follows: gleich startet das Spiel (--run); dann darf nichts den Start aufhalten (siehe _after_update)."""
+    run_follows: gleich startet das Spiel (--run); dann darf nichts den Start aufhalten (siehe _after_update).
+    Eine eingestellte Wartezeit (wfa_guard) haelt neue Versionen zurueck; ignore_wait=True uebergeht sie."""
     t_start = time.monotonic()
     res = UnattendedResult()
     say = (lambda s: None) if quiet else log
@@ -131,8 +134,10 @@ def run_update(manager, log=print, quiet=False, timeout=None, run_follows=False)
         elif n:
             log(ngettext("1 Addon aktualisiert: {names}", "{n} Addons aktualisiert: {names}", n)
                 .format(n=n, names=", ".join(res.updated)))
-        elif not res.failed:
+        elif not res.failed and not res.waiting:
             log(_("Alle Addons aktuell."))
+        if res.waiting and not res.skipped:
+            log(wfa_guard.waiting_text(len(res.waiting)))
         for name, msg in res.failed:
             log(_("Fehler bei {name}: {error}").format(name=name, error=msg))
         return res
@@ -158,6 +163,10 @@ def run_update(manager, log=print, quiet=False, timeout=None, run_follows=False)
                 say(n)
             state["errs"] += [(p.name, p.note or _("Prüfung fehlgeschlagen")) for p in pkgs if p.status == ERROR]
             ups = [p for p in manager.updatable(pkgs) if p.remote is not None]
+            hours = 0 if ignore_wait else wfa_guard.min_age_hours(manager)
+            if hours and ups:
+                ups, waiting = wfa_guard.split_mature(ups, hours)
+                res.waiting = [p.name for p in waiting]
             if not ups:
                 return
             say(ngettext("1 Update gefunden.", "{n} Updates gefunden.", len(ups)).format(n=len(ups)))

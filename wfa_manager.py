@@ -703,6 +703,11 @@ class Manager(PlanMixin, ApplyMixin, SavedVarsMixin, AssignMixin, WowiMixin):
             self.notes.append(_("Ohne CurseForge-Key sind reine CF-Pakete nicht prüfbar."))
         self._mark_ignored(packages)
         self._mark_missing(packages)
+        try:   # vorgemerktes „Version auslassen“ (nach einem Zuruecksetzen) jetzt, wo die Remote-Versionen bekannt sind
+            import wfa_guard
+            wfa_guard.apply_pending(self, packages)
+        except Exception as e:  # noqa: BLE001 - darf die Pruefung nie stoeren
+            self.log(f"guard: {type(e).__name__}: {e}")
         for p in packages:
             if p.status == ERROR and p.note:
                 self.notes.append(f"{p.name}: {p.note}")

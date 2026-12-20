@@ -241,7 +241,8 @@ class ApplyMixin:
                     kind = N_("Automatisch") if origin == "auto" else (
                         N_("Installation") if not plan.old_version else N_("Versionswechsel") if plan.extra.get("pin") else N_("Update"))
                     self.add_history(kind, plan.key, plan.name, plan.old_version, plan.new_version, plan.source,
-                                     bdir.name if moved else None, sv, list(dirs))
+                                     bdir.name if moved else None, sv, list(dirs),
+                                     ident=plan.extra.get("ident"), file_date=plan.extra.get("file_date"))
                     results.append(Result(plan.key, plan.name, True, ngettext("1 Ordner installiert", "{n} Ordner installiert", len(dirs)).format(n=len(dirs)),
                                           bdir.name if moved else None, sv))
                     self.discard(plan)
