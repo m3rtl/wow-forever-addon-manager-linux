@@ -181,11 +181,82 @@ function GetBuildInfo() return "1.60.1", "71542", "Dec 1 2026", 16001 end
 function GetFramerate() return mock.fps end
 function GetNetStats() return 0, 0, mock.home, mock.world end
 function InCombatLockdown() return mock.combat end
-function UnitName() return mock.player.name end
+function UnitName() return mock.player.name, mock.player.surname end
 function GetRealmName() return mock.player.realm end
 function UnitClass() return mock.player.classLocal, mock.player.class, 8 end
 function UnitLevel() return mock.player.level end
 function UnitGUID() return mock.player.guid end
+
+----------------------------------------------------------------------
+-- Arsenal: Rasse, Gilde, Berufe, Ausruestung (Namen und Rueckgaben wie im Forever-Quelltext)
+----------------------------------------------------------------------
+mock.char = {
+    race = "Mensch", raceFile = "Human", faction = "Alliance",
+    guild = "Die Testgilde", guildRank = "Mitglied", money = 1234567, zone = "Sturmwind",
+    achievementPoints = 215, avgIlvl = 41.5, equippedIlvl = 38.25,
+    -- Reihenfolge wie GetProfessions: prof1, prof2, faid, fish, cook (nil = nicht gelernt)
+    professions = { 1, 2, nil, 4, 5 },
+    profInfo = {
+        [1] = { "Kräuterkunde", 136065, 150, 225, 0, 0, 182 },
+        [2] = { "Alchemie", 136240, 75, 150, 0, 0, 171 },
+        [4] = { "Angeln", 136245, 60, 75, 0, 0, 356 },
+        [5] = { "Kochen", 133971, 40, 75, 0, 0, 185 },
+    },
+    gear = {
+        [1] = { id = 1001, name = "Helm der Probe", ilvl = 40, quality = 3 },
+        [5] = { id = 1002, name = "Brustplatte der Probe", ilvl = 42, quality = 4 },
+        [16] = { id = 1003, name = "Stab der Probe", ilvl = 35, quality = 2 },
+    },
+}
+mock.sepConst = "-"
+Constants = { CharacterNameSeparatorConsts = { CHARACTERNAME_SURNAME_SEPARATOR = "-", CHARACTERNAME_REALMNAME_SEPARATOR = "-" } }
+function RegionalUniqueNamesEnabled() return false end
+INVSLOT_FIRST_EQUIPPED = 1
+INVSLOT_LAST_EQUIPPED = 19
+function UnitRace() return mock.char.race, mock.char.raceFile, 1 end
+function UnitFactionGroup() return mock.char.faction, mock.char.faction end
+function GetGuildInfo()
+    if not mock.char.guild or mock.char.guildLoading then return nil end
+    return mock.char.guild, mock.char.guildRank, 3
+end
+mock.char.inGuild = true
+function IsInGuild() return mock.char.inGuild end
+mock.char.skillLineInfo = {}
+C_TradeSkillUI = { GetProfessionInfoBySkillLineID = function(id) return mock.char.skillLineInfo[id] end }
+function GetMoney() return mock.char.money end
+function GetRealZoneText() return mock.char.zone end
+function GetZoneText() return mock.char.zone end
+function GetTotalAchievementPoints() return mock.char.achievementPoints end
+function GetAverageItemLevel() return mock.char.avgIlvl, mock.char.equippedIlvl, 0 end
+function GetProfessions()
+    local p = mock.char.professions
+    return p[1], p[2], p[3], p[4], p[5], p[6], p[7]
+end
+function GetProfessionInfo(i)
+    local r = mock.char.profInfo[i]
+    if not r then return nil end
+    return r[1], r[2], r[3], r[4], r[5], r[6], r[7], 0, 0, 0, r[1]
+end
+function GetInventoryItemLink(unit, slot)
+    local g = mock.char.gear[slot]
+    if not g then return nil end
+    return string.format("|cffa335ee|Hitem:%d::::::::60:::::|h[%s]|h|r", g.id, g.name)
+end
+local function gearById(link)
+    local id = type(link) == "string" and tonumber(link:match("item:(%d+)"))
+    for _, g in pairs(mock.char.gear) do if g.id == id then return g end end
+end
+mock.itemCached = true
+C_Item = {
+    GetDetailedItemLevelInfo = function(link)
+        local g = gearById(link)
+        if g and mock.itemCached then return g.ilvl, false, g.ilvl end
+    end,
+    GetItemQualityByID = function(link)
+        local g = gearById(link)
+        if g then return g.quality end
+    end,
+}
 
 C_SpecializationInfo = {
     GetSpecialization = function() return mock.spec and mock.spec.index or nil end,

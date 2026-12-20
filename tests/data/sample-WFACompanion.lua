@@ -1,16 +1,141 @@
 WFACompanionDB = {
 	["build"] = "1.60.1.71542",
-	["canary"] = 3,
+	["canary"] = 4,
 	["characters"] = {
 		["Testrealm-Testa"] = {
+			["achievementPoints"] = 215,
+			["arsenalAt"] = 1797180004,
 			["class"] = "MAGE",
+			["classFile"] = "MAGE",
 			["enabled"] = 4,
-			["last"] = 1797182195,
+			["faction"] = "Alliance",
+			["fullName"] = "Testa",
+			["gear"] = {
+				{
+					["id"] = 1001,
+					["ilvl"] = 40,
+					["name"] = "Helm der Probe",
+					["quality"] = 3,
+					["slot"] = 1,
+				}, -- [1]
+				{
+					["id"] = 1002,
+					["ilvl"] = 42,
+					["name"] = "Brustplatte der Probe",
+					["quality"] = 4,
+					["slot"] = 5,
+				}, -- [2]
+				{
+					["id"] = 1003,
+					["ilvl"] = 35,
+					["name"] = "Stab der Probe",
+					["quality"] = 2,
+					["slot"] = 16,
+				}, -- [3]
+			},
+			["guild"] = "Die Testgilde",
+			["guildRank"] = "Mitglied",
+			["ilvl"] = 38.3,
+			["ilvlMax"] = 41.5,
+			["last"] = 1797182205,
 			["level"] = 60,
+			["money"] = 1234567,
 			["name"] = "Testa",
+			["professions"] = {
+				{
+					["icon"] = 136065,
+					["kind"] = "primary",
+					["max"] = 225,
+					["name"] = "Kräuterkunde",
+					["rank"] = 150,
+					["skillLine"] = 182,
+				}, -- [1]
+				{
+					["icon"] = 136240,
+					["kind"] = "primary",
+					["max"] = 150,
+					["name"] = "Alchemie",
+					["rank"] = 75,
+					["skillLine"] = 171,
+				}, -- [2]
+				{
+					["icon"] = 136245,
+					["kind"] = "secondary",
+					["max"] = 75,
+					["name"] = "Angeln",
+					["rank"] = 60,
+					["skillLine"] = 356,
+				}, -- [3]
+				{
+					["icon"] = 133971,
+					["kind"] = "secondary",
+					["max"] = 75,
+					["name"] = "Kochen",
+					["rank"] = 40,
+					["skillLine"] = 185,
+				}, -- [4]
+			},
+			["race"] = "Mensch",
+			["raceFile"] = "Human",
 			["realm"] = "Testrealm",
 			["role"] = "DAMAGER",
 			["spec"] = "Frost",
+			["zone"] = "Sturmwind",
+		},
+		["Testrealm-Zweitchar"] = {
+			["achievementPoints"] = 215,
+			["arsenalAt"] = 1797300004,
+			["class"] = "WARRIOR",
+			["classFile"] = "WARRIOR",
+			["enabled"] = 4,
+			["faction"] = "Alliance",
+			["fullName"] = "Zweitchar",
+			["gear"] = {
+				{
+					["id"] = 2001,
+					["ilvl"] = 30,
+					["name"] = "Eisenhelm",
+					["quality"] = 2,
+					["slot"] = 1,
+				}, -- [1]
+				{
+					["id"] = 2002,
+					["ilvl"] = 33,
+					["name"] = "Kriegshammer",
+					["quality"] = 3,
+					["slot"] = 16,
+				}, -- [2]
+			},
+			["ilvl"] = 30.5,
+			["ilvlMax"] = 31,
+			["last"] = 1797300010,
+			["level"] = 42,
+			["money"] = 80000,
+			["name"] = "Zweitchar",
+			["professions"] = {
+				{
+					["icon"] = 136248,
+					["kind"] = "primary",
+					["max"] = 225,
+					["name"] = "Bergbau",
+					["rank"] = 200,
+					["skillLine"] = 186,
+				}, -- [1]
+				{
+					["icon"] = 136241,
+					["kind"] = "primary",
+					["max"] = 225,
+					["name"] = "Schmiedekunst",
+					["rank"] = 190,
+					["skillLine"] = 164,
+				}, -- [2]
+			},
+			["race"] = "Zwerg",
+			["raceFile"] = "Dwarf",
+			["realm"] = "Testrealm",
+			["role"] = "TANK",
+			["spec"] = "Schutz",
+			["zone"] = "Eisenschmiede",
 		},
 	},
 	["errors"] = {
@@ -63,7 +188,7 @@ WFACompanionDB = {
 		}, -- [2]
 	},
 	["schema"] = 1,
-	["seq"] = 3,
+	["seq"] = 4,
 	["sessions"] = {
 		{
 			["addons"] = {
@@ -104,7 +229,7 @@ WFACompanionDB = {
 			["fps"] = {
 				["avg"] = 82,
 				["min"] = 82,
-				["samples"] = 439,
+				["samples"] = 441,
 			},
 			["id"] = "1797000000-1",
 			["latency"] = {
@@ -123,7 +248,7 @@ WFACompanionDB = {
 			["role"] = "DAMAGER",
 			["spec"] = "Frost",
 			["start"] = 1797000000,
-			["stop"] = 1797002195,
+			["stop"] = 1797002205,
 		}, -- [1]
 		{
 			["addons"] = {
@@ -164,7 +289,7 @@ WFACompanionDB = {
 			["fps"] = {
 				["avg"] = 73,
 				["min"] = 73,
-				["samples"] = 439,
+				["samples"] = 441,
 			},
 			["id"] = "1797090000-2",
 			["latency"] = {
@@ -183,7 +308,7 @@ WFACompanionDB = {
 			["role"] = "DAMAGER",
 			["spec"] = "Frost",
 			["start"] = 1797090000,
-			["stop"] = 1797092195,
+			["stop"] = 1797092205,
 		}, -- [2]
 		{
 			["addons"] = {
@@ -224,7 +349,7 @@ WFACompanionDB = {
 			["fps"] = {
 				["avg"] = 64,
 				["min"] = 64,
-				["samples"] = 439,
+				["samples"] = 441,
 			},
 			["id"] = "1797180000-3",
 			["latency"] = {
@@ -243,8 +368,58 @@ WFACompanionDB = {
 			["role"] = "DAMAGER",
 			["spec"] = "Frost",
 			["start"] = 1797180000,
-			["stop"] = 1797182195,
+			["stop"] = 1797182205,
 		}, -- [3]
+		{
+			["addons"] = {
+				["DBM-Core"] = {
+					["cpuAvg"] = 0,
+					["cpuEnc"] = 0,
+					["cpuPeak"] = 0,
+					["loadMs"] = 100,
+					["over100"] = 0,
+					["over500"] = 0,
+				},
+				["Details"] = {
+					["cpuAvg"] = 0,
+					["cpuEnc"] = 0,
+					["cpuPeak"] = 0,
+					["loadMs"] = 100,
+					["over100"] = 0,
+					["over500"] = 0,
+				},
+				["WFACompanion"] = {
+					["cpuAvg"] = 0,
+					["cpuEnc"] = 0,
+					["cpuPeak"] = 0,
+					["over100"] = 0,
+					["over500"] = 0,
+				},
+			},
+			["char"] = "Zweitchar",
+			["class"] = "WARRIOR",
+			["combatSec"] = 0,
+			["encounters"] = 0,
+			["fps"] = {
+				["avg"] = 60,
+				["min"] = 60,
+				["samples"] = 2,
+			},
+			["id"] = "1797300000-4",
+			["level"] = 42,
+			["loading"] = {
+				["count"] = 1,
+				["maxMs"] = 800,
+				["totalMs"] = 800,
+			},
+			["loginMs"] = 1000,
+			["realm"] = "Testrealm",
+			["reload"] = false,
+			["role"] = "TANK",
+			["spec"] = "Schutz",
+			["start"] = 1797300000,
+			["stop"] = 1797300010,
+		}, -- [4]
 	},
 	["settings"] = {
 		["loginHint"] = true,
@@ -254,16 +429,16 @@ WFACompanionDB = {
 	},
 	["usage"] = {
 		["DBM-Core"] = {
-			["last"] = 1797180000,
-			["sessions"] = 3,
+			["last"] = 1797300000,
+			["sessions"] = 4,
 		},
 		["Details"] = {
-			["last"] = 1797180000,
-			["sessions"] = 3,
+			["last"] = 1797300000,
+			["sessions"] = 4,
 		},
 		["WFACompanion"] = {
-			["last"] = 1797180000,
-			["sessions"] = 3,
+			["last"] = 1797300000,
+			["sessions"] = 4,
 		},
 	},
 }

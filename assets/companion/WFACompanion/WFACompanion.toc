@@ -4,7 +4,7 @@
 ## Notes: Companion for the Forever Addon Manager: measures performance, records errors and shows hints. Everything stays local.
 ## Notes-deDE: Begleiter fuer den Forever Addon-Manager: misst die Leistung, merkt sich Fehler und zeigt Hinweise. Alles bleibt lokal.
 ## Author: WoW Forever Addon-Manager
-## Version: 1.0.0
+## Version: 1.1.0
 ## IconTexture: Interface\Icons\INV_Misc_Gear_01
 ## AddonCompartmentFunc: WFACompanion_OnCompartmentClick
 ## AddonCompartmentFuncOnEnter: WFACompanion_OnCompartmentEnter
@@ -18,4 +18,5 @@ Data.lua
 Core.lua
 Errors.lua
 Perf.lua
+Arsenal.lua
 UI.lua

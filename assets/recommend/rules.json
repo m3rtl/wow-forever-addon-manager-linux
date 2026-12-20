@@ -1,0 +1,98 @@
+{
+  "format": "wfa-recommend-1",
+  "professions": {
+    "182": {"names": ["Kräuterkunde", "Herbalism"], "addons": [
+      {"id": "cf:26120", "name": "GatherMate2", "why": "merkt sich Fundorte von Kräutern"},
+      {"id": "cf:1806499", "name": "Herbsense", "why": "Kräuter-Begleiter mit Fundorten"},
+      {"id": "cf:1791624", "name": "HarvestMate", "why": "Sammeln mit einer Taste"}]},
+    "186": {"names": ["Bergbau", "Mining"], "addons": [
+      {"id": "cf:26120", "name": "GatherMate2", "why": "merkt sich Fundorte von Erzen"},
+      {"id": "cf:1757790", "name": "Gather Radar", "why": "zeigt Erz- und Kräuterfunde als Radar"},
+      {"id": "cf:20338", "name": "Molinari", "why": "zerlegt Erze mit einem Klick"}]},
+    "393": {"names": ["Kürschnerei", "Skinning"], "addons": [
+      {"id": "cf:1779433", "name": "Skinner's Eye", "why": "zeigt die Kürschner-Stufe und das Leder je Tier"},
+      {"id": "cf:1791624", "name": "HarvestMate", "why": "Sammeln mit einer Taste"}]},
+    "171": {"names": ["Alchemie", "Alchemy"], "addons": [
+      {"id": "cf:445339", "name": "Skillet", "why": "übersichtliches Herstellungsfenster"},
+      {"id": "cf:1711528", "name": "Mastercraft Forever", "why": "Leitfaden zum Leveln von 1 bis 300"},
+      {"id": "cf:498475", "name": "Profession Shopping List", "why": "Einkaufsliste für Zutaten"},
+      {"id": "cf:1339204", "name": "Ackis Recipe List: Alchemy", "why": "zeigt, wo man Rezepte lernt"},
+      {"id": "cf:6124", "name": "Auctionator", "why": "Preise im Auktionshaus"}]},
+    "164": {"names": ["Schmiedekunst", "Blacksmithing"], "addons": [
+      {"id": "cf:445339", "name": "Skillet", "why": "übersichtliches Herstellungsfenster"},
+      {"id": "cf:1711528", "name": "Mastercraft Forever", "why": "Leitfaden zum Leveln von 1 bis 300"},
+      {"id": "cf:1846444", "name": "Blacksmithing Assistant", "why": "Anleitung zum Leveln"},
+      {"id": "cf:498475", "name": "Profession Shopping List", "why": "Einkaufsliste für Zutaten"},
+      {"id": "cf:6124", "name": "Auctionator", "why": "Preise im Auktionshaus"}]},
+    "197": {"names": ["Schneiderei", "Tailoring"], "addons": [
+      {"id": "cf:445339", "name": "Skillet", "why": "übersichtliches Herstellungsfenster"},
+      {"id": "cf:1711528", "name": "Mastercraft Forever", "why": "Leitfaden zum Leveln von 1 bis 300"},
+      {"id": "cf:498475", "name": "Profession Shopping List", "why": "Einkaufsliste für Zutaten"},
+      {"id": "cf:6124", "name": "Auctionator", "why": "Preise im Auktionshaus"}]},
+    "165": {"names": ["Lederverarbeitung", "Leatherworking"], "addons": [
+      {"id": "cf:445339", "name": "Skillet", "why": "übersichtliches Herstellungsfenster"},
+      {"id": "cf:1711528", "name": "Mastercraft Forever", "why": "Leitfaden zum Leveln von 1 bis 300"},
+      {"id": "cf:1837678", "name": "Leatherworking Assistant", "why": "Anleitung zum Leveln"},
+      {"id": "cf:498475", "name": "Profession Shopping List", "why": "Einkaufsliste für Zutaten"},
+      {"id": "cf:6124", "name": "Auctionator", "why": "Preise im Auktionshaus"}]},
+    "202": {"names": ["Ingenieurskunst", "Engineering"], "addons": [
+      {"id": "cf:445339", "name": "Skillet", "why": "übersichtliches Herstellungsfenster"},
+      {"id": "cf:1711528", "name": "Mastercraft Forever", "why": "Leitfaden zum Leveln von 1 bis 300"},
+      {"id": "cf:101522", "name": "Interactive Wormholes", "why": "Teleports der Ingenieure auf der Karte"},
+      {"id": "cf:498475", "name": "Profession Shopping List", "why": "Einkaufsliste für Zutaten"},
+      {"id": "cf:6124", "name": "Auctionator", "why": "Preise im Auktionshaus"}]},
+    "333": {"names": ["Verzauberkunst", "Enchanting"], "addons": [
+      {"id": "cf:968983", "name": "Pro Enchanters", "why": "Kundenanfragen und Material teilen"},
+      {"id": "cf:1113798", "name": "Disenchanter Plus", "why": "Werkzeug zum Entzaubern"},
+      {"id": "cf:445339", "name": "Skillet", "why": "übersichtliches Herstellungsfenster"},
+      {"id": "cf:1711528", "name": "Mastercraft Forever", "why": "Leitfaden zum Leveln von 1 bis 300"},
+      {"id": "cf:1339210", "name": "Ackis Recipe List: Enchanting", "why": "zeigt, wo man Rezepte lernt"}]},
+    "356": {"names": ["Angeln", "Fishing"], "addons": [
+      {"id": "cf:1708816", "name": "Forever Fishing", "why": "Angeln mit einer Taste"},
+      {"id": "cf:909275", "name": "Angler Atlas", "why": "zeigt Fische und Fangraten je Zone"}]},
+    "185": {"names": ["Kochen", "Cooking"], "addons": [
+      {"id": "cf:1711528", "name": "Mastercraft Forever", "why": "Leitfaden zum Leveln von 1 bis 300"},
+      {"id": "cf:1339208", "name": "Ackis Recipe List: Cooking", "why": "zeigt, wo man Rezepte lernt"}]},
+    "129": {"names": ["Erste Hilfe", "First Aid"], "addons": [
+      {"id": "cf:1734437", "name": "First Aid Kit", "why": "Tasche für Verbände und Tränke"},
+      {"id": "cf:1711528", "name": "Mastercraft Forever", "why": "Leitfaden zum Leveln von 1 bis 300"}]},
+    "all": {"names": [], "addons": [
+      {"id": "cf:1749915", "name": "Profession Tooltip", "why": "zeigt im Tooltip, welche Rezepte einen Gegenstand brauchen"},
+      {"id": "cf:1171316", "name": "Reverse Engineering", "why": "Rohstoffsumme je Rezept"}]}
+  },
+  "roles": {
+    "TANK": {"addons": [
+      {"id": "cf:1704969", "name": "ForeverThreat", "why": "Bedrohungsanzeige für Tanks"},
+      {"id": "cf:1371055", "name": "Omen 3 Reforged", "why": "Bedrohungsliste der Gruppe"}]},
+    "HEALER": {"addons": [
+      {"id": "cf:1733882", "name": "SmartHeal LindaLuna", "why": "Hilfe beim Heilen"},
+      {"id": "cf:7950", "name": "VuhDo", "why": "Raidfenster für Heiler"}]},
+    "DAMAGER": {"addons": [
+      {"id": "cf:1753387", "name": "Hekili Forever", "why": "Rotationshilfe für Schadensverursacher"}]}
+  },
+  "classes": {
+    "PALADIN": {"addons": [
+      {"id": "cf:2703", "name": "PallyPower", "why": "Segen im Griff"},
+      {"id": "cf:1500692", "name": "iSealTwist", "why": "Hilfe beim Siegel-Wechsel"}]},
+    "SHAMAN": {"addons": [
+      {"id": "cf:6384", "name": "TotemTimers Forever", "why": "Totems und ihre Zeiten"}]},
+    "WARLOCK": {"addons": [
+      {"id": "cf:1743709", "name": "Warlock Kit", "why": "Seelensplitter und Flüche"},
+      {"id": "cf:1727219", "name": "Warlock HUD", "why": "Anzeige für Hexenmeister"}]},
+    "ROGUE": {"addons": [
+      {"id": "cf:1703908", "name": "Rogue Arsenal", "why": "Hilfen für Schurken"},
+      {"id": "cf:1726866", "name": "Thousand Knives", "why": "Anzeige für Schurken"}]},
+    "DRUID": {"addons": [
+      {"id": "cf:1741632", "name": "Formwise", "why": "Leisten für die Gestalten"},
+      {"id": "cf:386200", "name": "Simple Druid Mana", "why": "Mana in jeder Gestalt"}]},
+    "WARRIOR": {"addons": [
+      {"id": "cf:1715423", "name": "OverpowerAlert", "why": "meldet Überwältigen"},
+      {"id": "cf:1200036", "name": "WeaponSwingTimer Queuing", "why": "Schlagzeit-Anzeige"}]},
+    "HUNTER": {"addons": [
+      {"id": "cf:1715100", "name": "Hunter's Field Guide", "why": "Hilfen für Jäger"}]},
+    "PRIEST": {"addons": [
+      {"id": "cf:1489106", "name": "Priestly", "why": "Buffs bequem verwalten"}]},
+    "MAGE": {"addons": [
+      {"id": "cf:1545112", "name": "Magely", "why": "Buffs bequem verwalten"}]}
+  }
+}
