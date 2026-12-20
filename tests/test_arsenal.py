@@ -250,14 +250,17 @@ class TestRules(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.rules = json.loads(RULES.read_text("utf-8"))
-        scratch = ROOT.parent.parent / "scratch" / "wfa-100" / "research"
+        # Recherche-Notizen liegen nur lokal (nicht im Repository); ohne sie wird der Abgleich uebersprungen.
         cls.known = set()
-        for n in ("R3-packs.md", "R4-arsenal.md"):
-            f = scratch / n
-            if f.exists():
-                cls.known |= {m.lower() for m in re.findall(r"cf:\d+", f.read_text("utf-8"))}
-        # Ackis-Module stehen in R4 nur als „cf:13392xx“ mit Beispielen
-        cls.known |= {"cf:1339204", "cf:1339210", "cf:1339208"}
+        for scratch in (ROOT / ".claude" / "scratch" / "wfa-100" / "research",
+                        ROOT.parent.parent / "scratch" / "wfa-100" / "research"):
+            files = [scratch / n for n in ("R3-packs.md", "R4-arsenal.md")]
+            if all(f.exists() for f in files):
+                for f in files:
+                    cls.known |= {m.lower() for m in re.findall(r"cf:\d+", f.read_text("utf-8"))}
+        if cls.known:
+            # Ackis-Module stehen in R4 nur als „cf:13392xx“ mit Beispielen
+            cls.known |= {"cf:1339204", "cf:1339210", "cf:1339208"}
 
     def entries(self):
         for sect in ("professions", "roles", "classes"):
