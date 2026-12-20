@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
+from wfa_base import COMPANION_FOLDER
 from wfa_i18n import _
 
 _SET = re.compile(r"^\d{8}-\d{6}(-\d+)?$")
@@ -102,7 +103,7 @@ def scan(addons_dir, wtf) -> list[Finding]:
     dirs = sorted((d for d in _subdirs(addons_dir) if not d.name.startswith(".")), key=lambda d: d.name.lower())
     known = {d.name.lower() for d in _subdirs(addons_dir)}
     for d in dirs:
-        if _has_toc(d):
+        if _has_toc(d) or d.name.lower() == COMPANION_FOLDER.lower():
             continue
         inner = _inner(d)
         if inner:

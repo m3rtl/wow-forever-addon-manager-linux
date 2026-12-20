@@ -6221,3 +6221,303 @@ msgstr "Companion addon in the game"
 #: wfa_gui.py
 msgid "Ein kleines Addon im Spiel misst, welche Addons viel Leistung brauchen, und zeigt dir beim Anmelden, was im Manager ansteht. Alles bleibt lokal auf diesem Rechner."
 msgstr "A small addon in the game measures which addons need a lot of performance and shows you at login what is pending in the manager. Everything stays local on this computer."
+
+#: wfa_arsenal.py
+msgid "Krieger"
+msgstr "Warrior"
+
+#: wfa_arsenal.py
+msgid "Paladin"
+msgstr "Paladin"
+
+#: wfa_arsenal.py
+msgid "Jäger"
+msgstr "Hunter"
+
+#: wfa_arsenal.py
+msgid "Schurke"
+msgstr "Rogue"
+
+#: wfa_arsenal.py
+msgid "Priester"
+msgstr "Priest"
+
+#: wfa_arsenal.py
+msgid "Schamane"
+msgstr "Shaman"
+
+#: wfa_arsenal.py
+msgid "Magier"
+msgstr "Mage"
+
+#: wfa_arsenal.py
+msgid "Hexenmeister"
+msgstr "Warlock"
+
+#: wfa_arsenal.py
+msgid "Druide"
+msgstr "Druid"
+
+#: wfa_arsenal.py
+msgid "Kopf"
+msgstr "Head"
+
+#: wfa_arsenal.py
+msgid "Hals"
+msgstr "Neck"
+
+#: wfa_arsenal.py
+msgid "Schultern"
+msgstr "Shoulders"
+
+#: wfa_arsenal.py
+msgid "Hemd"
+msgstr "Shirt"
+
+#: wfa_arsenal.py
+msgid "Brust"
+msgstr "Chest"
+
+#: wfa_arsenal.py
+msgid "Taille"
+msgstr "Waist"
+
+#: wfa_arsenal.py
+msgid "Beine"
+msgstr "Legs"
+
+#: wfa_arsenal.py
+msgid "Füße"
+msgstr "Feet"
+
+#: wfa_arsenal.py
+msgid "Handgelenke"
+msgstr "Wrists"
+
+#: wfa_arsenal.py
+msgid "Hände"
+msgstr "Hands"
+
+#: wfa_arsenal.py
+msgid "Finger 1"
+msgstr "Finger 1"
+
+#: wfa_arsenal.py
+msgid "Finger 2"
+msgstr "Finger 2"
+
+#: wfa_arsenal.py
+msgid "Schmuck 1"
+msgstr "Trinket 1"
+
+#: wfa_arsenal.py
+msgid "Schmuck 2"
+msgstr "Trinket 2"
+
+#: wfa_arsenal.py
+msgid "Rücken"
+msgstr "Back"
+
+#: wfa_arsenal.py
+msgid "Waffenhand"
+msgstr "Main hand"
+
+#: wfa_arsenal.py
+msgid "Nebenhand"
+msgstr "Off hand"
+
+#: wfa_arsenal.py
+msgid "Distanzwaffe"
+msgstr "Ranged"
+
+#: wfa_arsenal.py
+msgid "Wappenrock"
+msgstr "Tabard"
+
+#: wfa_arsenal.py
+msgid "Allianz"
+msgstr "Alliance"
+
+#: wfa_arsenal.py
+msgid "Horde"
+msgstr "Horde"
+
+#: wfa_arsenal.py
+msgid "{gold} Gold {silver} Silber"
+msgstr "{gold} gold {silver} silver"
+
+#: wfa_arsenal.py
+msgid "für {profession}"
+msgstr "for {profession}"
+
+#: wfa_arsenal.py
+msgid "für alle Berufe"
+msgstr "for all professions"
+
+#: wfa_arsenal.py
+msgid "für die Rolle {role}"
+msgstr "for the role {role}"
+
+#: wfa_arsenal.py
+msgid "für {cls}"
+msgstr "for {cls}"
+
+#: wfa_arsenal.py
+msgid "aus dem Paket „{pack}“"
+msgstr "from the pack “{pack}”"
+
+#: wfa_arsenal.py
+msgid "Empfehlungen für {name}"
+msgstr "Recommendations for {name}"
+
+#: wfa_arsenal.py
+msgid "Stufe {level}"
+msgstr "Level {level}"
+
+#: wfa_arsenal.py
+msgid "Gilde: {guild}"
+msgstr "Guild: {guild}"
+
+#: wfa_arsenal.py
+msgid "Ort: {zone}"
+msgstr "Location: {zone}"
+
+#: wfa_arsenal.py
+msgid "Gold: {money}"
+msgstr "Gold: {money}"
+
+#: wfa_arsenal.py
+msgid "Gegenstandsstufe: {ilvl}"
+msgstr "Item level: {ilvl}"
+
+#: wfa_arsenal.py
+msgid "Erfolgspunkte: {n}"
+msgstr "Achievement points: {n}"
+
+#: wfa_arsenal.py
+msgid "Berufe: {text}"
+msgstr "Professions: {text}"
+
+#: wfa_arsenal.py
+msgid "Ausrüstung:"
+msgstr "Equipment:"
+
+#: wfa_arsenal.py
+msgid "Online-Arsenal: {url}"
+msgstr "Online armory: {url}"
+
+#: wfa_arsenal.py
+msgid "Empfohlenes Addon, das noch fehlt: {n}"
+msgid_plural "Empfohlene Addons, die noch fehlen: {n}"
+msgstr[0] "Recommended addon still missing: {n}"
+msgstr[1] "Recommended addons still missing: {n}"
+
+#: wfa_arsenal.py
+msgid "Noch keine Charaktere bekannt. Das Begleit-Addon schreibt sie nach dem ersten Spielen und Abmelden."
+msgstr "No characters known yet. The companion addon writes them after you play once and log out."
+
+#: wfa_arsenal.py
+msgid "Gegenstandsstufe"
+msgstr "Item level"
+
+#: wfa_arsenal.py
+msgid "Charakter nicht gefunden: {name}"
+msgstr "Character not found: {name}"
+
+#: wfa_arsenal_ui.py
+msgid "Begleit-Addon einrichten …"
+msgstr "Set up companion addon …"
+
+#: wfa_arsenal_ui.py
+msgid "Arsenal"
+msgstr "Armory"
+
+#: wfa_arsenal_ui.py
+msgid "Gegenst."
+msgstr "Item lvl"
+
+#: wfa_arsenal_ui.py
+msgid "Im Arsenal öffnen"
+msgstr "Open in the armory"
+
+#: wfa_arsenal_ui.py
+msgid "Berufe"
+msgstr "Professions"
+
+#: wfa_arsenal_ui.py
+msgid "Ausrüstung"
+msgstr "Equipment"
+
+#: wfa_arsenal_ui.py
+msgid "Empfohlene Addons"
+msgstr "Recommended addons"
+
+#: wfa_arsenal_ui.py
+msgid "Warum"
+msgstr "Why"
+
+#: wfa_arsenal_ui.py
+msgid "Alle fehlenden wählen"
+msgstr "Select all missing"
+
+#: wfa_arsenal_ui.py
+msgid "Ausgewählte installieren"
+msgstr "Install selected"
+
+#: wfa_arsenal_ui.py
+msgid "Hier erscheinen deine Charaktere mit Berufen, Ausrüstung und passenden Addon-Empfehlungen. Die Daten kommen vom Begleit-Addon im Spiel. Es schreibt sie, wenn du dich abmeldest. Alles bleibt auf diesem Rechner."
+msgstr "Your characters appear here with professions, equipment and matching addon recommendations. The data comes from the companion addon in the game. It writes it when you log out. Everything stays on this computer."
+
+#: wfa_arsenal_ui.py
+msgid "Das Begleit-Addon ist eingerichtet. Spiele einmal mit einem Charakter und melde dich ab, dann erscheint er hier."
+msgstr "The companion addon is set up. Play once with a character and log out, then it will appear here."
+
+#: wfa_arsenal_ui.py
+msgid "Zuletzt gespielt: {when}"
+msgstr "Last played: {when}"
+
+#: wfa_arsenal_ui.py
+msgid "Berufe und Ausrüstung kennt das Begleit-Addon erst in der neuen Version. Aktualisiere es unter „Spiel & Leistung“ und spiele danach einmal mit diesem Charakter."
+msgstr "The companion addon only knows professions and equipment in its new version. Update it under “Game & performance” and then play once with this character."
+
+#: wfa_arsenal_ui.py
+msgid "Keine Berufe bekannt."
+msgstr "No professions known."
+
+#: wfa_arsenal_ui.py
+msgid "Keine Ausrüstung bekannt."
+msgstr "No equipment known."
+
+#: wfa_arsenal_ui.py
+msgid "Keine Empfehlungen für diesen Charakter."
+msgstr "No recommendations for this character."
+
+#: wfa_arsenal_ui.py
+msgid "{n} empfohlenes Addon fehlt noch."
+msgid_plural "{n} empfohlene Addons fehlen noch."
+msgstr[0] "{n} recommended addon is still missing."
+msgstr[1] "{n} recommended addons are still missing."
+
+#: wfa_arsenal_ui.py
+msgid "Alle empfohlenen Addons sind schon installiert."
+msgstr "All recommended addons are already installed."
+
+#: wfa_arsenal_ui.py
+msgid "Ein kleines Addon im Spiel merkt sich deine Charaktere mit Berufen und Ausrüstung. Der Manager liest die Daten danach aus den Spieldateien. Alles bleibt lokal auf diesem Rechner."
+msgstr "A small addon in the game remembers your characters with professions and equipment. The manager then reads the data from the game files. Everything stays local on this computer."
+
+#: wfa_arsenal_ui.py
+msgid "Setze zuerst Häkchen bei den Addons, die du möchtest."
+msgstr "First tick the addons you want."
+
+#: wfa_gui.py
+msgid "Charaktere (Arsenal) …"
+msgstr "Characters (Arsenal) …"
+
+#: wfa_companion_ui.py
+msgid "Im Arsenal ansehen …"
+msgstr "View in Arsenal …"
+
+#: wfa_cli.py
+msgid "Charaktere (Arsenal): Liste; mit NAME Berufe, Ausrüstung und empfohlene Addons; Exit-Code 0 ok, 1 Fehler"
+msgstr "Characters (Arsenal): list; with NAME professions, gear and recommended addons; exit code 0 ok, 1 error"

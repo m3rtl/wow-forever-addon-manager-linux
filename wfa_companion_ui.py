@@ -143,12 +143,22 @@ class CompanionDialog(X._Base):
                               "oder sie läuft noch. Abstürze kann das Spiel nicht speichern.")), False, False, 0)
 
     def build_chars(self, box):
-        self.char_store = Gtk.ListStore(str, str, str, str, str, str)
+        self.char_store = Gtk.ListStore(str, str, str, str, str, str, str)    # ... Zuletzt, Schluessel Realm-Name
         tree = Gtk.TreeView(model=self.char_store)
+        self.char_tree = tree
         for i, (t, exp) in enumerate(((_("Name"), True), (_("Realm"), True), (_("Klasse"), False),
                                       (_("Stufe"), False), (_("Spezialisierung"), False), (_("Zuletzt"), False))):
             X._text_col(tree, t, i, expand=exp)
         box.pack_start(X._scroller(tree), True, True, 0)
+        row = Gtk.Box(spacing=6)
+        self.button(row, _("Im Arsenal ansehen …"), self.on_open_arsenal)
+        box.pack_start(row, False, False, 0)
+
+    def on_open_arsenal(self):
+        model, it = self.char_tree.get_selection().get_selected()
+        key = model[it][6] if it else None
+        import wfa_arsenal_ui
+        wfa_arsenal_ui.open_arsenal(self.app, key)
 
     # -- Daten
     def show(self, db, hist):
@@ -245,7 +255,8 @@ class CompanionDialog(X._Base):
         self.char_store.clear()
         for c in C.characters(self.db) if self.db else ():
             self.char_store.append([c["name"], c["realm"], c["class"].title(), str(c["level"] or "–"),
-                                    c["spec"] or "–", _date(c["last"])])
+                                    c["spec"] or "–", _date(c["last"]),
+                                    "{}-{}".format(c["realm"], c["name"])])
 
     # -- Aktionen
     def on_install(self):

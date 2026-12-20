@@ -592,6 +592,7 @@ class App:
         help_items += [None, (_("Über"), self.on_about)]
         for mi in (entry(_("Neues Addon …"), self.on_new_addon, (Gdk.KEY_n, ctrl)),
                    entry(_("Addon-Pakete …"), self.on_packs),
+                   entry(_("Charaktere (Arsenal) …"), self.on_arsenal),
                    entry(_("WeakAuras-Updates …"), self.on_weakauras),
                    entry(_("Abgleich zwischen Rechnern …"), self.on_sync),
                    submenu(_("Addon-Liste"), [(_("Exportieren …"), self.on_export), (_("Importieren …"), self.on_import)]),
@@ -2557,6 +2558,10 @@ class App:
     def on_packs(self, *_a):
         import wfa_packs_ui
         wfa_packs_ui.open_packs(self, "starter")
+
+    def on_arsenal(self, *_a):
+        import wfa_arsenal_ui
+        wfa_arsenal_ui.open_arsenal(self)
 
     def on_patchday(self, *_a):
         import wfa_patchday_ui

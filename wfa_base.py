@@ -48,6 +48,7 @@ NOKEY = N_("kein Key")
 UNASSIGNED = N_("nicht zugeordnet")
 ERROR = N_("Fehler")
 NO_FOREVER = N_("keine Forever-Datei")
+COMPANION_FOLDER = "WFACompanion"   # Begleit-Addon des Managers: kein normales Addon der Liste
 HELD = N_("festgehalten")
 SKIPPED = N_("ausgelassen")
 UNCHECKED = N_("nicht geprüft")

@@ -17,13 +17,13 @@ from datetime import datetime
 from pathlib import Path
 
 import wfa_i18n
-from wfa_base import HELD, UPDATE, __version__
+from wfa_base import COMPANION_FOLDER, HELD, UPDATE, __version__
 from wfa_bugs import _ci_child, parse_lua_assignments
 from wfa_files import asset_path
 from wfa_i18n import _, ngettext
 from wfa_wago import lua_long
 
-FOLDER = "WFACompanion"
+FOLDER = COMPANION_FOLDER
 SV_FILE = "WFACompanion.lua"
 SETTINGS_FILE = "companion.json"
 DATA_FORMAT = 1

@@ -1324,6 +1324,8 @@ def main(argv=None):
                     help=_("Starterpakete auflisten, mit NAME den Inhalt zeigen; mit --yes die fehlenden Pflicht-Addons installieren"))
     ap.add_argument("--companion", choices=("status", "install", "remove", "perf"),
                     help=_("Begleit-Addon: Stand, einrichten, entfernen oder Leistungsübersicht; Exit-Code 0 ok, 1 Fehler"))
+    ap.add_argument("--chars", nargs="?", const="", metavar="NAME",
+                    help=_("Charaktere (Arsenal): Liste; mit NAME Berufe, Ausrüstung und empfohlene Addons; Exit-Code 0 ok, 1 Fehler"))
     ap.add_argument("--status", action="store_true", help=_("Gesamtstand (mit --json maschinenlesbar, z. B. für Steam-Deck-Plugins)"))
     ap.add_argument("--json", action="store_true", help=_("mit --status: Ausgabe als JSON"))
     ap.add_argument("--sets", action="store_true", help=_("Addon-Sets auflisten"))
@@ -1370,7 +1372,7 @@ def main(argv=None):
                bool(args.use), args.sets, bool(args.set), args.errors is not None, args.snapshot is not None,
                args.snapshots, bool(args.restore_snapshot), bool(args.sync), args.weakauras, args.cleanup,
                bool(args.export), bool(args.import_list), args.patchday, bool(args.packs), args.starter is not None,
-               bool(args.companion), args.status]
+               bool(args.companion), args.chars is not None, args.status]
     if sum(map(bool, actions)) > 1:   # sonst liefe nur die erste still, der Rest wuerde verschluckt
         ap.error(_("Bitte nur eine Aktion je Aufruf (erlaubt sind --update mit --run oder --launch)."))
     if args.use and args.addons_dir:
@@ -1385,6 +1387,8 @@ def main(argv=None):
             import wfa_patchday  # noqa: F401
         if args.packs or args.starter is not None:
             import wfa_packs  # noqa: F401
+        if args.chars is not None:
+            import wfa_arsenal  # noqa: F401
         if args.companion:
             import wfa_companion  # noqa: F401
         quiet = args.quiet and bool(args.update or args.run)
@@ -1441,6 +1445,9 @@ def main(argv=None):
             return packs_cmd(mgr, args.packs)
         if args.starter is not None:
             return starter_cmd(mgr, args.starter, args.yes)
+        if args.chars is not None:
+            import wfa_arsenal
+            return wfa_arsenal.cli_arsenal(mgr, args.chars or None, out=print)
         if args.companion:
             import wfa_companion
             return wfa_companion.cli_companion(mgr, args.companion)

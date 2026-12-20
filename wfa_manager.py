@@ -12,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from wfa_i18n import N_, _
 from wfa_apply import ApplyMixin
 from wfa_assign import AssignMixin
-from wfa_base import ApiError, CATALOG, CURRENT, DEFAULT_CLIENT, ERROR, FOREVER_TYPE_FALLBACK, HELD, NEWER, NOKEY, NO_FOREVER, Package, SKIPPED, UNASSIGNED, UNCHECKED, UPDATE
+from wfa_base import COMPANION_FOLDER, ApiError, CATALOG, CURRENT, DEFAULT_CLIENT, ERROR, FOREVER_TYPE_FALLBACK, HELD, NEWER, NOKEY, NO_FOREVER, Package, SKIPPED, UNASSIGNED, UNCHECKED, UPDATE
 from wfa_files import find_forever_installs, installation_name, normalize_addons_dir, validate_addons_dir
 from wfa_http import github_token
 from wfa_paths import Config, Paths
@@ -39,6 +39,7 @@ class Manager(PlanMixin, ApplyMixin, SavedVarsMixin, AssignMixin, WowiMixin):
         self.addons_dir = None
         self._key_invalid = False
         self._folders = []
+        self._all_folders = []
         self._fps = {}
         self._installed_ids = set()
         self._installed_gh = set()
@@ -201,7 +202,7 @@ class Manager(PlanMixin, ApplyMixin, SavedVarsMixin, AssignMixin, WowiMixin):
             return False, _("Es läuft gerade ein Vorgang. Bitte warten, bis er fertig ist.")
         try:
             self.addons_dir = q
-            self._folders, self._fps, self._hash_seen = [], {}, set()
+            self._folders, self._all_folders, self._fps, self._hash_seen = [], [], {}, set()
             self._read_client()
         finally:
             self._apply_lock.release()
@@ -551,7 +552,8 @@ class Manager(PlanMixin, ApplyMixin, SavedVarsMixin, AssignMixin, WowiMixin):
         ch = self.check_client_change()
         if ch:
             self.client_change = ch
-        self._folders = self._addon_folders()
+        self._all_folders = self._addon_folders()
+        self._folders = [f for f in self._all_folders if f.lower() != COMPANION_FOLDER.lower()]
         self._fps = {}
         self._hash_seen = set()
         for f in self._folders:
@@ -568,7 +570,7 @@ class Manager(PlanMixin, ApplyMixin, SavedVarsMixin, AssignMixin, WowiMixin):
         return pkgs
 
     def _mark_missing(self, pkgs):
-        have = {f.lower() for f in self._folders}
+        have = {f.lower() for f in self._all_folders}
         for p in pkgs:
             p.missing = sorted({n for f in p.folders for n in toc_dependency_names(self.addons_dir / f, self.client_interface)
                                 if n.lower() not in have and not n.lower().startswith("blizzard_")}, key=str.lower)

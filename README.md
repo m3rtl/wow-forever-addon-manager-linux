@@ -54,7 +54,8 @@ Danach siehst du alle deine Addons und welche ein Update brauchen.
 - **Patch-Übersicht:** Nach einem Spiel-Update siehst du, welche Addons zur neuen Version passen, welche ein Update haben und welche nicht. Veraltete lassen sich vorläufig abschalten und gehen wieder an, sobald sie passen.
 - **Addon-Pakete:** Fertige Starterpakete (z. B. für Einsteiger, Heiler, Tank) und Abos für Listen deiner Gilde. Neue Einträge aus einem Abo installiert der Manager nur, wenn du sie vorher bestätigt hast.
 - **Begleit-Addon (freiwillig):** Ein kleines Addon, das im Spiel Fehler sowie CPU- und Speicherverbrauch je Addon aufzeichnet. Der Manager zeigt das unter **☰ → Spiel & Leistung …**, z. B. welches Addon bremst oder seit dem Update langsamer ist.
-- **Für Skripte und Steam Deck:** Die Kommandozeile kennt jetzt u. a. `--patchday`, `--packs`, `--starter`, `--companion` und `--status --json` (siehe `--help`).
+- **Charaktere (Arsenal):** Unter **☰ → Charaktere (Arsenal) …** siehst du deine Charaktere mit Berufen und Ausrüstung und bekommst je Charakter passende Addons empfohlen. Die Daten liefert das Begleit-Addon.
+- **Für Skripte und Steam Deck:** Die Kommandozeile kennt jetzt u. a. `--patchday`, `--packs`, `--starter`, `--companion`, `--chars` und `--status --json` (siehe `--help`).
 - Deutsch und Englisch.
 
 Fast alles erreichst du per **Rechtsklick auf ein Addon** oder über das **☰-Menü** oben rechts.

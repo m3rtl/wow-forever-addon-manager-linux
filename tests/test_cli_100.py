@@ -3,6 +3,7 @@ import contextlib
 import io
 import json
 import unittest
+from pathlib import Path
 from unittest import mock
 
 import wfa_cli
@@ -36,7 +37,7 @@ class Options(Cli100Case):
     def test_help_lists_new_options(self):
         code, out, _e = self.cli("--help")
         self.assertEqual(code, 0)
-        for opt in ("--no-wait", "--patchday", "--packs", "--starter", "--companion", "--status", "--json"):
+        for opt in ("--no-wait", "--patchday", "--packs", "--starter", "--companion", "--chars", "--status", "--json"):
             self.assertIn(opt, out)
 
     def test_no_wait_passed_to_run_update(self):
@@ -52,7 +53,8 @@ class Options(Cli100Case):
     def test_combination_rules(self):
         bad = [("--no-wait",), ("--json",), ("--apply",), ("--yes",), ("--starter", "--yes"),
                ("--patchday", "--packs"), ("--status", "--companion", "status"), ("--starter", "tank", "--patchday"),
-               ("--packs", "apply", "--yes"), ("--patchday", "--yes")]
+               ("--packs", "apply", "--yes"), ("--patchday", "--yes"), ("--chars", "--patchday"),
+               ("--chars", "--yes")]
         for args in bad:
             code, _o, _e = self.cli(*args)
             self.assertEqual(code, 2, args)
@@ -148,6 +150,22 @@ class Commands(Cli100Case):
         self.assertEqual(self.cli("--companion", "remove")[0], 0)
         self.assertEqual(self.cli("--companion", "perf")[0], 1)
 
+    def test_chars_dispatch(self):
+        with mock.patch("wfa_arsenal.cli_arsenal", return_value=0) as ca:
+            self.assertEqual(self.cli("--chars")[0], 0)
+            self.assertIsNone(ca.call_args.args[1])
+            self.assertEqual(self.cli("--chars", "Tank")[0], 0)
+            self.assertEqual(ca.call_args.args[1], "Tank")
+
+    def test_chars_list_from_sample(self):
+        wtf = self.addons.parent.parent / "WTF" / "Account" / "KONTO" / "SavedVariables"
+        wtf.mkdir(parents=True)
+        (wtf / "WFACompanion.lua").write_text((Path(__file__).parent / "data" / "sample-WFACompanion.lua").read_text("utf-8"), "utf-8")
+        code, out, _e = self.cli("--chars")
+        self.assertEqual(code, 0, out)
+        self.assertTrue(out.strip())
+        self.assertEqual(self.cli("--chars", "GibtEsNicht")[0], 1)
+
 
 class StatusJson(Cli100Case):
     def test_structure(self):
@@ -195,3 +213,14 @@ class StatusJson(Cli100Case):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CompanionHidden(Cli100Case):
+    def test_core_ignores_companion_folder(self):
+        make_addon(self.addons, "WFACompanion", interface=16100)
+        mgr = core.Manager(addons_dir=self.addons)
+        folders = {f for p in mgr.scan() for f in p.folders}
+        self.assertNotIn("WFACompanion", folders)
+        self.assertIn("Alpha", folders)
+        import wfa_cleanup
+        self.assertEqual([f for f in wfa_cleanup.scan(self.addons, None) if f.path.name == "WFACompanion"], [])
