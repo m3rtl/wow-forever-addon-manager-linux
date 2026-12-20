@@ -49,6 +49,12 @@ Danach siehst du alle deine Addons und welche ein Update brauchen.
 - **Drei Quellen:** Addons kommen von CurseForge, GitHub oder WoWInterface. Addons, die ihre WoWInterface-Nummer mitbringen, erkennt der Manager selbst; die übrigen ordnest du per Rechtsklick → „Zuordnen …“ zu (auch mit `wi:Nummer` oder der WoWInterface-Adresse).
 - **WeakAuras aktuell halten:** Unter **☰ → WeakAuras-Updates …** prüft der Manager deine Auras auf wago.io und legt neue Versionen bereit; im Spiel erscheinen sie nach `/reload` als Update. Funktioniert mit WeakAuras-Versionen für Forever, die den Companion-Weg unterstützen (z. B. Musca Auras).
 - **Zwei Rechner, ein Stand:** Unter **☰ → Abgleich zwischen Rechnern …** legt der Manager Addon-Liste und Addon-Einstellungen in einem Ordner ab, den Syncthing, Nextcloud oder Dropbox abgleicht. Auf dem anderen Rechner übernimmst du den Stand mit einem Klick; fehlende Addons werden installiert, vorher wird gesichert.
+- **Fehlerwächter:** Wirft ein Addon nach seinem Update plötzlich viele Fehler, meldet der Manager das und bietet „Zurücksetzen und diese Version auslassen“ in einem Schritt an.
+- **Wartezeit für neue Versionen:** Auf Wunsch installieren automatische Updates eine neue Version erst nach einigen Stunden, falls sich schnell ein Fehler zeigt.
+- **Patch-Übersicht:** Nach einem Spiel-Update siehst du, welche Addons zur neuen Version passen, welche ein Update haben und welche nicht. Veraltete lassen sich vorläufig abschalten und gehen wieder an, sobald sie passen.
+- **Addon-Pakete:** Fertige Starterpakete (z. B. für Einsteiger, Heiler, Tank) und Abos für Listen deiner Gilde. Neue Einträge aus einem Abo installiert der Manager nur, wenn du sie vorher bestätigt hast.
+- **Begleit-Addon (freiwillig):** Ein kleines Addon, das im Spiel Fehler sowie CPU- und Speicherverbrauch je Addon aufzeichnet. Der Manager zeigt das unter **☰ → Spiel & Leistung …**, z. B. welches Addon bremst oder seit dem Update langsamer ist.
+- **Für Skripte und Steam Deck:** Die Kommandozeile kennt jetzt u. a. `--patchday`, `--packs`, `--starter`, `--companion` und `--status --json` (siehe `--help`).
 - Deutsch und Englisch.
 
 Fast alles erreichst du per **Rechtsklick auf ein Addon** oder über das **☰-Menü** oben rechts.
@@ -84,6 +90,7 @@ Installiere die GNOME-Erweiterung „AppIndicator and KStatusNotifierItem Suppor
 
 **Was passiert mit meinen Daten?**<br>
 Alles bleibt auf deinem Rechner. Das Programm spricht nur mit CurseForge, GitHub, WoWInterface, wago.io (nur für WeakAuras-Updates) und den Download-Servern der Addons. Keine Telemetrie.
+Das Begleit-Addon speichert seine Messwerte nur in den SavedVariables auf deinem Rechner und sendet nichts. Abos rufen nur die Links ab, die du selbst eingetragen hast.
 
 ## Aus dem Quellcode starten
 

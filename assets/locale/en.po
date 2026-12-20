@@ -1136,10 +1136,6 @@ msgid "Über"
 msgstr "About"
 
 #: wfa_gui.py
-msgid "Addons je Charakter …"
-msgstr "Addons per character …"
-
-#: wfa_gui.py
 msgid "Aufräumen …"
 msgstr "Clean up …"
 
@@ -2070,10 +2066,6 @@ msgid "Gespeicherten Key löschen"
 msgstr "Delete saved key"
 
 #: wfa_gui.py
-msgid "Anzeige und Download"
-msgstr "Display and download"
-
-#: wfa_gui.py
 msgid "Beta-Versionen anzeigen"
 msgstr "Show beta versions"
 
@@ -2100,14 +2092,6 @@ msgstr "Automatic"
 #: wfa_gui.py
 msgid "Wirkt nach einem Neustart"
 msgstr "Takes effect after a restart"
-
-#: wfa_gui.py
-msgid "AddOns-Ordner"
-msgstr "AddOns folder"
-
-#: wfa_gui.py
-msgid "Ändern / automatisch suchen …"
-msgstr "Change / search automatically …"
 
 #: wfa_gui.py
 msgid "Download-Ordner"
@@ -2842,14 +2826,6 @@ msgid "Funde zum Aufräumen auflisten"
 msgstr "list clean-up findings"
 
 #: wfa_cli.py
-msgid "mit --cleanup: Funde in den Papierkorb verschieben; mit --weakauras: Updates bereitstellen"
-msgstr "with --cleanup: move findings to the trash; with --weakauras: make updates available"
-
-#: wfa_cli.py
-msgid "--apply gehört zu --cleanup oder --weakauras"
-msgstr "--apply belongs to --cleanup or --weakauras"
-
-#: wfa_cli.py
 msgid "AddOns-Ordner nicht gefunden: {path}"
 msgstr "AddOns folder not found: {path}"
 
@@ -2876,10 +2852,6 @@ msgstr "In Flatpak the manager cannot tell whether WoW is running. If it is, it 
 #: wfa_expert.py
 msgid "Das hat nicht geklappt"
 msgstr "That did not work"
-
-#: wfa_expert.py
-msgid "Addons je Charakter"
-msgstr "Addons per character"
 
 #: wfa_expert.py
 msgid "{name} – {realm} (Konto {account})"
@@ -3564,10 +3536,6 @@ msgid "Noch keine Fehlerdaten"
 msgstr "No error data yet"
 
 #: wfa_expert.py
-msgid "!BugGrabber hat noch nichts gespeichert. WoW schreibt die Datei beim Abmelden oder mit /reload."
-msgstr "!BugGrabber has not saved anything yet. WoW writes the file on logout or /reload."
-
-#: wfa_expert.py
 msgid "Keine Fehler aufgezeichnet."
 msgstr "No errors recorded."
 
@@ -3640,12 +3608,6 @@ msgid "Zuletzt"
 msgstr "Last seen"
 
 #: wfa_expert.py
-msgid "{n} Fehler in 1 Addon, aufgezeichnet von !BugGrabber."
-msgid_plural "{n} Fehler in {m} Addons, aufgezeichnet von !BugGrabber."
-msgstr[0] "{n} errors in 1 addon, recorded by !BugGrabber."
-msgstr[1] "{n} errors in {m} addons, recorded by !BugGrabber."
-
-#: wfa_expert.py
 msgid "Der Name „{name}“ ist schon vergeben."
 msgstr "The name “{name}” is already taken."
 
@@ -3716,14 +3678,6 @@ msgstr "Number = switch, + = add path, Enter = back: "
 #: wfa_cli.py
 msgid "Keine Sets vorhanden."
 msgstr "No sets found."
-
-#: wfa_cli.py
-msgid "!BugGrabber ist nicht installiert (Menü n: Neu installieren)."
-msgstr "!BugGrabber is not installed (menu n: install new)."
-
-#: wfa_cli.py
-msgid "Noch keine Fehlerdaten: !BugGrabber hat noch nichts gespeichert (Abmelden oder /reload)."
-msgstr "No error data yet: !BugGrabber has not saved anything (log out or /reload)."
 
 #: wfa_cli.py
 msgid "Keine Installationen eingetragen."
@@ -4690,14 +4644,6 @@ msgstr "The state is already up to date."
 msgid "Abgleich zwischen Rechnern: Stand anzeigen, ablegen oder übernehmen; Exit-Code 0 ok, 1 Fehler, 2 übersprungen (WoW läuft)"
 msgstr "sync between computers: show status, export or import; exit code 0 ok, 1 error, 2 skipped (WoW running)"
 
-#: wfa_cli.py
-msgid "mit --sync import: ohne Rückfrage übernehmen"
-msgstr "with --sync import: apply without asking"
-
-#: wfa_cli.py
-msgid "--yes gehört zu --sync"
-msgstr "--yes belongs to --sync"
-
 #: wfa_gui.py
 msgid "Abgleich zwischen Rechnern …"
 msgstr "Sync between computers …"
@@ -4745,3 +4691,1533 @@ msgstr "Tools"
 #: wfa_gui.py
 msgid "Hilfe"
 msgstr "Help"
+
+# ---------------------------------------------------------------- guard (1.0)
+
+#: wfa_patchday.py
+msgid "Neue WoW-Version: 1 Addon ist veraltet, davon {fix} mit Update."
+msgid_plural "Neue WoW-Version: {n} Addons sind veraltet, davon {fix} mit Update."
+msgstr[0] "New WoW version: 1 addon is outdated, {fix} of them with an update."
+msgstr[1] "New WoW version: {n} addons are outdated, {fix} of them with an update."
+
+#: wfa_patchday.py
+msgid "Neue WoW-Version: 1 Addon ist veraltet."
+msgid_plural "Neue WoW-Version: {n} Addons sind veraltet."
+msgstr[0] "New WoW version: 1 addon is outdated."
+msgstr[1] "New WoW version: {n} addons are outdated."
+
+#: wfa_patchday.py
+msgid "WoW läuft. Bitte zuerst beenden, sonst überschreibt es die Änderungen beim Beenden wieder."
+msgstr "WoW is running. Please close it first, otherwise it overwrites the changes when it exits."
+
+#: wfa_patchday.py
+msgid "Der Manager kann nicht sehen, ob WoW läuft. Bitte WoW beenden und es von Hand erneut versuchen."
+msgstr "The manager cannot tell whether WoW is running. Please close WoW and try again."
+
+#: wfa_patchday.py
+msgid "Veraltete Addons"
+msgstr "Outdated addons"
+
+#: wfa_patchday.py
+msgid "Keine Charaktere gefunden. Melde dich einmal mit einem Charakter in WoW an."
+msgstr "No characters found. Log in once with a character in WoW."
+
+#: wfa_patchday.py
+msgid "Nichts abzuschalten."
+msgstr "Nothing to turn off."
+
+#: wfa_patchday.py
+msgid "1 Addon-Ordner vorübergehend abgeschaltet."
+msgid_plural "{n} Addon-Ordner vorübergehend abgeschaltet."
+msgstr[0] "1 addon folder turned off for now."
+msgstr[1] "{n} addon folders turned off for now."
+
+#: wfa_patchday.py
+msgid "1 Addon-Ordner wieder eingeschaltet."
+msgid_plural "{n} Addon-Ordner wieder eingeschaltet."
+msgstr[0] "1 addon folder turned back on."
+msgstr[1] "{n} addon folders turned back on."
+
+#: wfa_patchday.py
+msgid "Veraltete Addons laden"
+msgstr "Load outdated addons"
+
+#: wfa_patchday.py
+msgid "Kein WTF-Ordner gefunden. Starte WoW einmal."
+msgstr "No WTF folder found. Start WoW once."
+
+#: wfa_patchday.py
+msgid "Schon so eingestellt."
+msgstr "Already set that way."
+
+#: wfa_patchday.py
+msgid "Veraltete Addons werden geladen."
+msgstr "Outdated addons will be loaded."
+
+#: wfa_patchday.py
+msgid "Veraltete Addons werden wieder geprüft."
+msgstr "Outdated addons are checked again."
+
+#: wfa_patchday_ui.py
+msgid "WoW wurde von {old} auf {new} aktualisiert."
+msgstr "WoW was updated from {old} to {new}."
+
+#: wfa_patchday_ui.py
+msgid "Spielversion {new}"
+msgstr "Game version {new}"
+
+#: wfa_patchday_ui.py
+msgid "Spielversion unbekannt"
+msgstr "Game version unknown"
+
+#: wfa_patchday_ui.py
+msgid "Alle Addons mit Forever-Datei passen zu dieser Version."
+msgstr "All addons with a Forever file match this version."
+
+#: wfa_patchday_ui.py
+msgid "1 Addon ist für diese Version noch nicht freigegeben."
+msgid_plural "{n} Addons sind für diese Version noch nicht freigegeben."
+msgstr[0] "1 addon is not yet approved for this version."
+msgstr[1] "{n} addons are not yet approved for this version."
+
+#: wfa_patchday_ui.py
+msgid "Für 1 davon gibt es schon ein Update."
+msgid_plural "Für {n} davon gibt es schon ein Update."
+msgstr[0] "There is already an update for 1 of them."
+msgstr[1] "There is already an update for {n} of them."
+
+#: wfa_patchday_ui.py
+msgid "Patch-Übersicht"
+msgstr "Patch overview"
+
+#: wfa_patchday_ui.py
+msgid "Betrifft"
+msgstr "Concerns"
+
+#: wfa_patchday_ui.py
+msgid "Stand"
+msgstr "Status"
+
+#: wfa_patchday_ui.py
+msgid "Updates installieren"
+msgstr "Install updates"
+
+#: wfa_patchday_ui.py
+msgid "Veraltete vorübergehend abschalten"
+msgstr "Turn off outdated for now"
+
+#: wfa_patchday_ui.py
+msgid "Wieder einschalten"
+msgstr "Turn back on"
+
+#: wfa_patchday_ui.py
+msgid "Veraltete Addons trotzdem laden (kann zu Fehlern führen)"
+msgstr "Load outdated addons anyway (may cause errors)"
+
+#: wfa_patchday_ui.py
+msgid "passt"
+msgstr "fits"
+
+#: wfa_patchday_ui.py
+msgid "Update behebt es vermutlich ({version})"
+msgstr "An update probably fixes it ({version})"
+
+#: wfa_patchday_ui.py
+msgid "Noch keine passende Version"
+msgstr "No matching version yet"
+
+#: wfa_patchday_ui.py
+msgid "Keine Quelle zugeordnet"
+msgstr "No source assigned"
+
+#: wfa_patchday_ui.py
+msgid "1 Addon ist von uns vorübergehend abgeschaltet und wird automatisch wieder eingeschaltet, sobald eine passende Version installiert ist."
+msgid_plural "{n} Addons sind von uns vorübergehend abgeschaltet und werden automatisch wieder eingeschaltet, sobald eine passende Version installiert ist."
+msgstr[0] "1 addon was turned off by us for now and will be turned back on automatically once a matching version is installed."
+msgstr[1] "{n} addons were turned off by us for now and will be turned back on automatically once a matching version is installed."
+
+#: wfa_patchday_ui.py
+msgid "Veraltete Addons trotzdem laden?"
+msgstr "Load outdated addons anyway?"
+
+#: wfa_patchday_ui.py
+msgid "Addons, die noch nicht für diese WoW-Version freigegeben sind, können Fehler verursachen. Du kannst das jederzeit wieder ausschalten."
+msgstr "Addons that are not yet approved for this WoW version can cause errors. You can turn this off again at any time."
+
+#: wfa_patchday_ui.py
+msgid "Trotzdem laden"
+msgstr "Load anyway"
+
+#: wfa_background.py
+msgid "Fehlerwächter: {error}"
+msgstr "Error watch: {error}"
+
+#: wfa_background.py
+msgid "Fehler nach einem Update"
+msgstr "Errors after an update"
+
+#: wfa_background.py
+msgid "Ansehen"
+msgstr "View"
+
+#: wfa_background.py
+msgid "Fehleranalyse konnte nicht geöffnet werden: {error}"
+msgstr "Could not open the error analysis: {error}"
+
+#: wfa_expert.py
+msgid "Nicht mehr melden"
+msgstr "Stop reporting"
+
+#: wfa_expert.py
+msgid "Aufgezeichnet von !BugGrabber und dem Begleit-Addon."
+msgstr "Recorded by !BugGrabber and the companion addon."
+
+#: wfa_expert.py
+msgid "Aufgezeichnet vom Begleit-Addon."
+msgstr "Recorded by the companion addon."
+
+#: wfa_expert.py
+msgid "Aufgezeichnet von !BugGrabber."
+msgstr "Recorded by !BugGrabber."
+
+#: wfa_expert.py
+msgid "Auf die vorige Version zurücksetzen?"
+msgstr "Go back to the previous version?"
+
+#: wfa_expert.py
+msgid "{name} geht von {new} zurück auf {old}. Die aktuellen Ordner werden vorher selbst gesichert."
+msgstr "{name} goes back from {new} to {old}. The current folders are backed up first."
+
+#: wfa_expert.py
+msgid "Diese Version danach auslassen"
+msgstr "Skip this version afterwards"
+
+#: wfa_expert.py
+msgid "Die fehlerhafte Version wird nicht mehr zum Update angeboten, bis eine neuere erscheint."
+msgstr "The faulty version is no longer offered as an update until a newer one appears."
+
+#: wfa_expert.py
+msgid "Zurücksetzen fehlgeschlagen"
+msgstr "Reset failed"
+
+#: wfa_expert.py
+msgid "Zurückgesetzt"
+msgstr "Reset done"
+
+#: wfa_expert.py
+msgid "Setze zurück …"
+msgstr "Resetting …"
+
+#: wfa_expert.py
+msgid "Dieser Fall wird nicht mehr gemeldet."
+msgstr "This case will no longer be reported."
+
+#: wfa_expert.py
+msgid "Es wurde noch nichts aufgezeichnet. WoW schreibt die Datei beim Abmelden oder mit /reload."
+msgstr "Nothing has been recorded yet. WoW writes the file on logout or /reload."
+
+#: wfa_guard.py
+msgid "Einstellung konnte nicht gespeichert werden: {error}"
+msgstr "Setting could not be saved: {error}"
+
+#: wfa_guard.py
+msgid "Seit dem Update von {name} ({date}) {n} Fehler. Zurücksetzen?"
+msgstr "{n} errors since the update of {name} ({date}). Go back?"
+
+#: wfa_guard.py
+msgid "Seit ihren Updates gibt es Fehler bei {names}. Ansehen?"
+msgstr "Errors since the updates of {names}. Take a look?"
+
+#: wfa_guard.py
+msgid "WoW läuft oder ist nicht erkennbar – bitte erst beenden. Sonst überschreibt es die Änderungen beim Beenden wieder."
+msgstr "WoW is running or cannot be detected - please close it first. Otherwise it overwrites the changes when it exits."
+
+#: wfa_guard.py
+msgid "Die fehlerhafte Version wird nicht mehr angeboten."
+msgstr "The faulty version is no longer offered."
+
+#: wfa_guard.py
+msgid "{name} ist wieder auf Version {old}."
+msgstr "{name} is back on version {old}."
+
+#: wfa_guard.py
+msgid "automatisch ab {date}, {time}"
+msgstr "automatically from {date}, {time}"
+
+#: wfa_expert.py
+msgid "{n} Fehler in 1 Addon."
+msgid_plural "{n} Fehler in {m} Addons."
+msgstr[0] "{n} errors in 1 addon."
+msgstr[1] "{n} errors in {m} addons."
+
+#: wfa_guard.py
+msgid "1 Update wartet noch (Wartezeit)"
+msgid_plural "{n} Updates warten noch (Wartezeit)"
+msgstr[0] "1 update is still waiting (waiting period)"
+msgstr[1] "{n} updates are still waiting (waiting period)"
+
+#: wfa_guard.py
+msgid "Das Backup enthält die Ordner dieses Addons nicht mehr."
+msgstr "The backup no longer contains this addon's folders."
+
+# ---------------------------------------------------------------- community (1.0)
+
+#: wfa_packs.py
+msgid "Nichts zu tun: alles Nötige ist schon da."
+msgstr "Nothing to do: everything needed is already there."
+
+#: wfa_packs.py
+msgid "{ok} erledigt, {skipped} übersprungen, {error} mit Fehler."
+msgstr "{ok} done, {skipped} skipped, {error} failed."
+
+#: wfa_packs.py
+msgid "Im Paket fehlt „{field}“."
+msgstr "The package is missing \"{field}\"."
+
+#: wfa_packs.py
+msgid "Im Paket ist „{field}“ kein Text."
+msgstr "In the package, \"{field}\" is not text."
+
+#: wfa_packs.py
+msgid "Im Paket ist „{field}“ weder wahr noch falsch."
+msgstr "In the package, \"{field}\" is neither true nor false."
+
+#: wfa_packs.py
+msgid "Eine einfache Addon-Liste ohne Beschreibung."
+msgstr "A simple addon list without a description."
+
+#: wfa_packs.py
+msgid "Die Datei ist kein gültiges Paket."
+msgstr "The file is not a valid package."
+
+#: wfa_packs.py
+msgid "Das ist kein Addon-Paket."
+msgstr "This is not an addon package."
+
+#: wfa_packs.py
+msgid "Die Datei ist zu groß für ein Addon-Paket (mehr als 256 KB)."
+msgstr "The file is too large for an addon package (more than 256 KB)."
+
+#: wfa_packs.py
+msgid "Die Datei ist leer."
+msgstr "The file is empty."
+
+#: wfa_packs.py
+msgid "Das ist weder ein Addon-Paket noch eine Addon-Liste."
+msgstr "This is neither an addon package nor an addon list."
+
+#: wfa_packs.py
+msgid "Die Datei ist kein gültiges Paket (nicht lesbar: {error})."
+msgstr "The file is not a valid package (unreadable: {error})."
+
+#: wfa_packs.py
+msgid "Dieses Paket stammt aus einer neueren Version des Programms. Bitte aktualisiere den Manager."
+msgstr "This package comes from a newer version of the program. Please update the manager."
+
+#: wfa_packs.py
+msgid "Das ist kein Addon-Paket dieses Programms."
+msgstr "This is not an addon package of this program."
+
+#: wfa_packs.py
+msgid "Im Paket ist „{field}“ keine Liste."
+msgstr "In the package, \"{field}\" is not a list."
+
+#: wfa_packs.py
+msgid "Das Paket enthält zu viele Einträge."
+msgstr "The package contains too many entries."
+
+#: wfa_packs.py
+msgid "Addon Nr. {n} im Paket ist fehlerhaft."
+msgstr "Addon no. {n} in the package is malformed."
+
+#: wfa_packs.py
+msgid "Addon Nr. {n} im Paket hat keine gültige Kennung (erwartet: cf:…, wi:… oder gh:Besitzer/Repo)."
+msgstr "Addon no. {n} in the package has no valid ID (expected: cf:..., wi:... or gh:owner/repo)."
+
+#: wfa_packs.py
+msgid "Addon Nr. {n} im Paket hat einen unbekannten Kanal."
+msgstr "Addon no. {n} in the package has an unknown channel."
+
+#: wfa_packs.py
+msgid "WeakAura Nr. {n} im Paket ist fehlerhaft."
+msgstr "WeakAura no. {n} in the package is malformed."
+
+#: wfa_packs.py
+msgid "WeakAura Nr. {n} im Paket hat keine gültige wago.io-Kennung."
+msgstr "WeakAura no. {n} in the package has no valid wago.io ID."
+
+#: wfa_packs.py
+msgid "Das Paket enthält weder Addons noch WeakAuras."
+msgstr "The package contains neither addons nor WeakAuras."
+
+#: wfa_packs.py
+msgid "Pakete: packs.json nicht lesbar ({error}); Kopie in {name}, starte mit leerer Liste."
+msgstr "Packages: packs.json unreadable ({error}); copy saved as {name}, starting with an empty list."
+
+#: wfa_packs.py
+msgid "Das ist die Seite eines Repositorys. Bitte den Link zur Paket-Datei nehmen (in GitHub auf die Datei klicken, dann „Raw“)."
+msgstr "This is a repository page. Please use the link to the package file (in GitHub, click the file, then \"Raw\")."
+
+#: wfa_packs.py
+msgid "Bitte einen Link oder eine Datei angeben."
+msgstr "Please enter a link or a file."
+
+#: wfa_packs.py
+msgid "Bitte einen Link mit https:// verwenden. Unverschlüsselte Links (http) sind nicht erlaubt."
+msgstr "Please use a link starting with https://. Unencrypted links (http) are not allowed."
+
+#: wfa_packs.py
+msgid "Dieser Link ist nicht gültig."
+msgstr "This link is not valid."
+
+#: wfa_packs.py
+msgid "Nur Links mit https:// und lokale Dateien werden unterstützt."
+msgstr "Only https:// links and local files are supported."
+
+#: wfa_packs.py
+msgid "Diese Datei oder dieser Link wurde nicht gefunden."
+msgstr "This file or link was not found."
+
+#: wfa_packs.py
+msgid "Der Link leitet auf eine unverschlüsselte Adresse weiter und wird nicht abgerufen."
+msgstr "The link redirects to an unencrypted address and will not be fetched."
+
+#: wfa_packs.py
+msgid "Die Datei ist kein Text im Format UTF-8."
+msgstr "The file is not UTF-8 text."
+
+#: wfa_packs.py
+msgid "Die Datei konnte nicht gelesen werden: {error}"
+msgstr "The file could not be read: {error}"
+
+#: wfa_packs.py
+msgid "Der Server meldet „unverändert“, es liegt aber nichts Gespeichertes vor."
+msgstr "The server reports \"unchanged\", but nothing is stored locally."
+
+#: wfa_packs.py
+msgid "WoW läuft. Bitte erst beenden, dann installieren."
+msgstr "WoW is running. Please quit it first, then install."
+
+#: wfa_packs.py
+msgid "Ob WoW läuft, lässt sich nicht feststellen. Bitte erst bestätigen, dass es beendet ist."
+msgstr "It cannot be determined whether WoW is running. Please confirm first that it has been closed."
+
+#: wfa_packs.py
+msgid "nicht abrufbar"
+msgstr "not available"
+
+#: wfa_packs.py
+msgid "bereit: im Spiel unter „Neu installierbar“"
+msgstr "ready: in the game under \"New to install\""
+
+#: wfa_packs.py
+msgid "vorgemerkt, wird beim nächsten Update-Lauf bereitgestellt"
+msgstr "queued, will be provided on the next update run"
+
+#: wfa_packs.py
+msgid "{name}: {error}"
+msgstr "{name}: {error}"
+
+#: wfa_packs.py
+msgid "Die Liste „{name}“ wurde geändert."
+msgstr "The list \"{name}\" has changed."
+
+#: wfa_packs.py
+msgid "Neu in der Liste „{pack}“: {n} Eintrag. Bitte bestätigen (Pakete öffnen, „Fehlende installieren“)."
+msgid_plural "Neu in der Liste „{pack}“: {n} Einträge. Bitte bestätigen (Pakete öffnen, „Fehlende installieren“)."
+msgstr[0] "New in the list \"{pack}\": {n} entry. Please confirm (open Packages, \"Install missing\")."
+msgstr[1] "New in the list \"{pack}\": {n} entries. Please confirm (open Packages, \"Install missing\")."
+
+#: wfa_packs.py
+msgid "Aus „{pack}“ fehlt noch {n} Pflicht-Eintrag."
+msgid_plural "Aus „{pack}“ fehlen noch {n} Pflicht-Einträge."
+msgstr[0] "1 required entry from \"{pack}\" is still missing."
+msgstr[1] "{n} required entries from \"{pack}\" are still missing."
+
+#: wfa_packs.py
+msgid "Starterpakete"
+msgstr "Starter packs"
+
+#: wfa_packs.py
+msgid "Neues Starterpaket: {names}"
+msgid_plural "Neue Starterpakete: {names}"
+msgstr[0] "New starter pack: {names}"
+msgstr[1] "New starter packs: {names}"
+
+#: wfa_packs.py
+msgid "Paket „{name}“: {text}"
+msgstr "Package \"{name}\": {text}"
+
+#: wfa_packs.py
+msgid "Paket „{name}“: {error}"
+msgstr "Package \"{name}\": {error}"
+
+#: wfa_packs.py
+msgid "Pakete: Fehler ({error})"
+msgstr "Packages: error ({error})"
+
+#: wfa_packs_ui.py
+msgid "abgelehnt"
+msgstr "declined"
+
+#: wfa_packs_ui.py
+msgid "im Spiel zu installieren"
+msgstr "to install in the game"
+
+#: wfa_packs_ui.py
+msgid "kein WeakAuras-Addon"
+msgstr "no WeakAuras addon"
+
+#: wfa_packs_ui.py
+msgid "nicht mehr in der Liste"
+msgstr "no longer in the list"
+
+#: wfa_packs_ui.py
+msgid "WeakAura"
+msgstr "WeakAura"
+
+#: wfa_packs_ui.py
+msgid "Addon-Pakete"
+msgstr "Addon packages"
+
+#: wfa_packs_ui.py
+msgid "Abos"
+msgstr "Subscriptions"
+
+#: wfa_packs_ui.py
+msgid "Fertige Zusammenstellungen für den Einstieg. Häkchen setzen oder entfernen und auf „Installieren“ klicken. Der Manager installiert nur, was noch fehlt, und löscht nie etwas."
+msgstr "Ready-made collections to get started. Tick or untick entries and click \"Install\". The manager only installs what is missing and never deletes anything."
+
+#: wfa_packs_ui.py
+msgid "Wofür"
+msgstr "Purpose"
+
+#: wfa_packs_ui.py
+msgid "optional"
+msgstr "optional"
+
+#: wfa_packs_ui.py
+msgid "Alles schon installiert."
+msgstr "Everything is already installed."
+
+#: wfa_packs_ui.py
+msgid "{n} Eintrag fehlt noch."
+msgid_plural "{n} Einträge fehlen noch."
+msgstr[0] "1 entry is still missing."
+msgstr[1] "{n} entries are still missing."
+
+#: wfa_packs_ui.py
+msgid "Fertig"
+msgstr "Done"
+
+#: wfa_packs_ui.py
+msgid "Fertig, aber nicht alles hat geklappt"
+msgstr "Done, but not everything worked"
+
+#: wfa_packs_ui.py
+msgid "WeakAuras erscheinen im Spiel nach /reload oder beim nächsten Anmelden unter „Neu installierbar“."
+msgstr "WeakAuras appear in the game after /reload or on the next login under \"New to install\"."
+
+#: wfa_packs_ui.py
+msgid "Abonniere die Addon-Liste deiner Gilde oder Gruppe. Der Manager zeigt, was in der Liste steht und was dir noch fehlt, und installiert es auf Wunsch. Dafür reicht ein Link (https) oder eine Datei, zum Beispiel im gemeinsamen Sync-Ordner."
+msgstr "Subscribe to the addon list of your guild or group. The manager shows what is on the list and what you are still missing, and installs it on request. A link (https) or a file, for example in a shared sync folder, is enough."
+
+#: wfa_packs_ui.py
+msgid "Liste"
+msgstr "List"
+
+#: wfa_packs_ui.py
+msgid "Aktualisierung"
+msgstr "Updates"
+
+#: wfa_packs_ui.py
+msgid "Abo hinzufügen …"
+msgstr "Add subscription ..."
+
+#: wfa_packs_ui.py
+msgid "Jetzt abrufen"
+msgstr "Fetch now"
+
+#: wfa_packs_ui.py
+msgid "Abo entfernen"
+msgstr "Remove subscription"
+
+#: wfa_packs_ui.py
+msgid "Eigene Liste erstellen …"
+msgstr "Create your own list ..."
+
+#: wfa_packs_ui.py
+msgid "Fehlende installieren"
+msgstr "Install missing"
+
+#: wfa_packs_ui.py
+msgid "Pflicht-Addons automatisch installieren (nur wenn WoW nicht läuft)"
+msgstr "Install required addons automatically (only when WoW is not running)"
+
+#: wfa_packs_ui.py
+msgid "noch nicht abgerufen"
+msgstr "not fetched yet"
+
+#: wfa_packs_ui.py
+msgid "nur melden"
+msgstr "notify only"
+
+#: wfa_packs_ui.py
+msgid "Noch kein Abo. Mit „Abo hinzufügen …“ eine Liste abonnieren."
+msgstr "No subscription yet. Use \"Add subscription ...\" to subscribe to a list."
+
+#: wfa_packs_ui.py
+msgid "Diese Liste ist noch nicht abgerufen. Klicke auf „Jetzt abrufen“."
+msgstr "This list has not been fetched yet. Click \"Fetch now\"."
+
+#: wfa_packs_ui.py
+msgid "Alles aus dieser Liste ist vorhanden."
+msgstr "Everything from this list is present."
+
+#: wfa_packs_ui.py
+msgid "{n} Eintrag steht nicht mehr in der Liste. Er bleibt installiert; entfernen kannst du ihn selbst."
+msgid_plural "{n} Einträge stehen nicht mehr in der Liste. Sie bleiben installiert; entfernen kannst du sie selbst."
+msgstr[0] "1 entry is no longer on the list. It stays installed; you can remove it yourself."
+msgstr[1] "{n} entries are no longer on the list. They stay installed; you can remove them yourself."
+
+#: wfa_packs_ui.py
+msgid "WeakAuras brauchen ein unterstütztes WeakAuras-Addon (zum Beispiel Musca Auras)."
+msgstr "WeakAuras need a supported WeakAuras addon (for example Musca Auras)."
+
+#: wfa_packs_ui.py
+msgid "Abo hinzufügen"
+msgstr "Add subscription"
+
+#: wfa_packs_ui.py
+msgid "Hinzufügen"
+msgstr "Add"
+
+#: wfa_packs_ui.py
+msgid "Link zur Liste (https://…, zum Beispiel ein GitHub-Gist) oder eine Datei auf deinem Rechner."
+msgstr "Link to the list (https://..., for example a GitHub Gist) or a file on your computer."
+
+#: wfa_packs_ui.py
+msgid "Datei wählen …"
+msgstr "Choose file ..."
+
+#: wfa_packs_ui.py
+msgid "Paket-Datei wählen"
+msgstr "Choose package file"
+
+#: wfa_packs_ui.py
+msgid "Rufe Liste ab …"
+msgstr "Fetching list ..."
+
+#: wfa_packs_ui.py
+msgid "Abruf nicht gelungen, gezeigt wird der letzte Stand: {error}"
+msgstr "Fetch failed, showing the last known state: {error}"
+
+#: wfa_packs_ui.py
+msgid "Die Liste hat sich seit dem letzten Abruf geändert."
+msgstr "The list has changed since the last fetch."
+
+#: wfa_packs_ui.py
+msgid "Abo „{name}“ entfernen?"
+msgstr "Remove subscription \"{name}\"?"
+
+#: wfa_packs_ui.py
+msgid "Schon installierte Addons und WeakAuras bleiben unverändert."
+msgstr "Addons and WeakAuras that are already installed stay unchanged."
+
+#: wfa_packs_ui.py
+msgid "Eigene Liste erstellen"
+msgstr "Create your own list"
+
+#: wfa_packs_ui.py
+msgid "Wähle, was in deine Liste soll. „Pflicht“ bekommen alle Mitglieder automatisch vorgeschlagen, „Wunsch“ entscheiden sie selbst. Unter „Wofür“ kannst du kurz erklären, wozu ein Eintrag gut ist."
+msgstr "Choose what goes on your list. Members are offered \"Required\" entries automatically and decide on \"Wish\" entries themselves. Under \"Purpose\" you can briefly explain what an entry is for."
+
+#: wfa_packs_ui.py
+msgid "zum Beispiel: Gilde Sternenlicht"
+msgstr "for example: Guild Starlight"
+
+#: wfa_packs_ui.py
+msgid "Name der Liste"
+msgstr "Name of the list"
+
+#: wfa_packs_ui.py
+msgid "Von"
+msgstr "By"
+
+#: wfa_packs_ui.py
+msgid "Beschreibung"
+msgstr "Description"
+
+#: wfa_packs_ui.py
+msgid "Aufnehmen"
+msgstr "Include"
+
+#: wfa_packs_ui.py
+msgid "Pflicht"
+msgstr "Required"
+
+#: wfa_packs_ui.py
+msgid "Name fehlt"
+msgstr "Name missing"
+
+#: wfa_packs_ui.py
+msgid "Bitte gib deiner Liste einen Namen."
+msgstr "Please give your list a name."
+
+#: wfa_packs_ui.py
+msgid "Liste speichern"
+msgstr "Save list"
+
+#: wfa_packs_ui.py
+msgid "Liste gespeichert"
+msgstr "List saved"
+
+#: wfa_packs_ui.py
+msgid "So teilst du sie: Lege die Datei als „Gist“ bei GitHub ab und gib deiner Gilde den „Raw“-Link, oder lege sie in einen gemeinsamen Ordner. Wer sie abonniert, bleibt automatisch auf dem Laufenden."
+msgstr "How to share it: put the file on GitHub as a \"Gist\" and give your guild the \"Raw\" link, or put it in a shared folder. Anyone who subscribes stays up to date automatically."
+
+#: wfa_wago.py
+msgid "bei wago.io nicht gefunden"
+msgstr "not found on wago.io"
+
+#: assets/packs
+msgid "Aktionsleisten frei anordnen."
+msgstr "Arrange action bars freely."
+
+#: assets/packs
+msgid "Alle Fenster frei verschieben."
+msgstr "Move all windows freely."
+
+#: assets/packs
+msgid "Alles Wichtige für Dungeons und Raids: Bosswarnungen, Schadensanzeige und Beuteverteilung."
+msgstr "Everything important for dungeons and raids: boss warnings, damage meter and loot distribution."
+
+#: assets/packs
+msgid "Bedrohung im Blick behalten und Gruppen sicher durch Dungeons führen."
+msgstr "Keep an eye on threat and lead groups safely through dungeons."
+
+#: assets/packs
+msgid "Berufe leveln, Material sammeln und im Auktionshaus Geld verdienen."
+msgstr "Level professions, gather materials and earn gold at the auction house."
+
+#: assets/packs
+msgid "Berufe und Handel"
+msgstr "Professions and trade"
+
+#: assets/packs
+msgid "Bessere Weltkarte."
+msgstr "Better world map."
+
+#: assets/packs
+msgid "Bessere Zauberleiste mit Verzögerungsanzeige."
+msgstr "Better cast bar with latency display."
+
+#: assets/packs
+msgid "Beute wird schneller eingesammelt."
+msgstr "Loot is collected faster."
+
+#: assets/packs
+msgid "Beuteverteilung im Raid per Abstimmung."
+msgstr "Loot distribution in raids by voting."
+
+#: assets/packs
+msgid "Chat mit mehr Möglichkeiten."
+msgstr "Chat with more options."
+
+#: assets/packs
+msgid "Das Spiel nach deinem Geschmack gestalten: Leisten, Taschen, Chat und Minikarte."
+msgstr "Shape the game to your taste: bars, bags, chat and minimap."
+
+#: assets/packs
+msgid "Datenpaket, das Questie braucht."
+msgstr "Data package that Questie needs."
+
+#: assets/packs
+msgid "Dungeon-Journal mit Informationen zu Bossen und Quests."
+msgstr "Dungeon journal with information about bosses and quests."
+
+#: assets/packs
+msgid "Einkaufsliste für Rezepte und Material."
+msgstr "Shopping list for recipes and materials."
+
+#: assets/packs
+msgid "Einsteiger"
+msgstr "Beginner"
+
+#: assets/packs
+msgid "Energie- und Wutanzeige."
+msgstr "Energy and rage display."
+
+#: assets/packs
+msgid "Entfernt Flüche und Gifte mit einem Klick."
+msgstr "Removes curses and poisons with one click."
+
+#: assets/packs
+msgid "Entfernt Flüche und Gifte schnell."
+msgstr "Removes curses and poisons quickly."
+
+#: assets/packs
+msgid "Fundort-Daten für GatherMate2, damit die Karte gleich gefüllt ist."
+msgstr "Location data for GatherMate2 so the map is filled right away."
+
+#: assets/packs
+msgid "Gemeinsame Taschen mit Suche."
+msgstr "Combined bags with search."
+
+#: assets/packs
+msgid "Gibt Tasten ein einheitliches Aussehen."
+msgstr "Gives buttons a uniform look."
+
+#: assets/packs
+msgid "Gruppe und Raid"
+msgstr "Group and raid"
+
+#: assets/packs
+msgid "Heiler"
+msgstr "Healer"
+
+#: assets/packs
+msgid "Hilft beim Aufsteigen in Berufen."
+msgstr "Helps with leveling professions."
+
+#: assets/packs
+msgid "Informationsleiste am Bildschirmrand."
+msgstr "Information bar at the screen edge."
+
+#: assets/packs
+msgid "Kleine Helfer, die den Alltag im Spiel angenehmer machen: weniger Klicks, mehr Überblick."
+msgstr "Small helpers that make everyday play more pleasant: fewer clicks, more overview."
+
+#: assets/packs
+msgid "Leitfaden zum Leveln der Berufe von 1 bis 300."
+msgstr "Guide for leveling professions from 1 to 300."
+
+#: assets/packs
+msgid "Levelführer direkt im Spiel."
+msgstr "Leveling guide right in the game."
+
+#: assets/packs
+msgid "Macht Fenster frei verschiebbar."
+msgstr "Makes windows freely movable."
+
+#: assets/packs
+msgid "Macht das Auktionshaus einfacher und zeigt Preise."
+msgstr "Makes the auction house easier and shows prices."
+
+#: assets/packs
+msgid "Markierungen setzen und Pull-Timer starten."
+msgstr "Set markers and start pull timers."
+
+#: assets/packs
+msgid "Mehr Überblick im Kampf: Zahlen, Abklingzeiten und Aufleuchten wichtiger Zauber."
+msgstr "More overview in combat: numbers, cooldowns and highlights for important spells."
+
+#: assets/packs
+msgid "Merkt sich Fundorte von Kräutern und Erzen."
+msgstr "Remembers locations of herbs and ore."
+
+#: assets/packs
+msgid "Minikarte anpassen."
+msgstr "Customize the minimap."
+
+#: assets/packs
+msgid "Namensplaketten, die Bedrohung deutlich anzeigen."
+msgstr "Nameplates that show threat clearly."
+
+#: assets/packs
+msgid "Neue Einheitenfenster für dich, Ziel und Gruppe."
+msgstr "New unit frames for you, target and group."
+
+#: assets/packs
+msgid "Notizen und Fundorte auf der Karte."
+msgstr "Notes and locations on the map."
+
+#: assets/packs
+msgid "Oberfläche"
+msgstr "Interface"
+
+#: assets/packs
+msgid "Plant Sammelrouten auf der Karte."
+msgstr "Plans gathering routes on the map."
+
+#: assets/packs
+msgid "Quests finden, Wege auf der Karte sehen und beim Leveln geführt werden."
+msgstr "Find quests, see routes on the map and be guided while leveling."
+
+#: assets/packs
+msgid "Quests und Karte"
+msgstr "Quests and map"
+
+#: assets/packs
+msgid "Raidnotizen und Aufstellungen für die Gruppenleitung."
+msgstr "Raid notes and assignments for the group leader."
+
+#: assets/packs
+msgid "Sammelt die vielen Minimap-Symbole in einem Knopf."
+msgstr "Collects the many minimap icons into one button."
+
+#: assets/packs
+msgid "Schaden"
+msgstr "Damage"
+
+#: assets/packs
+msgid "Schaltet versteckte Interface-Einstellungen frei."
+msgstr "Unlocks hidden interface settings."
+
+#: assets/packs
+msgid "Schlanke Raidfenster zum Heilen."
+msgstr "Slim raid frames for healing."
+
+#: assets/packs
+msgid "Schlägt den nächsten Zauber vor. Braucht zusätzlich das Modul für deine Klasse."
+msgstr "Suggests the next spell. Also needs the module for your class."
+
+#: assets/packs
+msgid "Tank"
+msgstr "Tank"
+
+#: assets/packs
+msgid "Vergleicht Ausrüstung nach deinen Werten."
+msgstr "Compares gear by your stats."
+
+#: assets/packs
+msgid "Verkauft grauen Krempel automatisch beim Händler."
+msgstr "Sells gray junk automatically at the vendor."
+
+#: assets/packs
+msgid "Viele Komfort-Optionen an einem Ort, zum Beispiel automatisches Verkaufen und schnelleres Looten."
+msgstr "Many convenience options in one place, for example automatic selling and faster looting."
+
+#: assets/packs
+msgid "Warnt vor Boss-Fähigkeiten und zeigt Timer."
+msgstr "Warns about boss abilities and shows timers."
+
+#: assets/packs
+msgid "Warnt vor Schaden am Boden."
+msgstr "Warns about ground damage."
+
+#: assets/packs
+msgid "Warnt, wenn du in Feuer oder anderem Schaden am Boden stehst."
+msgstr "Warns you when you stand in fire or other ground damage."
+
+#: assets/packs
+msgid "Wegpfeil zu Koordinaten und Zielen."
+msgstr "Waypoint arrow to coordinates and targets."
+
+#: assets/packs
+msgid "Zauber per Mausklick direkt auf die Gruppenfenster legen."
+msgstr "Bind spells to mouse clicks directly on the group frames."
+
+#: assets/packs
+msgid "Zeigt Abklingzeiten und Procs als Symbole."
+msgstr "Shows cooldowns and procs as icons."
+
+#: assets/packs
+msgid "Zeigt Abklingzeiten und Verstärkungen als Symbole."
+msgstr "Shows cooldowns and buffs as icons."
+
+#: assets/packs
+msgid "Zeigt Abklingzeiten und Verstärkungen."
+msgstr "Shows cooldowns and buffs."
+
+#: assets/packs
+msgid "Zeigt Fehlermeldungen übersichtlich, hilfreich, wenn ein Addon Ärger macht."
+msgstr "Shows error messages clearly, helpful when an addon causes trouble."
+
+#: assets/packs
+msgid "Zeigt Koordinaten auf der Karte."
+msgstr "Shows coordinates on the map."
+
+#: assets/packs
+msgid "Zeigt Quests und Ziele auf der Karte."
+msgstr "Shows quests and objectives on the map."
+
+#: assets/packs
+msgid "Zeigt Schaden, Heilung und weitere Zahlen deiner Gruppe."
+msgstr "Shows damage, healing and other numbers of your group."
+
+#: assets/packs
+msgid "Zeigt aufleuchtende Zauber groß in der Bildmitte."
+msgstr "Shows highlighted spells large in the middle of the screen."
+
+#: assets/packs
+msgid "Zeigt deinen Schaden im Vergleich zur Gruppe."
+msgstr "Shows your damage compared to the group."
+
+#: assets/packs
+msgid "Zeigt die Zeit bis zum nächsten Nahkampfschlag."
+msgstr "Shows the time until your next melee swing."
+
+#: assets/packs
+msgid "Zeigt in Hinweisfenstern die Nummern von Gegenständen und Zaubern, nützlich bei Fragen im Chat."
+msgstr "Shows item and spell IDs in tooltips, useful for questions in chat."
+
+#: assets/packs
+msgid "Zeigt, wer wie viel Bedrohung hat."
+msgstr "Shows who has how much threat."
+
+#: assets/packs
+msgid "Zeitanzeigen für Debuffs und Abklingzeiten."
+msgstr "Timers for debuffs and cooldowns."
+
+#: assets/packs
+msgid "Zerlegt Kräuter und Erze mit einem Klick."
+msgstr "Mills herbs and prospects ore with one click."
+
+#: assets/packs
+msgid "Zusatzpaket, das DBM für WoW: Forever braucht."
+msgstr "Extra package that DBM needs for WoW: Forever."
+
+#: assets/packs
+msgid "Übersichtliche Gruppenfenster und schnelle Zauber für Heilerinnen und Heiler."
+msgstr "Clear group frames and quick spells for healers."
+
+#: assets/packs
+msgid "Übersichtliche Mana- und Energieanzeige."
+msgstr "Clear mana and energy display."
+
+# ---------------------------------------------------------------- companion (1.0)
+
+#: wfa_companion.py
+msgid "Alle Addons aktualisieren"
+msgstr "Update all addons"
+
+#: wfa_companion.py
+msgid "Das Begleit-Addon ist in diesem Programm nicht enthalten."
+msgstr "The companion addon is not included in this program."
+
+#: wfa_companion.py
+msgid "Das Begleit-Addon ist nicht eingerichtet."
+msgstr "The companion addon is not set up."
+
+#: wfa_companion.py
+msgid "Veraltete Addons laden: {state}"
+msgstr "Load outdated addons: {state}"
+
+#: wfa_companion.py
+msgid "Spiel-Daten: {text}"
+msgstr "Game data: {text}"
+
+#: wfa_companion.py
+msgid "Noch keine Spieldaten. Sie entstehen nach dem ersten Spielen und Abmelden."
+msgstr "No game data yet. It appears after you have played and logged out once."
+
+#: wfa_companion.py
+msgid "Noch zu wenige Sitzungen mit Messwerten (mindestens zwei nötig)."
+msgstr "Not enough sessions with measurements yet (at least two needed)."
+
+#: wfa_companion.py
+msgid "Das Begleit-Addon konnte nicht entfernt werden."
+msgstr "The companion addon could not be removed."
+
+#: wfa_companion.py
+msgid "{name} zurücksetzen"
+msgstr "Roll back {name}"
+
+#: wfa_companion.py
+msgid "Update von {name} auslassen"
+msgstr "Skip the update of {name}"
+
+#: wfa_companion.py
+msgid "Installieren: {name}"
+msgstr "Install: {name}"
+
+#: wfa_companion.py
+msgid "letzte Sitzung {date}"
+msgstr "last session {date}"
+
+#: wfa_companion.py
+msgid "Begleit-Addon: {state}"
+msgstr "Companion addon: {state}"
+
+#: wfa_companion.py
+msgid "Eingeschaltet: {state}"
+msgstr "Switched on: {state}"
+
+#: wfa_companion.py
+msgid "Achtung: Das Spiel hat die gespeicherten Daten verloren (Fehler des Spiels)."
+msgstr "Warning: The game lost the saved data (a game bug)."
+
+#: wfa_companion.py
+msgid "schwer"
+msgstr "heavy"
+
+#: wfa_companion.py
+msgid "Es wirkt nach dem nächsten Spielstart."
+msgstr "It takes effect the next time you start the game."
+
+#: wfa_companion.py
+msgid "%d.%m."
+msgstr "%m/%d"
+
+#: wfa_companion.py
+msgid "{n} FPS"
+msgstr "{n} FPS"
+
+#: wfa_companion.py
+msgid "langsamstes Addon: {name} ({ms} ms)"
+msgstr "slowest addon: {name} ({ms} ms)"
+
+#: wfa_companion.py
+msgid "nicht eingerichtet"
+msgstr "not set up"
+
+#: wfa_companion.py
+msgid "Eine neuere Version ({v}) liegt bereit."
+msgstr "A newer version ({v}) is available."
+
+#: wfa_companion.py
+msgid "Begleit-Addon entfernt (im Papierkorb des Managers wiederherstellbar). Spieldaten bleiben."
+msgstr "Companion addon removed (it can be restored from the manager's trash). Game data is kept."
+
+#: wfa_companion.py
+msgid "Das Begleit-Addon war nicht eingerichtet."
+msgstr "The companion addon was not set up."
+
+#: wfa_companion.py
+msgid "Das Begleit-Addon konnte nicht eingerichtet werden: {error}"
+msgstr "The companion addon could not be set up: {error}"
+
+#: wfa_companion.py
+msgid "Data.lua konnte nicht geschrieben werden: {error}"
+msgstr "Data.lua could not be written: {error}"
+
+#: wfa_companion.py
+msgid "{p} % seit dem Update"
+msgstr "{p} % since the update"
+
+#: wfa_companion.py
+msgid "Begleit-Addon eingerichtet: {path}"
+msgstr "Companion addon set up: {path}"
+
+#: wfa_companion.py
+msgid "eingerichtet (Version {v})"
+msgstr "set up (version {v})"
+
+#: wfa_companion_ui.py
+msgid "Begleit-Addon einrichten?"
+msgstr "Set up the companion addon?"
+
+#: wfa_companion_ui.py
+msgid "Ein kleines Addon im Spiel kann messen, welche Addons viel Leistung brauchen, und dir beim Anmelden sagen, welche Updates anstehen. Der Manager liest die Messwerte danach aus den Spieldateien. Alles bleibt lokal auf diesem Rechner. Du kannst es jederzeit im Menü unter „Spiel & Leistung“ wieder entfernen."
+msgstr "A small addon in the game can measure which addons need a lot of performance and tell you at login which updates are pending. The manager then reads the measurements from the game files. Everything stays local on this computer. You can remove it at any time in the menu under \"Game & performance\"."
+
+#: wfa_companion_ui.py
+msgid "Einrichten"
+msgstr "Set up"
+
+#: wfa_companion_ui.py
+msgid "Nicht jetzt"
+msgstr "Not now"
+
+#: wfa_companion_ui.py
+msgid "Spiel & Leistung"
+msgstr "Game & performance"
+
+#: wfa_companion_ui.py
+msgid "Wunsch"
+msgstr "Request"
+
+#: wfa_companion_ui.py
+msgid "Wann"
+msgstr "When"
+
+#: wfa_companion_ui.py
+msgid "Ausführen"
+msgstr "Run"
+
+#: wfa_companion_ui.py
+msgid "Verwerfen"
+msgstr "Dismiss"
+
+#: wfa_companion_ui.py
+msgid "Hinweis"
+msgstr "Note"
+
+#: wfa_companion_ui.py
+msgid "Begleit-Addon: nicht eingerichtet."
+msgstr "Companion addon: not set up."
+
+#: wfa_companion_ui.py
+msgid "Mittel der letzten Sitzungen. „schwer“ heißt: braucht viel Rechenzeit oder Speicher oder hat das Spiel kurz ausgebremst."
+msgstr "Average of the latest sessions. \"heavy\" means: uses a lot of processing time or memory, or briefly slowed the game down."
+
+#: wfa_companion_ui.py
+msgid "Richte ein …"
+msgstr "Setting up …"
+
+#: wfa_companion_ui.py
+msgid "Entferne …"
+msgstr "Removing …"
+
+#: wfa_companion_ui.py
+msgid "Übersicht"
+msgstr "Overview"
+
+#: wfa_companion_ui.py
+msgid "Leistung"
+msgstr "Performance"
+
+#: wfa_companion_ui.py
+msgid "Sitzungen"
+msgstr "Sessions"
+
+#: wfa_companion_ui.py
+msgid "Charaktere"
+msgstr "Characters"
+
+#: wfa_companion_ui.py
+msgid "Das Begleit-Addon läuft im Spiel mit. Es misst, welches Addon wie viel Leistung braucht, merkt sich deine Sitzungen und zeigt dir beim Anmelden, was im Manager ansteht. Alles bleibt auf diesem Rechner; es wird nichts ins Internet gesendet."
+msgstr "The companion addon runs along in the game. It measures how much performance each addon needs, remembers your sessions and shows you at login what is pending in the manager. Everything stays on this computer; nothing is sent to the internet."
+
+#: wfa_companion_ui.py
+msgid "Wünsche aus dem Spiel"
+msgstr "Requests from the game"
+
+#: wfa_companion_ui.py
+msgid "CPU (ms)"
+msgstr "CPU (ms)"
+
+#: wfa_companion_ui.py
+msgid "Spitze (ms)"
+msgstr "Peak (ms)"
+
+#: wfa_companion_ui.py
+msgid "Speicher (MB)"
+msgstr "Memory (MB)"
+
+#: wfa_companion_ui.py
+msgid "Ladezeit (ms)"
+msgstr "Load time (ms)"
+
+#: wfa_companion_ui.py
+msgid "„Unterbrochen“ heißt: WoW hat die Sitzung ohne Abmelden gespeichert, meist nach /reload, oder sie läuft noch. Abstürze kann das Spiel nicht speichern."
+msgstr "\"Interrupted\" means: WoW saved the session without a logout, usually after /reload, or it is still running. The game cannot save crashes."
+
+#: wfa_companion_ui.py
+msgid "Es ist ausgeschaltet."
+msgstr "It is switched off."
+
+#: wfa_companion_ui.py
+msgid "Neuladen"
+msgstr "Reload"
+
+#: wfa_companion_ui.py
+msgid "Begleit-Addon entfernen?"
+msgstr "Remove the companion addon?"
+
+#: wfa_companion_ui.py
+msgid "Der Ordner kommt in den Papierkorb des Managers und lässt sich von dort zurückholen. Die gesammelten Spieldaten bleiben erhalten."
+msgstr "The folder goes into the manager's trash and can be restored from there. The collected game data is kept."
+
+#: wfa_companion_ui.py
+msgid "Das geht hier noch nicht"
+msgstr "That is not possible here yet"
+
+#: wfa_companion_ui.py
+msgid "Dieser Wunsch kann in dieser Version nicht direkt ausgeführt werden. Du kannst ihn im Hauptfenster von Hand erledigen und dann „Verwerfen“ wählen."
+msgstr "This request cannot be run directly in this version. You can do it by hand in the main window and then choose \"Dismiss\"."
+
+#: wfa_companion_ui.py
+msgid "Beginn"
+msgstr "Start"
+
+#: wfa_companion_ui.py
+msgid "Dauer"
+msgstr "Duration"
+
+#: wfa_companion_ui.py
+msgid "FPS"
+msgstr "FPS"
+
+#: wfa_companion_ui.py
+msgid "Latenz"
+msgstr "Latency"
+
+#: wfa_companion_ui.py
+msgid "Anmeldung"
+msgstr "Login"
+
+#: wfa_companion_ui.py
+msgid "Ende"
+msgstr "End"
+
+#: wfa_companion_ui.py
+msgid "Realm"
+msgstr "Realm"
+
+#: wfa_companion_ui.py
+msgid "Klasse"
+msgstr "Class"
+
+#: wfa_companion_ui.py
+msgid "Stufe"
+msgstr "Level"
+
+#: wfa_companion_ui.py
+msgid "Spezialisierung"
+msgstr "Specialization"
+
+#: wfa_companion_ui.py
+msgid "Begleit-Addon: eingerichtet (Version {v})."
+msgstr "Companion addon: set up (version {v})."
+
+#: wfa_companion_ui.py
+msgid "Rücklese-Prüfung: Die Spieldaten sind angekommen."
+msgstr "Read-back check: the game data has arrived."
+
+#: wfa_companion_ui.py
+msgid "Rücklese-Prüfung: Das Spiel hat die gespeicherten Daten verloren (ein Fehler des Spiels). Die Messung beginnt von vorn."
+msgstr "Read-back check: the game lost the saved data (a game bug). Measuring starts over."
+
+#: wfa_companion_ui.py
+msgid "Rücklese-Prüfung: Noch keine Spieldaten. Sie entstehen nach dem ersten Spielen und Abmelden."
+msgstr "Read-back check: no game data yet. It appears after you have played and logged out once."
+
+#: wfa_companion_ui.py
+msgid "sauber"
+msgstr "clean"
+
+#: wfa_companion_ui.py
+msgid "unterbrochen"
+msgstr "interrupted"
+
+#: wfa_companion_ui.py
+msgid "In den letzten 30 Tagen nie geladen: {names}"
+msgstr "Never loaded in the last 30 days: {names}"
+
+#: wfa_companion_ui.py
+msgid "Das Begleit-Addon wirkt nach dem nächsten Spielstart."
+msgstr "The companion addon takes effect the next time you start the game."
+
+#: wfa_companion.py
+msgid "{n} Wunsch aus dem Spiel wartet."
+msgid_plural "{n} Wünsche aus dem Spiel warten."
+msgstr[0] "{n} request from the game is waiting."
+msgstr[1] "{n} requests from the game are waiting."
+
+#: wfa_companion_ui.py
+msgid "Lese Spieldaten …"
+msgstr "Reading game data …"
+
+# ---------------------------------------------------------------- integration (1.0)
+
+#: wfa_cli.py
+msgid "!BugGrabber ist nicht installiert und das Begleit-Addon auch nicht (Menü n: !BugGrabber installieren, oder --companion install)."
+msgstr "!BugGrabber is not installed, and neither is the companion addon (menu n: install !BugGrabber, or --companion install)."
+
+#: wfa_cli.py
+msgid "Noch keine Fehlerdaten: Es wurde noch nichts gespeichert (im Spiel abmelden oder /reload)."
+msgstr "No error data yet: nothing has been saved (log out in the game or /reload)."
+
+#: wfa_cli.py
+msgid "Spielversion: {old} → {new}"
+msgstr "Game version: {old} → {new}"
+
+#: wfa_cli.py
+msgid "Spielversion: {new}"
+msgstr "Game version: {new}"
+
+#: wfa_cli.py
+msgid "veraltet, Update da"
+msgstr "outdated, update available"
+
+#: wfa_cli.py
+msgid "veraltet, kein Update"
+msgstr "outdated, no update"
+
+#: wfa_cli.py
+msgid "veraltet, ohne Quelle"
+msgstr "outdated, no source"
+
+#: wfa_cli.py
+msgid "nicht für Forever"
+msgstr "not for Forever"
+
+#: wfa_cli.py
+msgid "Nur angezeigt. Mit --patchday --apply werden die veralteten Addons abgeschaltet (wieder an, sobald sie passen)."
+msgstr "Display only. --patchday --apply turns the outdated addons off (they come back on as soon as they fit)."
+
+#: wfa_cli.py
+msgid "Keine Abos eingerichtet (Menü „Addon-Pakete“, Reiter Abos)."
+msgstr "No subscriptions set up (menu \"Addon packs\", tab Subscriptions)."
+
+#: wfa_cli.py
+msgid "{name}: noch nicht abgerufen"
+msgstr "{name}: not fetched yet"
+
+#: wfa_cli.py
+msgid "{name} ({mode}): {n} fehlen, {m} optional"
+msgstr "{name} ({mode}): {n} missing, {m} optional"
+
+#: wfa_cli.py
+msgid "  Erst bestätigen (Menü „Addon-Pakete“, „Fehlende installieren“): {names}"
+msgstr "  Please confirm first (menu \"Addon packs\", \"Install missing\"): {names}"
+
+#: wfa_cli.py
+msgid "Kein Starterpaket „{name}“. Mit --starter ohne Namen werden sie aufgelistet."
+msgstr "No starter pack \"{name}\". --starter without a name lists them."
+
+#: wfa_cli.py
+msgid "(optional)"
+msgstr "(optional)"
+
+#: wfa_cli.py
+msgid "Nur angezeigt. Mit --starter {name} --yes werden die fehlenden Pflicht-Addons installiert."
+msgstr "Display only. --starter {name} --yes installs the missing required addons."
+
+#: wfa_cli.py
+msgid "Updates: {n}, festgehalten: {h}, Verdachtsfälle: {s}, veraltet für die Spielversion: {o}"
+msgstr "Updates: {n}, held: {h}, suspected: {s}, outdated for the game version: {o}"
+
+#: wfa_cli.py
+msgid "mit --sync import oder --starter NAME: ohne Rückfrage ausführen"
+msgstr "with --sync import or --starter NAME: run without asking"
+
+#: wfa_cli.py
+msgid "mit --cleanup: Funde in den Papierkorb verschieben; mit --weakauras: Updates bereitstellen; mit --patchday: veraltete abschalten"
+msgstr "with --cleanup: move findings to the trash; with --weakauras: stage updates; with --patchday: turn outdated addons off"
+
+#: wfa_cli.py
+msgid "mit --update: die eingestellte Wartezeit für neue Versionen übergehen"
+msgstr "with --update: ignore the configured waiting time for new versions"
+
+#: wfa_cli.py
+msgid "Patch-Übersicht: welche Addons passen zur Spielversion; mit --apply die veralteten abschalten; Exit-Code 0 ok, 1 Fehler, 2 übersprungen (WoW läuft)"
+msgstr "patch overview: which addons fit the game version; with --apply turn the outdated ones off; exit code 0 ok, 1 error, 2 skipped (WoW is running)"
+
+#: wfa_cli.py
+msgid "Abos (Addon-Pakete): Stand zeigen oder fehlende, bereits bestätigte Pflicht-Addons installieren; Exit-Code 0 ok, 1 Fehler, 2 übersprungen (WoW läuft)"
+msgstr "subscriptions (addon packs): show status or install missing, already confirmed required addons; exit code 0 ok, 1 error, 2 skipped (WoW is running)"
+
+#: wfa_cli.py
+msgid "Starterpakete auflisten, mit NAME den Inhalt zeigen; mit --yes die fehlenden Pflicht-Addons installieren"
+msgstr "list starter packs, show the contents with NAME; with --yes install the missing required addons"
+
+#: wfa_cli.py
+msgid "Begleit-Addon: Stand, einrichten, entfernen oder Leistungsübersicht; Exit-Code 0 ok, 1 Fehler"
+msgstr "companion addon: status, set up, remove or performance overview; exit code 0 ok, 1 error"
+
+#: wfa_cli.py
+msgid "Gesamtstand (mit --json maschinenlesbar, z. B. für Steam-Deck-Plugins)"
+msgstr "overall status (machine-readable with --json, e.g. for Steam Deck plugins)"
+
+#: wfa_cli.py
+msgid "mit --status: Ausgabe als JSON"
+msgstr "with --status: output as JSON"
+
+#: wfa_cli.py
+msgid "--apply gehört zu --cleanup oder --weakauras (und zu --patchday)"
+msgstr "--apply belongs to --cleanup or --weakauras (and to --patchday)"
+
+#: wfa_cli.py
+msgid "--yes gehört zu --sync (und zu --starter NAME)"
+msgstr "--yes belongs to --sync (and to --starter NAME)"
+
+#: wfa_cli.py
+msgid "--yes braucht bei --starter einen Namen"
+msgstr "--yes needs a name with --starter"
+
+#: wfa_cli.py
+msgid "--json gehört zu --status"
+msgstr "--json belongs to --status"
+
+#: wfa_cli.py
+msgid "--no-wait gehört zu --update"
+msgstr "--no-wait belongs to --update"
+
+#: wfa_cli.py
+msgid "1 Eintrag"
+msgid_plural "{n} Einträge"
+msgstr[0] "1 entry"
+msgstr[1] "{n} entries"
+
+# ---------------------------------------------------------------- integration (1.0)
+
+#: wfa_gui.py
+msgid "Addon-Pakete …"
+msgstr "Addon packs …"
+
+#: wfa_gui.py
+msgid "Patch-Übersicht …"
+msgstr "Patch overview …"
+
+#: wfa_gui.py
+msgid "Spiel & Leistung …"
+msgstr "Game & performance …"
+
+#: wfa_gui.py
+msgid "▲ Update (wartet)"
+msgstr "▲ Update (waiting)"
+
+#: wfa_gui.py
+msgid "1 Addon wieder eingeschaltet"
+msgid_plural "{n} Addons wieder eingeschaltet"
+msgstr[0] "1 addon switched back on"
+msgstr[1] "{n} addons switched back on"
+
+#: wfa_gui.py
+msgid "(+1 weitere Meldung)"
+msgid_plural "(+{n} weitere Meldungen)"
+msgstr[0] "(+1 more message)"
+msgstr[1] "(+{n} more messages)"
+
+#: wfa_gui.py
+msgid "Neu hier? Die Starterpakete bringen eine gute Auswahl an Addons mit."
+msgstr "New here? The starter packs come with a good selection of addons."
+
+#: wfa_gui.py
+msgid "Pakete ansehen"
+msgstr "View packs"
+
+#: wfa_gui.py
+msgid "Wunsch aus dem Spiel verworfen: Das Addon „{name}“ ist hier nicht bekannt."
+msgstr "Request from the game dropped: the addon \"{name}\" is not known here."
+
+#: wfa_gui.py
+msgid "Zurücksetzen nicht möglich"
+msgstr "Cannot roll back"
+
+#: wfa_gui.py
+msgid "Für {name} gibt es kein Update mit Backup, das sich zurücksetzen lässt."
+msgstr "There is no update with a backup for {name} that can be rolled back."
+
+#: wfa_gui.py
+msgid "Sicherheit"
+msgstr "Safety"
+
+#: wfa_gui.py
+msgid "Wartezeit für neue Versionen"
+msgstr "Waiting time for new versions"
+
+#: wfa_gui.py
+msgid "Neue Versionen erst nach"
+msgstr "Install new versions automatically only after"
+
+#: wfa_gui.py
+msgid "Stunden automatisch installieren"
+msgstr "hours"
+
+#: wfa_gui.py
+msgid "0 heißt sofort. Die Wartezeit gilt nur für automatische Updates (im Hintergrund, vor dem Spielstart und über die Kommandozeile). „Aktualisieren“ von Hand wirkt immer sofort. So bleibt Zeit, bis Fehler einer neuen Version auffallen."
+msgstr "0 means immediately. The waiting time only applies to automatic updates (in the background, before the game starts and from the command line). \"Update\" by hand always acts immediately. This leaves time for errors in a new version to show up."
+
+#: wfa_gui.py
+msgid "Fehlerwächter"
+msgstr "Error watch"
+
+#: wfa_gui.py
+msgid "Nach einem Update liest der Manager die Fehlerliste des Spiels. Häufen sich neue Fehler bei diesem Addon, erscheint ein Hinweis, und das Update lässt sich mit einem Klick zurücksetzen."
+msgstr "After an update the manager reads the game's error list. If new errors pile up for that addon, a notice appears and the update can be rolled back with one click."
+
+#: wfa_gui.py
+msgid "Begleit-Addon"
+msgstr "Companion addon"
+
+#: wfa_gui.py
+msgid "Begleit-Addon im Spiel"
+msgstr "Companion addon in the game"
+
+#: wfa_gui.py
+msgid "Ein kleines Addon im Spiel misst, welche Addons viel Leistung brauchen, und zeigt dir beim Anmelden, was im Manager ansteht. Alles bleibt lokal auf diesem Rechner."
+msgstr "A small addon in the game measures which addons need a lot of performance and shows you at login what is pending in the manager. Everything stays local on this computer."

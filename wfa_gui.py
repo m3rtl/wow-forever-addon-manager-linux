@@ -22,9 +22,13 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango  # noqa: E402
 
+import wfa_companion  # noqa: E402
 import wfa_core as core  # noqa: E402
+import wfa_guard  # noqa: E402
 import wfa_health  # noqa: E402
 import wfa_launch  # noqa: E402
+import wfa_packs  # noqa: E402
+import wfa_patchday  # noqa: E402
 from wfa_core import ApiError, Manager  # noqa: E402
 from wfa_i18n import N_, _, ngettext  # noqa: E402
 
@@ -38,6 +42,17 @@ BANNER_TITLE = "WoW: Forever"
 BANNER_SUB = N_("Addon-Manager für Linux")
 FONT_STACK = 'Cinzel, "Cormorant Garamond", "Liberation Serif", serif'
 THEME = {"on": False, "provider": None, "widgets": []}
+
+
+# Reihenfolge der Meldungen in der Hinweiszeile: die erste vorhandene gewinnt
+HINT_ORDER = ("guard", "patch", "subs", "requests", "starter", "companion")
+STARTER_MIN_ADDONS = 5     # darunter weisen wir einmalig auf die Starterpakete hin
+
+
+def is_companion_pkg(p):
+    """Das Begleit-Addon gehoert zum Manager und ist kein Addon der Liste."""
+    own = wfa_companion.FOLDER.lower()
+    return bool(p.folders) and all(f.lower() == own for f in p.folders)
 
 
 def set_status_colors(dark):
@@ -499,6 +514,14 @@ class App:
         self._prog_pending = False
         self._prog_tick = None
         self._prog_speed = None      # (Schluessel, t0, Bytes0) fuer die Geschwindigkeit
+        self._hints = {}             # Platz -> (Text, Aktion, Knopftext, Warnung); siehe HINT_ORDER
+        self._hint_closed = set()    # (Platz, Text) der weggeklickten Meldungen (nur diese Sitzung)
+        self._hint_shown = None
+        self._wait_hours = 0         # Wartezeit fuer automatische Updates (einmal je Pruefung gelesen)
+        self.pack_roles = []         # Rollen der Charaktere aus dem Begleit-Addon (sortiert die Starterpakete)
+        self._suspects = []          # Fehlerwaechter-Faelle der letzten Pruefung (nur ohne Hintergrund-Modul)
+        self._offers_done = False
+        self._pack_rescan = False
         self.build_window()
 
     @property
@@ -568,6 +591,7 @@ class App:
                            (_("Startmenü-Eintrag anlegen"), self.on_desktop_entry)]
         help_items += [None, (_("Über"), self.on_about)]
         for mi in (entry(_("Neues Addon …"), self.on_new_addon, (Gdk.KEY_n, ctrl)),
+                   entry(_("Addon-Pakete …"), self.on_packs),
                    entry(_("WeakAuras-Updates …"), self.on_weakauras),
                    entry(_("Abgleich zwischen Rechnern …"), self.on_sync),
                    submenu(_("Addon-Liste"), [(_("Exportieren …"), self.on_export), (_("Importieren …"), self.on_import)]),
@@ -578,6 +602,8 @@ class App:
                    submenu(_("Werkzeuge"), [(_("Addons je Charakter und Sets …"), self.on_expert_chars),
                                             (_("Aufräumen …"), self.on_expert_cleanup),
                                             (_("Fehleranalyse …"), self.on_expert_errors),
+                                            (_("Patch-Übersicht …"), self.on_patchday),
+                                            (_("Spiel & Leistung …"), self.on_companion),
                                             (_("Protokoll …"), self.show_log)]),
                    Gtk.SeparatorMenuItem(),
                    entry(_("Einstellungen …"), self.on_settings, (Gdk.KEY_comma, ctrl)),
@@ -597,6 +623,8 @@ class App:
         root.pack_start(make_banner(), False, False, 0)
         self.infobar_holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         root.pack_start(self.infobar_holder, False, False, 0)
+        self.hint_holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        root.pack_start(self.hint_holder, False, False, 0)
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         for m in ("margin_start", "margin_end", "margin_top", "margin_bottom"):
             outer.set_property(m, 10)
@@ -730,6 +758,8 @@ class App:
         self.win.show()
         self.win.deiconify()
         self.win.present()
+        if self.ready and not self._offers_done:
+            GLib.timeout_add(800, self.first_run_offers)
 
     def log(self, text):
         def add():
@@ -828,6 +858,8 @@ class App:
         cur = next((e for e in self.mgr.installations() if e["active"]), None)
         self.pkgs, self.ready = [], False
         self.health, self.conflicts, self.conf_keys = {}, [], {}
+        self._hints.clear()
+        self.show_hint()
         self.show_infobar(None)
         self.update_subtitle()
         self.update_launch_button()
@@ -1123,6 +1155,8 @@ class App:
             stext, scolor, sset, weight, style = _("ignoriert"), GREY, True, 400, 2
         elif upd:
             stext, scolor, sset, weight, style = _("▲ Update"), ORANGE, True, 700, 0
+            if self.wait_text(p):
+                stext = _("▲ Update (wartet)")
         elif self.pkg_disabled(p):
             stext, scolor, sset, weight, style = _("⏸ deaktiviert"), GREY, True, 400, 2
         elif p.status == core.CURRENT and self.health_status(p) == "abandoned":
@@ -1146,6 +1180,15 @@ class App:
                 remote, SOURCE_SHORT.get(p.source, p.source),
                 _(FOREVER_SHOW.get(p.forever, p.forever)), stext, p.key, weight, scolor, fcolor or GREY, True, sset,
                 fcolor is not None, style, p.ignored, GREY]
+
+    def wait_text(self, p):
+        """„automatisch ab …“ fuer ein Update, das noch die Wartezeit abwartet; sonst ''."""
+        if p.status != core.UPDATE or self._wait_hours <= 0:
+            return ""
+        try:
+            return wfa_guard.wait_note(p, self._wait_hours) or ""
+        except Exception:  # noqa: BLE001 - nur eine Zusatzangabe
+            return ""
 
     def health_status(self, p):
         return getattr(self.health.get(p.key), "status", "ok")
@@ -1224,6 +1267,7 @@ class App:
 
     def show_scanned(self, pkgs):
         """Lokal gescannte Pakete anzeigen, solange die Online-Prüfung läuft (nur, wenn die Liste noch leer ist)."""
+        pkgs = [p for p in pkgs or () if not is_companion_pkg(p)]
         if self.pkgs or not pkgs or not self.busy:
             return False
         self._prelim = True
@@ -1376,18 +1420,21 @@ class App:
                 # Erste Anzeige: die Liste schon vor der Online-Prüfung zeigen (Kopien, check() ändert pkgs weiter)
                 GLib.idle_add(self.show_scanned, [copy.copy(p) for p in pkgs])
             self.mgr.check(pkgs, lambda d, t, s: GLib.idle_add(self.status_label.set_text, _("Prüfe … {done}/{total} {name}").format(done=d, total=t, name=s)))
+            pkgs = [p for p in pkgs if not is_companion_pkg(p)]
             try:
                 health = wfa_health.assess(pkgs, self.mgr.cfg, self.mgr.client_interface)
                 conf = wfa_health.conflicts(pkgs, self.mgr.addons_dir)
             except Exception:  # noqa: BLE001
                 traceback.print_exc()
                 health, conf = {}, []
-            return pkgs, health, conf, self.read_disabled()
+            extra = self.post_check(pkgs)
+            return pkgs, health, conf, self.read_disabled(), extra
 
         def done(res, err):
             self._prelim = False
             if res is not None:
-                res, health, conf, self.disabled = res
+                res, health, conf, self.disabled, extra = res
+                self._wait_hours = extra.get("wait_hours", 0)
                 self.update_health(res, health, conf)
                 self.pkgs = res
                 self.ready = True
@@ -1400,12 +1447,15 @@ class App:
                 self.render()
                 self.status_label.set_text(err_text(err))
             if res is not None:
+                self.apply_post_check(extra)
                 self.sync_startup_check()
                 for fn in list(self.listeners):
                     try:
                         fn(self.pkgs)
                     except Exception:  # noqa: BLE001
                         traceback.print_exc()
+                if not self._offers_done and not self.args.screenshot:
+                    GLib.timeout_add(800, self.first_run_offers)
             if then:
                 then(self.pkgs, err)
         self.bg(work, done, _("Lese AddOns-Ordner und prüfe Versionen … (der erste Lauf dauert etwas länger)"))
@@ -1805,6 +1855,9 @@ class App:
                 version=core.display_version(p.remote.version) or "?") + "\n" + text
         if p.channel in CHANNEL_MARK:
             text = _("Kanal: {channel}").format(channel=_(dict((v, k) for k, v in CHANNEL_NAMES)[p.channel])) + "\n\n" + text
+        wait = self.wait_text(p) if hit[1].get_title() == _("Status") else ""
+        if wait:
+            text = wait + "\n\n" + text
         tip.set_text(text + ("\n\n" + missing if missing else ""))
         tree.set_tooltip_cell(tip, hit[0], hit[1], None)
         return True
@@ -2112,6 +2165,8 @@ class App:
         if any(r.ok for r in res) and any(p.old_version for p in plans):
             self.weakauras_after_update()
             self.sync_after_update()
+        if any(r.ok for r in res):
+            self.reenable_after_update()
         return res
 
     def sync_after_update(self):
@@ -2435,6 +2490,7 @@ class App:
         d.destroy()
         if result:
             self.handle_new(*result)
+        return bool(result)
 
     def handle_new(self, kind, value, opts=None):
         mgr = self.mgr
@@ -2496,6 +2552,298 @@ class App:
 
     def on_expert_errors(self, *_a):
         self._expert("open_errors")
+
+    # ------------------------------------------------------------ Pakete, Patch-Uebersicht, Begleit-Addon, Hinweiszeile
+    def on_packs(self, *_a):
+        import wfa_packs_ui
+        wfa_packs_ui.open_packs(self, "starter")
+
+    def on_patchday(self, *_a):
+        import wfa_patchday_ui
+        wfa_patchday_ui.open_patchday(self)
+
+    def on_companion(self, *_a, tab="overview"):
+        import wfa_companion_ui
+        wfa_companion_ui.open_companion(self, tab)
+
+    def open_errors_for(self, key):
+        """Fehleranalyse mit vorgewaehltem Addon (Hinweiszeile, Tray)."""
+        import wfa_expert
+        wfa_expert.open_errors(self, select_key=key)
+
+    def patchday_update(self, pkgs):
+        """Updates fuer die in der Patch-Uebersicht gezeigten Addons installieren (wie „Aktualisieren“)."""
+        known = {p.key: p for p in self.pkgs}
+        sel = [known.get(p.key, p) for p in pkgs]
+        sel = [p for p in sel if p.status == core.UPDATE and p.remote is not None]
+        if sel and not self.busy:
+            self.install_flow([(p.name, (lambda p=p: self.mgr.plan_update(p)), p) for p in sel])
+
+    def companion_suspects(self):
+        """Verdachtsfaelle des Fehlerwaechters fuer das Begleit-Addon und den Spiel-Dialog."""
+        found = getattr(self.background, "guard_suspects", None)
+        return list(found or self._suspects or ())
+
+    # -- Hinweiszeile: eine Meldung zur Zeit, die wichtigste gewinnt
+    def set_hint(self, slot, text, action=None, label=None, warn=False):
+        """Meldung eines Bereichs setzen oder (text=None) entfernen. Nur im GTK-Thread aufrufen."""
+        if text:
+            self._hints[slot] = (text, action, label, warn)
+        else:
+            self._hints.pop(slot, None)
+        self.show_hint()
+
+    def show_hint(self):
+        pick = next(((s, self._hints[s]) for s in HINT_ORDER
+                     if s in self._hints and (s, self._hints[s][0]) not in self._hint_closed), None)
+        shown = (pick[0], pick[1][0]) if pick else None
+        if shown == self._hint_shown:
+            return
+        self._hint_shown = shown
+        for c in self.hint_holder.get_children():
+            c.destroy()
+        if pick is None:
+            return
+        slot, (text, action, label, warn) = pick
+        ib = Gtk.InfoBar(message_type=Gtk.MessageType.WARNING if warn else Gtk.MessageType.INFO)
+        lb = Gtk.Label(label=text, xalign=0, wrap=True, max_width_chars=110)
+        ib.get_content_area().add(lb)
+        if action is not None:
+            ib.add_button(label or _("Öffnen"), 1)
+        ib.set_show_close_button(True)
+
+        def on_response(_i, r):
+            if r == Gtk.ResponseType.CLOSE:
+                self._hint_closed.add((slot, text))
+                self.show_hint()
+            elif r == 1 and action is not None:
+                action()
+        ib.connect("response", on_response)
+        self.hint_holder.pack_start(ib, False, False, 0)
+        ib.show_all()
+
+    def set_guard_hint(self, text, key):
+        """Fehlerwaechter (vom Hintergrund nach jeder Pruefung): text None = nichts auffaellig."""
+        self.set_hint("guard", text, (lambda: self.open_errors_for(key)) if key else None, _("Ansehen"), warn=True)
+
+    # -- Arbeiten nach der Online-Pruefung (Worker-Thread, kein GTK)
+    def post_check(self, pkgs):
+        """Fehlerwaechter, Abos, Patch-Stand und Begleit-Addon nach einer Pruefung. Jeder Schritt steht fuer sich:
+        ein Fehler stoert weder die Liste noch die anderen Schritte. Liefert, was die Oberflaeche anzeigen soll."""
+        m = self.mgr
+        ex = {"wait_hours": 0, "suspects": None, "patch": None, "changes": [], "applied": False,
+              "requests": 0, "summary": None}
+        companion_on = False
+
+        def step(fn):
+            try:
+                fn()
+            except Exception:  # noqa: BLE001
+                traceback.print_exc()
+
+        def wait():
+            ex["wait_hours"] = wfa_guard.min_age_hours(m)
+
+        def guard():
+            # Mit Hintergrund-Modul meldet es selbst; hier nur, wenn es fehlt oder das Begleit-Addon die Faelle braucht
+            if self.background is None or companion_on:
+                ex["suspects"] = wfa_guard.suspects(m, pkgs)
+
+        def patch():
+            back = wfa_patchday.reenable_ready(m, pkgs)
+            if back:
+                self.log(ngettext("1 Addon wieder eingeschaltet", "{n} Addons wieder eingeschaltet", len(back)).format(n=len(back)))
+            if getattr(m, "last_client_change", None):
+                ex["patch"] = wfa_patchday.banner_text(m, pkgs)
+
+        def packs():
+            changes = wfa_packs.check_subscriptions(m)
+            for c in changes:
+                if c.kind == "error":
+                    self.log(c.text)
+                else:
+                    ex["changes"].append(c.text)
+            done = wfa_packs.auto_apply(m, log=self.log)
+            ex["applied"] = any(r.ok for _n, r in done)
+
+        def companion():
+            wfa_companion.update_if_needed(m)
+            wtf = m.wtf_dir()
+            db = wfa_companion.read_db(wtf) if wtf else None
+            ex["requests"] = len(wfa_companion.pending_requests(m, db))
+            ex["summary"] = wfa_companion.summary(db)
+            ex["roles"] = self.pack_roles_from(db)
+            hints = [t for t in [ex["patch"]] + ex["changes"] if t]
+            try:
+                wfa_companion.write_data(m, pkgs, ex["suspects"] or (), hints[:10])
+            except wfa_companion.CompanionError as e:
+                self.log(str(e))
+
+        step(wait)
+        if m.addons_dir:
+            companion_on = wfa_companion.is_installed(m.addons_dir) and wfa_companion.enabled(m)
+            step(guard)
+            step(patch)
+            step(packs)
+            if companion_on:
+                step(companion)
+        return ex
+
+    @staticmethod
+    def pack_roles_from(db):
+        """Rollen der Charaktere (Begleit-Addon -> Rollen der Starterpakete)."""
+        if db is None:
+            return []
+        names = {"tank": "tank", "healer": "heal", "heal": "heal", "damager": "dps", "dps": "dps"}
+        have = {names.get(c["role"].lower()) for c in wfa_companion.characters(db)}
+        return [r for r in wfa_packs.ROLES if r in have]
+
+    def reenable_after_update(self):
+        """Worker nach einem Update: von uns abgeschaltete Addons wieder einschalten, sobald sie passen."""
+        if not self.mgr.addons_dir:
+            return
+        try:
+            back = wfa_patchday.reenable_ready(self.mgr, self.pkgs)
+            if back:
+                self.log(ngettext("1 Addon wieder eingeschaltet", "{n} Addons wieder eingeschaltet", len(back)).format(n=len(back)))
+        except Exception:  # noqa: BLE001
+            traceback.print_exc()
+
+    def apply_post_check(self, ex):
+        """GTK-Thread: Ergebnisse von post_check in die Hinweiszeile uebernehmen."""
+        self.pack_roles = ex.get("roles") or self.pack_roles
+        if ex.get("suspects") is not None:
+            self._suspects = ex["suspects"]
+            self.set_guard_hint(wfa_guard.summary(ex["suspects"]), ex["suspects"][0].key if ex["suspects"] else None)
+        self.set_hint("patch", ex.get("patch"), self.on_patchday)
+        changes = ex.get("changes") or []
+        text = changes[0] + (" " + ngettext("(+1 weitere Meldung)", "(+{n} weitere Meldungen)", len(changes) - 1).format(
+            n=len(changes) - 1) if len(changes) > 1 else "") if changes else None
+        self.set_hint("subs", text, lambda: self.open_packs_tab("subs"))
+        n = ex.get("requests", 0)
+        self.set_hint("requests", ngettext("{n} Wunsch aus dem Spiel wartet.", "{n} Wünsche aus dem Spiel warten.", n).format(n=n)
+                      if n else None, self.on_companion)
+        self.set_hint("companion", ex.get("summary"), self.on_companion)
+        if ex.get("applied") and not self._pack_rescan:
+            self._pack_rescan = True      # nur einmal nachladen, damit eine fehlschlagende Installation keine Schleife bildet
+            self.rescan(quiet=True)
+        else:
+            self._pack_rescan = False
+
+    def open_packs_tab(self, tab):
+        import wfa_packs_ui
+        wfa_packs_ui.open_packs(self, tab)
+
+    def first_run_offers(self):
+        """Einmal nach dem Update: Begleit-Addon anbieten und bei wenigen Addons auf Starterpakete hinweisen."""
+        if self._offers_done or self.args.screenshot:
+            return False
+        mgr = self.mgr
+        if not (self.ready and mgr.addons_dir and self.win.get_visible()) or self.busy:
+            return False
+        self._offers_done = True
+        first = wfa_companion.load_settings(mgr)["offered"] is None
+        try:
+            import wfa_companion_ui
+            wfa_companion_ui.offer_install(self)
+        except Exception:  # noqa: BLE001
+            traceback.print_exc()
+        if first and sum(1 for p in self.pkgs if p.source in SOURCE_NAMES) < STARTER_MIN_ADDONS:
+            self.set_hint("starter", _("Neu hier? Die Starterpakete bringen eine gute Auswahl an Addons mit."),
+                          self.on_packs, _("Pakete ansehen"))
+        return False
+
+    # -- Wuensche aus dem Spiel (Begleit-Addon)
+    def find_known_pkg(self, key, folder):
+        """Paket zu Schluessel/Ordner aus einem Spiel-Wunsch; nur bekannte Pakete zaehlen (die Daten kommen aus einer
+        Datei, die das Spiel schreibt)."""
+        if not key and not folder:
+            return None
+        for p in self.pkgs:
+            if (key and p.key == key) or (folder and folder.lower() in (f.lower() for f in p.folders)):
+                return p
+        return None
+
+    def companion_request(self, req):
+        """Wunsch aus dem Spiel ausfuehren. False = nicht erledigt (bleibt offen), sonst gilt er als erledigt."""
+        mgr = self.mgr
+        if not self.ready or self.busy:
+            return False
+        t = req.type
+        if t == "update_all":
+            ups = mgr.updatable(self.pkgs)
+            if ups:
+                self.update_packages(ups)
+            return True
+        if t == "install":
+            query = "".join(ch for ch in req.query if ch.isprintable()).strip()
+            return bool(query) and bool(self.on_new_addon(query=query))   # nur Suchtext, nie Pfad oder Befehl
+        if t == "load_outdated":
+            if req.value is None or not wfa_patchday.LOAD_OUTDATED_SUPPORTED:
+                return False
+            import wfa_expert
+            if not wfa_expert.wow_guard(self.win, mgr):
+                return False
+            res = wfa_patchday.set_load_outdated(mgr, bool(req.value), wow_ok=True)
+            if res.ok:
+                self.log(res.message)
+            else:
+                message(self.win, _("Das hat nicht geklappt"), res.message, Gtk.MessageType.WARNING)
+            return bool(res.ok)
+        p = self.find_known_pkg(req.key, req.folder)
+        if p is None:
+            self.log(_("Wunsch aus dem Spiel verworfen: Das Addon „{name}“ ist hier nicht bekannt.").format(
+                name=req.name or req.folder or req.key or "?"))
+            return True
+        if t == "skip":
+            if p.remote is None:
+                return False
+            mgr.skip_newer(p.key, p.remote)
+            self.recheck_pkg(p)
+            return True
+        if t == "rollback":
+            target = next((s for s in self.companion_suspects() if s.key == p.key), None)
+            if target is None:
+                target = next((s for s in wfa_guard.suspects(mgr, self.pkgs) if s.key == p.key), None)
+            if target is None:
+                message(self.win, _("Zurücksetzen nicht möglich"),
+                        _("Für {name} gibt es kein Update mit Backup, das sich zurücksetzen lässt.").format(name=p.name))
+                return False
+            return self.rollback_flow(target)
+        return False
+
+    def rollback_flow(self, target):
+        """Fehlerhaftes Update zuruecksetzen (gleiche Rueckfrage wie in der Fehleranalyse). -> True, wenn gestartet."""
+        import wfa_expert
+        if not wfa_expert.wow_guard(self.win, self.mgr):
+            return False
+        d = Gtk.MessageDialog(transient_for=self.win, modal=True, message_type=Gtk.MessageType.WARNING,
+                              text=_("Auf die vorige Version zurücksetzen?"))
+        d.format_secondary_text(_("{name} geht von {new} zurück auf {old}. Die aktuellen Ordner werden vorher selbst "
+                                  "gesichert.").format(name=target.name, new=target.new or "?", old=target.old or "?"))
+        skip = Gtk.CheckButton(label=_("Diese Version danach auslassen"), active=True)
+        skip.set_tooltip_text(_("Die fehlerhafte Version wird nicht mehr zum Update angeboten, "
+                                "bis eine neuere erscheint."))
+        d.get_message_area().pack_start(skip, False, False, 0)
+        d.add_button(_("Abbrechen"), Gtk.ResponseType.CANCEL)
+        add_button(d, _("Zurücksetzen"), Gtk.ResponseType.OK, destructive=True)
+        d.show_all()
+        go_on, skip_it = d.run() == Gtk.ResponseType.OK, skip.get_active()
+        d.destroy()
+        if not go_on:
+            return False
+
+        def done(res, err):
+            if err:
+                message(self.win, _("Zurücksetzen fehlgeschlagen"), err_text(err), Gtk.MessageType.ERROR)
+            else:
+                message(self.win, _("Zurückgesetzt") if res.ok else _("Zurücksetzen fehlgeschlagen"), res.message,
+                        Gtk.MessageType.INFO if res.ok else Gtk.MessageType.ERROR)
+            self.rescan()
+        # wow_guard hat den unklaren Fall (Flatpak) schon abgefragt
+        self.bg(lambda: wfa_guard.rollback_and_skip(self.mgr, target, skip=skip_it, log=self.log, wow_ok=True),
+                done, _("Setze zurück …"))
+        return True
 
     # ------------------------------------------------------------ Backups
     def on_backups(self, *_a):
@@ -3079,6 +3427,65 @@ class App:
         pre = Gtk.Button(label=_("Updates vor dem Spielstart …"), halign=Gtk.Align.START, margin_start=26)
         pre.connect("clicked", lambda *_a: self.on_prelaunch_info(d))
         bbox.pack_start(pre, False, False, 0)
+
+        # --- Sicherheit
+        xbox = page("safety", _("Sicherheit"))
+        section(xbox, _("Wartezeit für neue Versionen"), 0)
+        wait_spin, _r = spin_row(xbox, _("Neue Versionen erst nach"), 0, 168, 1, wfa_guard.min_age_hours(m),
+                                 _("Stunden automatisch installieren"))
+        note(xbox, _("0 heißt sofort. Die Wartezeit gilt nur für automatische Updates (im Hintergrund, vor dem "
+                     "Spielstart und über die Kommandozeile). „Aktualisieren“ von Hand wirkt immer sofort. So bleibt "
+                     "Zeit, bis Fehler einer neuen Version auffallen."))
+        section(xbox, _("Fehlerwächter"))
+        note(xbox, _("Nach einem Update liest der Manager die Fehlerliste des Spiels. Häufen sich neue Fehler bei "
+                     "diesem Addon, erscheint ein Hinweis, und das Update lässt sich mit einem Klick zurücksetzen."))
+
+        # --- Begleit-Addon
+        cbox = page("companion", _("Begleit-Addon"))
+        section(cbox, _("Begleit-Addon im Spiel"), 0)
+        note(cbox, _("Ein kleines Addon im Spiel misst, welche Addons viel Leistung brauchen, und zeigt dir beim "
+                     "Anmelden, was im Manager ansteht. Alles bleibt lokal auf diesem Rechner."))
+        comp_state = Gtk.Label(xalign=0, margin_start=26, wrap=True)
+        cbox.pack_start(comp_state, False, False, 0)
+        comp_row = Gtk.Box(spacing=6, margin_start=26)
+        comp_btn = Gtk.Button()
+        comp_open = Gtk.Button(label=_("Spiel & Leistung …"))
+        comp_row.pack_start(comp_btn, False, False, 0)
+        comp_row.pack_start(comp_open, False, False, 0)
+        cbox.pack_start(comp_row, False, False, 0)
+        want_companion = []
+
+        def comp_refresh():
+            have = bool(m.addons_dir) and wfa_companion.is_installed(m.addons_dir)
+            ver = wfa_companion.installed_version(m.addons_dir) if have else None
+            comp_state.set_text(_("Begleit-Addon: eingerichtet (Version {v}).").format(v=ver or "?") if have
+                                else _("Begleit-Addon: nicht eingerichtet."))
+            comp_btn.set_label(_("Entfernen") if have else _("Einrichten"))
+            comp_btn.set_sensitive(bool(m.addons_dir) and not self.busy)
+            comp_open.set_sensitive(bool(m.addons_dir))
+
+        def comp_toggle(*_a):
+            try:
+                if wfa_companion.is_installed(m.addons_dir):
+                    if not ask(d, _("Begleit-Addon entfernen?"),
+                               _("Der Ordner kommt in den Papierkorb des Managers und lässt sich von dort zurückholen. "
+                                 "Die gesammelten Spieldaten bleiben erhalten."), _("Entfernen"), kind=Gtk.MessageType.WARNING):
+                        return
+                    wfa_companion.remove(m)
+                else:
+                    wfa_companion.install(m)
+                    if self.pkgs:
+                        wfa_companion.write_data(m, self.pkgs, self.companion_suspects())
+            except wfa_companion.CompanionError as e:
+                message(d, _("Das hat nicht geklappt"), str(e), Gtk.MessageType.ERROR)
+            comp_refresh()
+        comp_btn.connect("clicked", comp_toggle)
+
+        def comp_go(*_a):
+            want_companion.append(True)
+            d.response(Gtk.ResponseType.OK)
+        comp_open.connect("clicked", comp_go)
+        comp_refresh()
         d.show_all()
         if focus:
             stack.set_visible_child_name(focus)
@@ -3093,6 +3500,11 @@ class App:
                        language=lang.get_active_id() or "auto", stale_days=int(stale.get_value()),
                        auto_snapshot_min=int(snap_n.get_value()) if snap_on.get_active() else 0,
                        auto_snapshot_client=snap_client.get_active())
+            old_wait = wfa_guard.min_age_hours(m)
+            new_wait = wfa_guard.set_min_age_hours(m, int(wait_spin.get_value()))
+            if new_wait != old_wait:
+                self._wait_hours = new_wait
+                self.render({r[C_KEY] for r in self.store if r[C_CHECK]})
             theme_changed = new["classic_theme"] != bool(m.cfg["classic_theme"])
             stale_changed = new["stale_days"] != m.cfg["stale_days"]
             with m.cfg.lock:
@@ -3124,6 +3536,8 @@ class App:
         elif changed:
             self.update_subtitle()
             self.rescan()
+        if want_companion:
+            self.on_companion()
 
     def on_prelaunch_info(self, parent=None):
         """Erklaerdialog: Updates vor dem Spielstart (Steam/Lutris/Heroic), Startskript speichern."""

@@ -18,8 +18,8 @@ except Exception:  # noqa: BLE001 - ohne GTK/Anzeige nicht pruefbar
     HAVE_GUI = False
 
 # Alle Handler, die das Menue aufruft (Name -> erwartet genau einmal erreichbar)
-HANDLERS = ("on_new_addon", "on_weakauras", "on_sync", "on_export", "on_import", "on_backups", "on_expert_snapshots",
-            "on_history", "on_expert_chars", "on_expert_cleanup", "on_expert_errors", "show_log", "on_settings",
+HANDLERS = ("on_new_addon", "on_packs", "on_weakauras", "on_sync", "on_export", "on_import", "on_backups", "on_expert_snapshots",
+            "on_history", "on_expert_chars", "on_expert_cleanup", "on_expert_errors", "on_patchday", "on_companion", "show_log", "on_settings",
             "on_changelog", "check_self_update", "on_desktop_entry", "on_about", "on_quit_item")
 
 
@@ -62,7 +62,7 @@ class MenuTests(OfflineCase):
     def test_top_level_order(self):
         app, _m = self.build()
         top = [None if isinstance(i, Gtk.SeparatorMenuItem) else label_of(i) for i in app.main_menu.get_children()]
-        self.assertEqual(top, ["Neues Addon …", "WeakAuras-Updates …", "Abgleich zwischen Rechnern …", "Addon-Liste", None,
+        self.assertEqual(top, ["Neues Addon …", "Addon-Pakete …", "WeakAuras-Updates …", "Abgleich zwischen Rechnern …", "Addon-Liste", None,
                                "Sichern & Wiederherstellen", "Werkzeuge", None, "Einstellungen …", "Hilfe", "Beenden"])
 
     def test_submenus(self):
@@ -72,7 +72,8 @@ class MenuTests(OfflineCase):
         self.assertIn(("Addon-Liste", "Importieren …"), paths)
         self.assertEqual([p[1] for p in paths if p[0] == "Sichern & Wiederherstellen"], ["Backups …", "Gesamtstände …", "Verlauf …"])
         self.assertEqual([p[1] for p in paths if p[0] == "Werkzeuge"],
-                         ["Addons je Charakter und Sets …", "Aufräumen …", "Fehleranalyse …", "Protokoll …"])
+                         ["Addons je Charakter und Sets …", "Aufräumen …", "Fehleranalyse …", "Patch-Übersicht …", "Spiel & Leistung …",
+                          "Protokoll …"])
         self.assertEqual([p[1] for p in paths if p[0] == "Hilfe"],
                          ["Neuigkeiten …", "Nach Programm-Updates suchen …", "Startmenü-Eintrag anlegen", "Über"])
 

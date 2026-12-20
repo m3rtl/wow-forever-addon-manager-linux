@@ -846,12 +846,13 @@ def set_cmd(mgr, name, wanted_chars):
 
 def errors_cmd(mgr, addon):
     import wfa_bugs
-    if not wfa_bugs.bug_grabber_installed(mgr.addons_dir):
-        print(_("!BugGrabber ist nicht installiert (Menü n: Neu installieren)."))
+    if not wfa_bugs.error_source_installed(mgr.addons_dir):
+        print(_("!BugGrabber ist nicht installiert und das Begleit-Addon auch nicht (Menü n: !BugGrabber installieren, "
+                "oder --companion install)."))
         return 1
     wtf = mgr.wtf_dir()
-    if not wfa_bugs.bug_files(wtf):
-        print(_("Noch keine Fehlerdaten: !BugGrabber hat noch nichts gespeichert (Abmelden oder /reload)."))
+    if not wfa_bugs.error_files(wtf):
+        print(_("Noch keine Fehlerdaten: Es wurde noch nichts gespeichert (im Spiel abmelden oder /reload)."))
         return 0
     errors = wfa_bugs.load_errors(wtf)
     pkgs = mgr.scan()
@@ -992,7 +993,8 @@ def update_cmd(mgr, args):
     code = 1
     try:
         game_follows = bool(args.run or getattr(args, "launch", None))   # Spielstart folgt direkt
-        res = wfa_unattended.run_update(mgr, log=print, quiet=args.quiet, run_follows=game_follows)
+        res = wfa_unattended.run_update(mgr, log=print, quiet=args.quiet, run_follows=game_follows,
+                                        ignore_wait=bool(getattr(args, "no_wait", False)))
         code = res.exit_code
     except KeyboardInterrupt:
         print(file=sys.stderr)
@@ -1008,6 +1010,212 @@ def update_cmd(mgr, args):
             print(paint(_("Programm konnte nicht gestartet werden: {error}").format(error=e), "red"), file=sys.stderr)
             return 127
     return code
+
+
+# ---------------------------------------------------------------- Patch-Uebersicht, Pakete, Gesamtstand
+
+def _scan_check(mgr):
+    """Scannen und online pruefen, ohne Ausgabe auf stdout (die Meldungen gehen ueber mgr.log)."""
+    pkgs = mgr.scan()
+    mgr.check(pkgs)
+    return pkgs
+
+
+def _names(items, limit=6):
+    names = [i.pkg.name for i in items]
+    return ", ".join(names[:limit]) + (_(" und {n} weitere").format(n=len(names) - limit) if len(names) > limit else "")
+
+
+def patchday_cmd(mgr, apply):
+    """--patchday [--apply]. Exit-Code 0 ok, 1 Fehler, 2 uebersprungen (WoW laeuft)."""
+    import wfa_patchday
+    pkgs = _scan_check(mgr)
+    rep = wfa_patchday.report(mgr, pkgs)
+    if rep.changed:
+        print(_("Spielversion: {old} → {new}").format(old=rep.old, new=rep.new))
+    elif rep.new:
+        print(_("Spielversion: {new}").format(new=rep.new))
+    rows = [(_("passt"), rep.ok), (_("veraltet, Update da"), rep.fixable), (_("veraltet, kein Update"), rep.outdated),
+            (_("veraltet, ohne Quelle"), rep.unmanaged), (_("nicht für Forever"), rep.no_forever)]
+    for label, items in rows:
+        line = "{:<26} {:>4}".format(label, len(items))
+        if items and items is not rep.ok:
+            line += "  " + _names(items)
+        print(line)
+    if not apply:
+        if rep.stale:
+            print(_("Nur angezeigt. Mit --patchday --apply werden die veralteten Addons abgeschaltet (wieder an, sobald sie passen)."))
+        return 0
+    if not rep.stale:
+        print(_("Nichts abzuschalten."))
+        return 0
+    if not write_allowed(mgr):
+        return 2 if mgr.wow_running() else 1
+    r = wfa_patchday.disable_outdated(mgr, rep.stale)
+    print(paint(r.message, "green" if r.ok else "red"))
+    if r.ok:
+        return 0
+    return 2 if mgr.wow_running() else 1
+
+
+def packs_cmd(mgr, action):
+    """--packs [status|apply]. Exit-Code 0 ok, 1 Fehler, 2 uebersprungen (WoW laeuft)."""
+    import wfa_packs
+    subs = wfa_packs.list_subs(mgr)
+    if not subs:
+        print(_("Keine Abos eingerichtet (Menü „Addon-Pakete“, Reiter Abos)."))
+        return 0
+    if action == "apply":
+        # Nur Abruf der Listen; installiert wird erst weiter unten und nur Bestaetigtes
+        for c in wfa_packs.check_subscriptions(mgr):
+            if c.kind == "error":
+                print(paint(c.text, "yellow"))
+    mgr.scan()
+    code = 0
+    for sub in subs:
+        pack = wfa_packs.cached_pack(mgr, sub)
+        title = sub.get("name") or wfa_packs.sub_key(sub)
+        if pack is None:
+            print(_("{name}: noch nicht abgerufen").format(name=title))
+            continue
+        st = wfa_packs.status(mgr, pack)
+        miss = st.missing_required
+        mode = _("automatisch") if sub.get("mode") == "auto" else _("nur melden")
+        print(_("{name} ({mode}): {n} fehlen, {m} optional").format(name=pack.name, mode=mode, n=len(miss), m=len(st.missing_optional)))
+        for r in miss:
+            print("    " + r.name)
+        if action != "apply" or not miss:
+            continue
+        allowed, ask = wfa_packs.auto_installable(sub, st)
+        if ask:
+            print(paint(_("  Erst bestätigen (Menü „Addon-Pakete“, „Fehlende installieren“): {names}").format(
+                names=", ".join(r.name for r in ask)), "yellow"))
+        if not allowed:
+            continue
+        if not write_allowed(mgr):
+            return 2 if mgr.wow_running() else 1
+        res = wfa_packs.apply(mgr, pack, log=print, approve_chosen=False, only=allowed)
+        print(paint(res.summary(), "green" if res.ok else "red"))
+        if not res.ok:
+            code = 1
+    return code
+
+
+def _starter_find(packs, name):
+    low = name.strip().lower()
+    for p in packs:
+        if low in (p.id.lower(), p.name.lower(), _(p.name).lower()):
+            return p
+    return None
+
+
+def starter_cmd(mgr, name, yes):
+    """--starter [NAME] [--yes]. Ohne NAME auflisten, mit NAME Inhalt zeigen, mit --yes die Pflicht-Addons installieren."""
+    import wfa_packs
+    packs = wfa_packs.starter_packs()
+    if not name:
+        for p in packs:
+            print("{:<16} {:<28} {}".format(p.id, _(p.name)[:28], ngettext("1 Eintrag", "{n} Einträge", len(p.entries)).format(n=len(p.entries))))
+        return 0
+    pack = _starter_find(packs, name)
+    if pack is None:
+        print(paint(_("Kein Starterpaket „{name}“. Mit --starter ohne Namen werden sie aufgelistet.").format(name=name), "red"), file=sys.stderr)
+        return 1
+    print(paint(_(pack.name), "bold"))
+    if pack.description:
+        print(_(pack.description))
+    installed = set()
+    if mgr.addons_dir:
+        mgr.scan()
+        installed = {r.ident for r in wfa_packs.status(mgr, pack).of("installed")}
+    for e in pack.entries:
+        mark = "[x]" if e.ident in installed else "[ ]"
+        opt = " " + _("(optional)") if e.optional else ""
+        why = (" – " + _(e.why)) if e.why else ""
+        print(f"  {mark} {e.name or e.ident}{opt}{why}")
+    if not yes:
+        print(_("Nur angezeigt. Mit --starter {name} --yes werden die fehlenden Pflicht-Addons installiert.").format(name=pack.id))
+        return 0
+    if not mgr.addons_dir:
+        print(_("Kein AddOns-Ordner eingerichtet."))
+        return 1
+    if not write_allowed(mgr):
+        return 2 if mgr.wow_running() else 1
+    res = wfa_packs.apply(mgr, pack, log=print, approve_chosen=False)
+    print(paint(res.summary(), "green" if res.ok else "red"))
+    return 0 if res.ok else 1
+
+
+def status_data(mgr, pkgs):
+    """Gesamtstand fuer Fremdprogramme (Steam-Deck-Plugin u. a.); reine Daten, kein Netz, keine Ausgabe."""
+    import wfa_companion
+    import wfa_guard
+    import wfa_packs
+    import wfa_patchday
+
+    def safe(fn, default):
+        try:
+            return fn()
+        except Exception:  # noqa: BLE001 - ein Teil darf den Rest nicht verhindern
+            return default
+
+    hours = safe(lambda: wfa_guard.min_age_hours(mgr), 0)
+    updates = []
+    for p in mgr.updatable(pkgs):
+        at = safe(lambda p=p: wfa_guard.ready_at(p, hours), None)
+        waiting = at.isoformat() if at is not None and not safe(lambda p=p: wfa_guard.mature(p, hours), True) else None
+        updates.append({"key": p.key, "name": p.name, "installed": p.local_version,
+                        "available": p.remote.version if p.remote else None, "waiting_until": waiting})
+    insts = mgr.installations()
+    cur = next((i for i in insts if i["active"]), None)
+    rep = safe(lambda: wfa_patchday.report(mgr, pkgs), None)
+    packs = []
+    for sub in safe(lambda: wfa_packs.list_subs(mgr), []):
+        pack = safe(lambda sub=sub: wfa_packs.cached_pack(mgr, sub), None)
+        if pack is not None:
+            packs.append({"name": pack.name, "missing": len(safe(lambda pack=pack: wfa_packs.status(mgr, pack).missing_required, []))})
+    db = safe(lambda: wfa_companion.read_db(mgr.wtf_dir()), None) if mgr.wtf_dir() else None
+    return {
+        "version": core.__version__,
+        "install": {"name": cur["name"] if cur else None, "path": str(mgr.addons_dir),
+                    "client": mgr.client_version, "interface": mgr.client_interface},
+        "wow_running": mgr.wow_running(),
+        "updates": updates,
+        "held": sum(1 for p in pkgs if p.status == core.HELD),
+        "suspects": [{"key": s.key, "name": s.name, "count": s.count} for s in safe(lambda: wfa_guard.suspects(mgr, pkgs), [])],
+        "patch": {"client": rep.new if rep else mgr.client_version, "outdated": len(rep.stale) if rep else 0,
+                  "fixable": len(rep.fixable) if rep else 0},
+        "packs": packs,
+        "companion": {"installed": bool(safe(lambda: wfa_companion.is_installed(mgr.addons_dir), False)),
+                      "enabled": bool(safe(lambda: wfa_companion.enabled(mgr), False)),
+                      "summary": safe(lambda: wfa_companion.summary(db), None)},
+    }
+
+
+def status_cmd(mgr, as_json):
+    """--status [--json]. Prueft immer frisch online (es gibt keinen gespeicherten Pruefstand); ist das Netz weg, stehen
+    die betroffenen Addons ohne Update da und der Rest bleibt gueltig. Ausgabe nur auf stdout, Meldungen auf stderr."""
+    if mgr.needs_setup():
+        data = {"version": core.__version__, "install": None, "error": _("Kein AddOns-Ordner eingerichtet.")}
+        print(json.dumps(data, ensure_ascii=False) if as_json else data["error"])
+        return 1
+    data = status_data(mgr, _scan_check_quiet(mgr))
+    if as_json:
+        print(json.dumps(data, ensure_ascii=False, indent=2))
+        return 0
+    print(_("Updates: {n}, festgehalten: {h}, Verdachtsfälle: {s}, veraltet für die Spielversion: {o}").format(
+        n=len(data["updates"]), h=data["held"], s=len(data["suspects"]), o=data["patch"]["outdated"]))
+    for u in data["updates"]:
+        print("  {:<28} {} → {}".format(u["name"][:28], u["installed"] or "?", u["available"] or "?"))
+    return 0
+
+
+def _scan_check_quiet(mgr):
+    try:
+        return _scan_check(mgr)
+    except ApiError as e:
+        print(str(e), file=sys.stderr)
+        return mgr.scan()
 
 
 def launch_cmd(mgr, target):
@@ -1097,15 +1305,27 @@ def main(argv=None):
     ap.add_argument("--cleanup", action="store_true", help=_("Funde zum Aufräumen auflisten"))
     ap.add_argument("--sync", choices=("status", "export", "import"),
                     help=_("Abgleich zwischen Rechnern: Stand anzeigen, ablegen oder übernehmen; Exit-Code 0 ok, 1 Fehler, 2 übersprungen (WoW läuft)"))
-    ap.add_argument("--yes", action="store_true", help=_("mit --sync import: ohne Rückfrage übernehmen"))
+    ap.add_argument("--yes", action="store_true", help=_("mit --sync import oder --starter NAME: ohne Rückfrage ausführen"))
     ap.add_argument("--weakauras", action="store_true", help=_("WeakAuras-Updates von wago.io anzeigen"))
     ap.add_argument("--apply", action="store_true",
-                    help=_("mit --cleanup: Funde in den Papierkorb verschieben; mit --weakauras: Updates bereitstellen"))
+                    help=_("mit --cleanup: Funde in den Papierkorb verschieben; mit --weakauras: Updates bereitstellen; mit --patchday: veraltete abschalten"))
     ap.add_argument("--update", action="store_true",
                     help=_("veraltete Addons ohne Rückfragen aktualisieren (nicht bei laufendem WoW); Exit-Code 0 ok, 1 Fehler, 2 übersprungen"))
     ap.add_argument("--quiet", action="store_true", help=_("mit --update: nur Zusammenfassung und Fehler ausgeben"))
     ap.add_argument("--run", nargs=argparse.REMAINDER, metavar="CMD",
                     help=_("nach dem Update CMD starten (impliziert --update), z. B. Steam-Startoption: wfa --update --run %%command%%"))
+    ap.add_argument("--no-wait", dest="no_wait", action="store_true",
+                    help=_("mit --update: die eingestellte Wartezeit für neue Versionen übergehen"))
+    ap.add_argument("--patchday", action="store_true",
+                    help=_("Patch-Übersicht: welche Addons passen zur Spielversion; mit --apply die veralteten abschalten; Exit-Code 0 ok, 1 Fehler, 2 übersprungen (WoW läuft)"))
+    ap.add_argument("--packs", nargs="?", const="status", choices=("status", "apply"), metavar="status|apply",
+                    help=_("Abos (Addon-Pakete): Stand zeigen oder fehlende, bereits bestätigte Pflicht-Addons installieren; Exit-Code 0 ok, 1 Fehler, 2 übersprungen (WoW läuft)"))
+    ap.add_argument("--starter", nargs="?", const="", metavar="NAME",
+                    help=_("Starterpakete auflisten, mit NAME den Inhalt zeigen; mit --yes die fehlenden Pflicht-Addons installieren"))
+    ap.add_argument("--companion", choices=("status", "install", "remove", "perf"),
+                    help=_("Begleit-Addon: Stand, einrichten, entfernen oder Leistungsübersicht; Exit-Code 0 ok, 1 Fehler"))
+    ap.add_argument("--status", action="store_true", help=_("Gesamtstand (mit --json maschinenlesbar, z. B. für Steam-Deck-Plugins)"))
+    ap.add_argument("--json", action="store_true", help=_("mit --status: Ausgabe als JSON"))
     ap.add_argument("--sets", action="store_true", help=_("Addon-Sets auflisten"))
     ap.add_argument("--set", metavar="NAME", help=_("Addon-Set anwenden (alle Charaktere oder --char)"))
     ap.add_argument("--char", action="append", metavar="NAME-REALM",
@@ -1126,10 +1346,16 @@ def main(argv=None):
     args = ap.parse_args(argv)
     if run is not None:
         args.run = run
-    if args.apply and not (args.cleanup or args.weakauras):
-        ap.error(_("--apply gehört zu --cleanup oder --weakauras"))
-    if args.yes and not args.sync:
-        ap.error(_("--yes gehört zu --sync"))
+    if args.apply and not (args.cleanup or args.weakauras or args.patchday):
+        ap.error(_("--apply gehört zu --cleanup oder --weakauras (und zu --patchday)"))
+    if args.yes and not (args.sync or args.starter):
+        ap.error(_("--yes gehört zu --sync (und zu --starter NAME)"))
+    if args.yes and args.starter == "" and not args.sync:
+        ap.error(_("--yes braucht bei --starter einen Namen"))
+    if args.json and not args.status:
+        ap.error(_("--json gehört zu --status"))
+    if args.no_wait and not (args.update or args.run is not None):
+        ap.error(_("--no-wait gehört zu --update"))
     if args.char and not args.set:
         ap.error(_("--char gehört zu --set"))
     if args.run is not None and args.run[:1] == ["--"]:
@@ -1143,7 +1369,8 @@ def main(argv=None):
     actions = [bool(args.update or args.run), bool(args.launch) and not (args.update or args.run), args.installations,
                bool(args.use), args.sets, bool(args.set), args.errors is not None, args.snapshot is not None,
                args.snapshots, bool(args.restore_snapshot), bool(args.sync), args.weakauras, args.cleanup,
-               bool(args.export), bool(args.import_list)]
+               bool(args.export), bool(args.import_list), args.patchday, bool(args.packs), args.starter is not None,
+               bool(args.companion), args.status]
     if sum(map(bool, actions)) > 1:   # sonst liefe nur die erste still, der Rest wuerde verschluckt
         ap.error(_("Bitte nur eine Aktion je Aufruf (erlaubt sind --update mit --run oder --launch)."))
     if args.use and args.addons_dir:
@@ -1154,8 +1381,17 @@ def main(argv=None):
         if args.sync or args.weakauras:   # vor der Einrichtungspruefung: ein fehlendes Modul faellt sofort auf
             import wfa_sync  # noqa: F401
             import wfa_wago  # noqa: F401
+        if args.patchday:
+            import wfa_patchday  # noqa: F401
+        if args.packs or args.starter is not None:
+            import wfa_packs  # noqa: F401
+        if args.companion:
+            import wfa_companion  # noqa: F401
         quiet = args.quiet and bool(args.update or args.run)
-        mgr = Manager(addons_dir=args.addons_dir, log=(lambda _s: None) if quiet else print)
+        if args.status:   # stdout gehoert den Daten (JSON); Meldungen des Managers nach stderr
+            mgr = Manager(addons_dir=args.addons_dir, log=lambda s: print(s, file=sys.stderr))
+        else:
+            mgr = Manager(addons_dir=args.addons_dir, log=(lambda _s: None) if quiet else print)
         if args.update or args.run:
             code = update_cmd(mgr, args)
             return launch_cmd(mgr, args.launch) if args.launch else code
@@ -1165,6 +1401,8 @@ def main(argv=None):
             return installations_cmd(mgr)
         if args.use:
             return use_cmd(mgr, args.use)
+        if args.status:
+            return status_cmd(mgr, args.json)
         if mgr.needs_setup():
             if args.addons_dir:
                 print(_("AddOns-Ordner nicht gefunden: {path}").format(path=args.addons_dir), file=sys.stderr)
@@ -1197,6 +1435,15 @@ def main(argv=None):
             return wfa_wago.cli_weakauras(mgr, apply=args.apply)
         if args.cleanup:
             return cleanup_cmd(mgr, args.apply)
+        if args.patchday:
+            return patchday_cmd(mgr, args.apply)
+        if args.packs:
+            return packs_cmd(mgr, args.packs)
+        if args.starter is not None:
+            return starter_cmd(mgr, args.starter, args.yes)
+        if args.companion:
+            import wfa_companion
+            return wfa_companion.cli_companion(mgr, args.companion)
         if args.export:
             return export_cmd(mgr, args.export)
         if args.import_list:
