@@ -360,6 +360,21 @@ class TestCli(Base):
         rc, text = A.cli_arsenal(SimpleNamespace(addons_dir=None), None, lambda s: None), ""
         self.assertEqual(rc, 1)
 
+class TestGfxHelpers(Base):
+    def test_icons_choice_and_profession_recs(self):
+        mgr = SimpleNamespace(paths=SimpleNamespace(config_dir=self.tmp / "cfg"), addons_dir=self.addons)
+        self.assertIsNone(A.icons_choice(mgr))
+        A.save_settings(mgr, icons=True)
+        self.assertIs(A.icons_choice(mgr), True)
+        A.save_settings(mgr, icons="ja")
+        self.assertIsNone(A.icons_choice(mgr))
+        c = A.characters(put(self, {"Realm-Aria": FULL}))[0]
+        recs = A.recommend(c, rules=A.load_rules(RULES), packs=[])
+        herb = A.recs_for_profession(recs, c.professions[0])
+        self.assertTrue(all("Kräuterkunde" in r.why for r in herb))
+        self.assertEqual(A.QUALITY_NAMES[7], "Erbstück")
+
+
 
 if __name__ == "__main__":
     unittest.main()

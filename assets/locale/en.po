@@ -6521,3 +6521,107 @@ msgstr "View in Arsenal …"
 #: wfa_cli.py
 msgid "Charaktere (Arsenal): Liste; mit NAME Berufe, Ausrüstung und empfohlene Addons; Exit-Code 0 ok, 1 Fehler"
 msgstr "Characters (Arsenal): list; with NAME professions, gear and recommended addons; exit code 0 ok, 1 error"
+
+#: wfa_arsenal.py
+msgid "Schlecht"
+msgstr "Poor"
+
+#: wfa_arsenal.py
+msgid "Gewöhnlich"
+msgstr "Common"
+
+#: wfa_arsenal.py
+msgid "Ungewöhnlich"
+msgstr "Uncommon"
+
+#: wfa_arsenal.py
+msgid "Selten"
+msgstr "Rare"
+
+#: wfa_arsenal.py
+msgid "Episch"
+msgstr "Epic"
+
+#: wfa_arsenal.py
+msgid "Legendär"
+msgstr "Legendary"
+
+#: wfa_arsenal.py
+msgid "Artefakt"
+msgstr "Artifact"
+
+#: wfa_arsenal.py
+msgid "Erbstück"
+msgstr "Heirloom"
+
+#: wfa_arsenal_ui.py
+msgid "Gold"
+msgstr "Gold"
+
+#: wfa_arsenal_ui.py
+msgid "Silber"
+msgstr "Silver"
+
+#: wfa_arsenal_ui.py
+msgid "Kupfer"
+msgstr "Copper"
+
+#: wfa_arsenal_ui.py
+msgid "Symbole von Wowhead laden? Dann sieht das Charakterfenster aus wie im Spiel. Gesendet werden nur die Nummern der Gegenstände. Nichts davon ist im Manager enthalten."
+msgstr "Load icons from Wowhead? Then the character window looks like the one in the game. Only the item numbers are sent. None of it is included in the manager."
+
+#: wfa_arsenal_ui.py
+msgid "Laden"
+msgstr "Load"
+
+#: wfa_arsenal_ui.py
+msgid "Nein danke"
+msgstr "No thanks"
+
+#: wfa_arsenal_ui.py
+msgid "Alle zeigen"
+msgstr "Show all"
+
+#: wfa_arsenal_ui.py
+msgid "Symbole von Wowhead laden"
+msgstr "Load icons from Wowhead"
+
+#: wfa_arsenal_ui.py
+msgid "Lädt kleine Bilder aus dem Internet und merkt sie sich auf diesem Rechner."
+msgstr "Downloads small images from the internet and keeps them on this computer."
+
+#: wfa_arsenal_ui.py
+msgid "leer"
+msgstr "empty"
+
+#: wfa_arsenal_ui.py
+msgid "Gegenstandsstufe {n}"
+msgstr "Item level {n}"
+
+#: wfa_arsenal_ui.py
+msgid "Gegenstandsstufe {ilvl}"
+msgstr "Item level {ilvl}"
+
+#: wfa_arsenal_ui.py
+msgid "max. {ilvl}"
+msgstr "max. {ilvl}"
+
+#: wfa_arsenal_ui.py
+msgid "Empfohlen: {names}"
+msgstr "Recommended: {names}"
+
+#: wfa_arsenal_ui.py
+msgid "Keine eigene Empfehlung."
+msgstr "No specific recommendation."
+
+#: wfa_arsenal_ui.py
+msgid "Hauptberufe"
+msgstr "Primary professions"
+
+#: wfa_arsenal_ui.py
+msgid "Nebenberufe"
+msgstr "Secondary professions"
+
+#: wfa_arsenal_ui.py
+msgid "Nur Addons für {profession}"
+msgstr "Only addons for {profession}"

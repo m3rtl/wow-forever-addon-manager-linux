@@ -78,7 +78,7 @@
   <releases>
     <release version="1.0.0" date="2026-12-20">
       <description>
-        <p>An error watchdog that offers to roll an addon back and skip the bad version, an optional waiting period for new versions, a patch overview after game updates, addon packs (starter packs and guild subscriptions), and an optional companion addon that shows how the game runs. New command line options: --patchday, --packs, --starter, --companion and --status --json.</p>
+        <p>An error watchdog that offers to roll an addon back and skip the bad version, an optional waiting period for new versions, a patch overview after game updates, addon packs (starter packs and guild subscriptions), an optional companion addon that shows how the game runs, and a character view in the style of the in-game character window with professions and addon recommendations per character. New command line options: --patchday, --packs, --starter, --companion, --chars and --status --json.</p>
       </description>
     </release>
     <release version="0.9.1" date="2026-12-13">

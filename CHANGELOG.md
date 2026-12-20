@@ -2,7 +2,7 @@
 
 Alle nennenswerten Änderungen am WoW: Forever Addon-Manager. Die Abschnitte dienen zugleich als Text der GitHub-Releases.
 
-## 1.0.0 – unveröffentlicht
+## 1.0.0 – 2026-12-20
 
 ### Neu
 
@@ -11,7 +11,7 @@ Alle nennenswerten Änderungen am WoW: Forever Addon-Manager. Die Abschnitte die
 - **Patch-Übersicht**: ☰ → „Patch-Übersicht …“ zeigt nach einem Spiel-Update, welche Addons zur neuen Version passen, welche ein Update haben und welche veraltet sind. Veraltete lassen sich vorläufig abschalten (nur dort, wo sie an waren; mit Sicherung, nie bei laufendem WoW) und gehen automatisch wieder an, sobald sie passen. Dazu ein Schalter „Veraltete Addons trotzdem laden“ (wirkt beim nächsten Spielstart).
 - **Addon-Pakete**: ☰ → „Addon-Pakete …“. Acht Starterpakete (Einsteiger, Gruppe und Raid, Heiler, Tank, Schaden, Berufe und Handel, Quests und Karte, Oberfläche) und Abos: Eine Liste von Addons und WeakAuras, die jemand (z. B. deine Gilde) unter einem Link bereitstellt. Der Manager zeigt, was fehlt, und installiert es auf Klick. Automatisch geschieht das nur für Einträge, die du vorher bestätigt hast; Neues und alles von GitHub fragt immer erst nach. WeakAuras aus Paketen werden wie die WeakAuras-Updates fürs Spiel bereitgestellt.
 - **Begleit-Addon „WFACompanion“** (freiwillig, ☰ → „Spiel & Leistung …“): Ein kleines Addon, das der Manager auf Wunsch einrichtet und wieder entfernt. Es zeichnet Lua-Fehler, den CPU- und Speicherverbrauch je Addon, FPS je Sitzung und deine Charaktere auf. Der Manager zeigt daraus, welche Addons bremsen oder seit einem Update langsamer wurden und welche lange nicht geladen waren. Umgekehrt zeigt das Addon beim Anmelden, welche Updates bereitliegen, und kann Wünsche (z. B. „Alle Updates installieren“) an den Manager weitergeben, die dieser prüft und erst dann ausführt. Alles bleibt lokal auf deinem Rechner, nichts wird gesendet.
-- **Charaktere (Arsenal)**: ☰ → „Charaktere (Arsenal) …“ zeigt deine Charaktere mit Klasse, Stufe, Spezialisierung, Berufen, Ausrüstung und Gegenstandsstufe. Zu jedem Charakter nennt der Manager passende Addons und sagt, welche davon noch fehlen; sie lassen sich auf Klick installieren. Die Daten kommen vom Begleit-Addon (sie erscheinen nach dem ersten Spielen und Abmelden). Im Dialog „Spiel & Leistung“ öffnet „Im Arsenal ansehen …“ den gewählten Charakter direkt.
+- **Charaktere (Arsenal)**: ☰ → „Charaktere (Arsenal) …“ zeigt deine Charaktere wie das Charakterfenster im Spiel: Ausrüstungsplätze mit Rahmen in Qualitätsfarbe rund um Name, Klasse, Spezialisierung und Gegenstandsstufe, dazu Gold, Gilde und Erfolgspunkte; die Reiter „Berufe“ und „Addons“ zeigen Berufe mit Fortschritt und passende Addons. Symbole für Gegenstände, Berufe und Klassen lädt der Manager auf Wunsch von Wowhead (er fragt vorher; ohne Zustimmung erscheinen gezeichnete Platzhalter). Zu jedem Charakter nennt der Manager passende Addons und sagt, welche davon noch fehlen; sie lassen sich auf Klick installieren. Die Daten kommen vom Begleit-Addon (sie erscheinen nach dem ersten Spielen und Abmelden). Im Dialog „Spiel & Leistung“ öffnet „Im Arsenal ansehen …“ den gewählten Charakter direkt.
 - **Neue Kommandozeilen-Optionen**:
   - `--no-wait` (mit `--update`): Wartezeit übergehen.
   - `--patchday [--apply]`: Patch-Übersicht als Tabelle, mit `--apply` die veralteten Addons abschalten.

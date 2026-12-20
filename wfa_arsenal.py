@@ -35,7 +35,9 @@ CLASS_LABELS = {"WARRIOR": N_("Krieger"), "PALADIN": N_("Paladin"), "HUNTER": N_
 # Klassenfarben wie im Spiel (RAID_CLASS_COLORS)
 CLASS_COLORS = {"WARRIOR": "#C69B6D", "PALADIN": "#F48CBA", "HUNTER": "#AAD372", "ROGUE": "#FFF468", "PRIEST": "#B8B8B8",
                 "SHAMAN": "#0070DD", "MAGE": "#3FC7EB", "WARLOCK": "#8788EE", "DRUID": "#FF7C0A"}
-QUALITY_COLORS = {0: "#9d9d9d", 1: "#ffffff", 2: "#1eff00", 3: "#0070dd", 4: "#a335ee", 5: "#ff8000", 6: "#e6cc80"}
+QUALITY_COLORS = {0: "#9d9d9d", 1: "#ffffff", 2: "#1eff00", 3: "#0070dd", 4: "#a335ee", 5: "#ff8000", 6: "#e6cc80", 7: "#00ccff"}
+QUALITY_NAMES = {0: N_("Schlecht"), 1: N_("Gewöhnlich"), 2: N_("Ungewöhnlich"), 3: N_("Selten"), 4: N_("Episch"),
+                 5: N_("Legendär"), 6: N_("Artefakt"), 7: N_("Erbstück")}
 # Ausruestungsplaetze (INVSLOT), Namen wie im Charakterfenster
 SLOT_NAMES = {1: N_("Kopf"), 2: N_("Hals"), 3: N_("Schultern"), 4: N_("Hemd"), 5: N_("Brust"), 6: N_("Taille"), 7: N_("Beine"), 8: N_("Füße"),
               9: N_("Handgelenke"), 10: N_("Hände"), 11: N_("Finger 1"), 12: N_("Finger 2"), 13: N_("Schmuck 1"), 14: N_("Schmuck 2"),
@@ -158,7 +160,7 @@ def _gear(c) -> list:
         if slot <= 0:
             continue
         q = _i(g.get("quality"))
-        out.append(GearItem(slot, _s(g.get("name")), _i(g.get("id")), _i(g.get("ilvl")), q if 0 <= q <= 6 else 1))
+        out.append(GearItem(slot, _s(g.get("name")), _i(g.get("id")), _i(g.get("ilvl")), q if 0 <= q <= 7 else 1))
     return sorted(out, key=lambda g: g.slot)
 
 
@@ -237,6 +239,18 @@ def save_settings(mgr, **changes) -> dict:
             pass
         raise
     return d
+
+
+def icons_choice(mgr):
+    """Wahl zum Laden von Symbolen: None (noch nicht gefragt), True oder False."""
+    v = load_settings(mgr).get("icons")
+    return v if isinstance(v, bool) else None
+
+
+def recs_for_profession(recs, prof) -> list:
+    """Empfehlungen, die ausdruecklich wegen dieses Berufs genannt werden (nicht die fuer alle Berufe)."""
+    why = _("für {profession}").format(profession=prof.name)
+    return [r for r in recs if why in r.reasons]
 
 
 def config_region(wtf) -> str | None:

@@ -91,7 +91,7 @@ Installiere die GNOME-Erweiterung „AppIndicator and KStatusNotifierItem Suppor
 
 **Was passiert mit meinen Daten?**<br>
 Alles bleibt auf deinem Rechner. Das Programm spricht nur mit CurseForge, GitHub, WoWInterface, wago.io (nur für WeakAuras-Updates) und den Download-Servern der Addons. Keine Telemetrie.
-Das Begleit-Addon speichert seine Messwerte nur in den SavedVariables auf deinem Rechner und sendet nichts. Abos rufen nur die Links ab, die du selbst eingetragen hast.
+Das Begleit-Addon speichert seine Messwerte nur in den SavedVariables auf deinem Rechner und sendet nichts. Abos rufen nur die Links ab, die du selbst eingetragen hast. Symbole im Charakterfenster werden nur nach deiner Zustimmung von Wowhead geladen (dabei wird nur die Gegenstandsnummer bzw. der Symbolname übertragen).
 
 ## Aus dem Quellcode starten
 
