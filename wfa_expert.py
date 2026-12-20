@@ -14,6 +14,7 @@ import wfa_chars  # noqa: E402
 import wfa_cleanup  # noqa: E402
 import wfa_core as core  # noqa: E402
 import wfa_gui as G  # noqa: E402
+import wfa_guard  # noqa: E402
 import wfa_health  # noqa: E402
 import wfa_newaddon  # noqa: E402
 import wfa_sets  # noqa: E402
@@ -695,8 +696,9 @@ def _upd_text(e):
 
 
 class BugsDialog(_Base):
-    def __init__(self, app):
+    def __init__(self, app, select_key=None):
         super().__init__(app, _("Fehleranalyse"), 780, 540)
+        self.select_key = select_key   # Gruppe, die nach dem Laden vorgewaehlt wird
         self.after = None   # Aktion, die nach dem Schliessen laeuft (Zuruecksetzen, Verlauf)
         self.groups = []
         self.head = Gtk.Label(xalign=0, wrap=True, max_width_chars=90)
@@ -737,6 +739,7 @@ class BugsDialog(_Base):
         row = Gtk.Box(spacing=6)
         self.rollback_btn = self.button(row, _("Zurücksetzen …"), self.on_rollback, destructive=True)
         self.hist_btn = self.button(row, _("Verlauf …"), self.on_history)
+        self.quiet_btn = self.button(row, _("Nicht mehr melden"), self.on_dismiss)
         self.copy_btn = self.button(row, _("Fehlertext kopieren"), self.on_copy)
         self.button(row, _("Neu laden"), self.load)
         self.body.pack_start(row, False, False, 0)
@@ -756,7 +759,8 @@ class BugsDialog(_Base):
 
         def job():
             errs = wfa_bugs.load_errors(wtf)
-            return sum(e.count for e in errs), wfa_bugs.group_errors(errs, fmap, hist)
+            srcs = (bool(wfa_bugs.bug_files(wtf)), bool(wfa_bugs.companion_files(wtf)))
+            return sum(e.count for e in errs), wfa_bugs.group_errors(errs, fmap, hist), srcs
         self.work(job, self.loaded, _("Lese Fehler …"))
 
     def loaded(self, res, err):
@@ -765,7 +769,7 @@ class BugsDialog(_Base):
         if err:
             self.fail(err)
             return
-        total, self.groups = res
+        total, self.groups, srcs = res
         self.store.clear()
         known = self.folder_map()
         for g in self.groups:
@@ -777,9 +781,10 @@ class BugsDialog(_Base):
             self.store.append([name, str(g.count), since, _upd_text(g.last_update) if g.last_update else "–",
                                fmt_dt(g.last), Pango.Weight.BOLD if new else Pango.Weight.NORMAL,
                                G.ORANGE if new else None, g])
-        self.head.set_text(ngettext("{n} Fehler in 1 Addon, aufgezeichnet von !BugGrabber.",
-                                    "{n} Fehler in {m} Addons, aufgezeichnet von !BugGrabber.", len(self.groups))
-                           .format(n=total, m=len(self.groups)))
+        source = (_("Aufgezeichnet von !BugGrabber und dem Begleit-Addon.") if all(srcs) else
+                  _("Aufgezeichnet vom Begleit-Addon.") if srcs[1] else _("Aufgezeichnet von !BugGrabber."))
+        self.head.set_text(ngettext("{n} Fehler in 1 Addon.", "{n} Fehler in {m} Addons.", len(self.groups))
+                           .format(n=total, m=len(self.groups)) + " " + source)
         if self.mgr.wow_running():
             self.running.set_markup('<span foreground="{}">{}</span>'.format(
                 G.ORANGE, esc(_("WoW läuft: Stand vom letzten Abmelden oder /reload."))))
@@ -789,7 +794,20 @@ class BugsDialog(_Base):
         self.list_box.set_visible(bool(self.groups))
         self.text_box.set_visible(bool(self.groups))
         self.empty.set_visible(not self.groups)
+        self.preselect()
         self.sync()
+
+    def preselect(self):
+        """Gruppe zu select_key (Schluessel des Addons) markieren, einmalig."""
+        key, self.select_key = self.select_key, None
+        if not key:
+            return
+        for row in self.store:
+            g = row[7]
+            if key in (g.key, (g.last_update or {}).get("key")):
+                self.tree.get_selection().select_iter(row.iter)
+                self.tree.scroll_to_cell(row.path, None, False, 0, 0)
+                return
 
     def selected(self):
         model, it = self.tree.get_selection().get_selected()
@@ -798,6 +816,7 @@ class BugsDialog(_Base):
     def sync(self):
         g = self.selected()
         self.hist_btn.set_sensitive(g is not None)
+        self.quiet_btn.set_sensitive(g is not None and wfa_guard.target_for(self.mgr, g, getattr(self.app, "pkgs", None)) is not None)
         self.copy_btn.set_sensitive(g is not None)
         backup = (g.last_update or {}).get("backup") if g else None
         ok = bool(backup) and backup in {b.name for b in self.mgr.list_backups()}
@@ -825,24 +844,50 @@ class BugsDialog(_Base):
 
     def on_rollback(self):
         g = self.selected()
-        if g is None or not g.last_update:
+        target = wfa_guard.target_for(self.mgr, g, getattr(self.app, "pkgs", None)) if g is not None else None
+        if target is None:
             return
-        backups = {b.name: b for b in self.mgr.list_backups()}
-        b = backups.get(g.last_update.get("backup"))
-        if b is None:
-            return
-        fl = g.last_update.get("folders")
-        only = [f for f in fl if isinstance(f, str)] if isinstance(fl, list) else None
         if not wow_guard(self.d, self.mgr):
+            return
+        d = Gtk.MessageDialog(transient_for=self.d, modal=True, message_type=Gtk.MessageType.WARNING,
+                              text=_("Auf die vorige Version zurücksetzen?"))
+        d.format_secondary_text(_("{name} geht von {new} zurück auf {old}. Die aktuellen Ordner werden vorher selbst "
+                                  "gesichert.").format(name=target.name, new=target.new or "?", old=target.old or "?"))
+        skip = Gtk.CheckButton(label=_("Diese Version danach auslassen"), active=True)
+        skip.set_tooltip_text(_("Die fehlerhafte Version wird nicht mehr zum Update angeboten, "
+                                "bis eine neuere erscheint."))
+        d.get_message_area().pack_start(skip, False, False, 0)
+        d.add_button(_("Abbrechen"), Gtk.ResponseType.CANCEL)
+        G.add_button(d, _("Zurücksetzen"), Gtk.ResponseType.OK, destructive=True)
+        d.show_all()
+        go_on, skip_it = d.run() == Gtk.ResponseType.OK, skip.get_active()
+        d.destroy()
+        if not go_on:
             return
         app = self.app
 
-        def go():   # nach dem Schliessen, damit die Rueckfrage nicht hinter dem Dialog liegt
-            def ok():
-                app.log(_("Zurückgesetzt. Die Fehlerliste ändert sich erst nach dem nächsten Spielen."))
-            app.restore_backup_flow(b, only, on_done=ok)
+        def go():   # nach dem Schliessen, damit Meldungen nicht hinter dem Dialog liegen
+            def done(res, err):
+                if err:
+                    G.message(app.win, _("Zurücksetzen fehlgeschlagen"), G.err_text(err), Gtk.MessageType.ERROR)
+                else:
+                    G.message(app.win, _("Zurückgesetzt") if res.ok else _("Zurücksetzen fehlgeschlagen"), res.message,
+                              Gtk.MessageType.INFO if res.ok else Gtk.MessageType.ERROR)
+                    if res.ok:
+                        app.log(_("Zurückgesetzt. Die Fehlerliste ändert sich erst nach dem nächsten Spielen."))
+                app.rescan()
+            # wow_guard hat den unklaren Fall (Flatpak) schon abgefragt
+            app.bg(lambda: wfa_guard.rollback_and_skip(app.mgr, target, skip=skip_it, log=app.log, wow_ok=True),
+                   done, _("Setze zurück …"))
         self.after = go
         self.d.response(Gtk.ResponseType.CLOSE)
+
+    def on_dismiss(self):
+        g = self.selected()
+        target = wfa_guard.target_for(self.mgr, g, getattr(self.app, "pkgs", None)) if g is not None else None
+        if target is not None:
+            wfa_guard.dismiss(self.mgr, target)
+            self.status.set_text(_("Dieser Fall wird nicht mehr gemeldet."))
 
     def on_history(self):
         g = self.selected()
@@ -859,12 +904,13 @@ class BugsDialog(_Base):
             self.status.set_text(_("Fehlertext kopiert."))
 
 
-def open_errors(app):
+def open_errors(app, select_key=None):
+    """Fehleranalyse oeffnen; select_key waehlt das Addon mit diesem Schluessel vor (Infozeile/Tray)."""
     mgr = app.mgr
     if not mgr.addons_dir:
         G.message(app.win, _("Kein AddOns-Ordner gewählt"), _("Bitte zuerst in den Einstellungen einen AddOns-Ordner wählen."))
         return
-    if not wfa_bugs.bug_grabber_installed(mgr.addons_dir):
+    if not wfa_bugs.error_source_installed(mgr.addons_dir):
         if G.ask(app.win, _("!BugGrabber ist nicht installiert"),
                  _("Die Fehleranalyse wertet aus, was das Addon !BugGrabber im Spiel aufzeichnet. Installiere es, "
                    "spiele eine Runde und öffne die Analyse danach erneut."), _("!BugGrabber suchen …")):
@@ -878,11 +924,11 @@ def open_errors(app):
                 app.handle_new(*result)
         return
     wtf = mgr.wtf_dir()
-    if not (wtf and wfa_bugs.bug_files(wtf)):
+    if not (wtf and wfa_bugs.error_files(wtf)):
         G.message(app.win, _("Noch keine Fehlerdaten"),
-                  _("!BugGrabber hat noch nichts gespeichert. WoW schreibt die Datei beim Abmelden oder mit /reload."))
+                  _("Es wurde noch nichts aufgezeichnet. WoW schreibt die Datei beim Abmelden oder mit /reload."))
         return
-    dlg = BugsDialog(app)
+    dlg = BugsDialog(app, select_key)
     dlg.run()
     if dlg.after:
         dlg.after()

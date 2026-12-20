@@ -5,6 +5,7 @@ import time
 from gi.repository import GLib
 
 import wfa_core as core
+import wfa_guard
 import wfa_selfupdate as selfupdate
 import wfa_tray
 from wfa_i18n import _, ngettext
@@ -34,6 +35,8 @@ class Background:
         self._updating = False
         self._self_busy = False
         self._stopped = False
+        self._guard_busy = False
+        self.guard_suspects = []    # aktuelle Verdachtsfaelle (Fehlerwaechter), fuer die Infozeile der GUI
 
     @property
     def available(self):
@@ -134,6 +137,58 @@ class Background:
         self._notify_updates(ups)
         if ups and self.cfg["auto_update"]:
             self._auto_update()
+        self._check_guard()
+
+    # --- Fehlerwaechter ---
+    def _check_guard(self):
+        """Addons mit vielen neuen Fehlern seit dem Update suchen (Datei lesen im Thread) und einmal melden."""
+        if self._stopped or self._guard_busy or not self.mgr.addons_dir:
+            return
+        self._guard_busy = True
+        pkgs = list(self.pkgs)
+
+        def work():
+            found, new, err = [], [], None
+            try:
+                found = wfa_guard.suspects(self.mgr, pkgs)
+                new = wfa_guard.mark_notified(self.mgr, found)   # Datei-I/O gehoert nicht in den GTK-Hauptthread
+            except Exception as e:  # noqa: BLE001 - der Waechter darf nie stoeren
+                err = e
+            GLib.idle_add(self._guard_done, found, new, err)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _guard_done(self, found, new, err):
+        self._guard_busy = False
+        if self._stopped:
+            return False
+        if err:
+            self._log(_("Fehlerwächter: {error}").format(error=err))
+            return False
+        self.guard_suspects = list(found)
+        hint = getattr(self.app, "set_guard_hint", None)
+        if hint:
+            try:
+                hint(wfa_guard.summary(found), found[0].key if found else None)
+            except Exception:  # noqa: BLE001
+                pass
+        if new:
+            first = new[0].key
+            wfa_tray.notify(_("Fehler nach einem Update"), wfa_guard.summary(new), core.asset_path("icon.svg"),
+                            [("default", _("Ansehen")), ("view", _("Ansehen"))],
+                            lambda _a, k=first: self._open_guard(k))
+        return False
+
+    def _open_guard(self, key):
+        """Hauptfenster zeigen und die Fehleranalyse beim betroffenen Addon oeffnen."""
+        self.app.present()
+        fn = getattr(self.app, "open_errors_for", None) or getattr(self.app, "on_expert_errors", None)
+        if fn is None:
+            return
+        try:
+            fn(key) if hasattr(self.app, "open_errors_for") else fn()
+        except Exception as e:  # noqa: BLE001
+            self._log(_("Fehleranalyse konnte nicht geöffnet werden: {error}").format(error=e))
 
     def _notify_client_change(self):
         """Der Manager erkennt beim Scan eine neue Client-Version (und sichert dann automatisch): einmal melden."""
@@ -175,8 +230,11 @@ class Background:
             self.app.present()
 
     # --- Aktualisieren ---
-    def _update_now(self, background=True):
+    def _update_now(self, background=True, only_mature=False):
+        """only_mature: automatischer Weg, der die Wartezeit fuer neue Versionen beachtet (Klick von Hand nicht)."""
         ups = self.mgr.updatable(self.pkgs)
+        if only_mature and ups:
+            ups = wfa_guard.split_mature(ups, wfa_guard.min_age_hours(self.mgr))[0]
         if not ups or self._updating:
             if not background:
                 self.app.present()
@@ -233,7 +291,7 @@ class Background:
         if running:
             self._wow_wait = GLib.timeout_add_seconds(self.wow_wait_s, self._wow_cb)
             return
-        self._update_now(background=True)
+        self._update_now(background=True, only_mature=True)
 
     def _wow_cb(self):
         if self._stopped:
@@ -242,13 +300,14 @@ class Background:
         if running:
             return True
         self._wow_wait = 0
+        self._check_guard()   # WoW ist beendet: die Fehlerdateien sind frisch geschrieben
         if running is None:
             return False
         if self.app.busy:
             self._wow_wait = GLib.timeout_add_seconds(BUSY_RETRY_S, self._wow_cb)
             return False
         if self.mgr.updatable(self.pkgs):
-            self._update_now(background=True)
+            self._update_now(background=True, only_mature=True)
         return False
 
     # --- Tray ---

@@ -16,6 +16,7 @@ TIME_FMT = "%Y/%m/%d %H:%M:%S"
 MAX_DEPTH = 80
 SAMPLE_MAX = 5
 SAMPLE_LEN = 2000   # je Nachricht und je Stack
+COMPANION_FOLDER = "WFACompanion"
 
 
 # ---------------------------------------------------------------- Lua-Literal-Parser
@@ -235,6 +236,7 @@ class BugError:
     count: int = 1
     session: int | None = None
     folders: list[str] = field(default_factory=list)
+    kind: str = ""   # "", "error", "blocked", "forbidden", "warning" (Begleit-Addon)
 
 
 _ADDON_PATH = re.compile(r"AddOns[/\\]+([^/\\:\"'\]\r\n]+?)[/\\]", re.I)  # nur Ordner, auch mit Leerzeichen
@@ -294,18 +296,22 @@ def _entry(raw) -> tuple[BugError, str] | None:
     stack = _str(raw.get("stack"))
     if not msg and not stack:
         return None
-    first = folders_in(msg) or folders_in(stack)
+    # Das Feld `addon` (Taint-Meldungen des Begleit-Addons) nennt den Ordner direkt und hat Vorrang vor der Pfadsuche
+    named = _str(raw.get("addon")).strip()
+    first = [named] if named else (folders_in(msg) or folders_in(stack))
     t = _time(raw.get("time"))
     cnt = _int(raw.get("counter"), 1)
-    err = BugError(msg, stack, t, cnt if cnt and cnt > 0 else 1, _int(raw.get("session")), first[:1])
+    err = BugError(msg, stack, t, cnt if cnt and cnt > 0 else 1, _int(raw.get("session")), first[:1],
+                   _str(raw.get("kind")).strip().lower())
     raw_time = raw.get("time")
     return err, _str(raw_time)
 
 
-def parse_bug_grabber(text: str) -> list[tuple[BugError, str]]:
-    """Fehler aus dem Text einer !BugGrabber.lua (mit der Roh-Zeitangabe fuer die Duplikatpruefung)."""
+def parse_errors(text: str, db_name: str) -> list[tuple[BugError, str]]:
+    """Fehler aus der Lua-Datei einer Fehlerquelle (Global `db_name`, Feld `errors`), mit der Roh-Zeitangabe
+    fuer die Duplikatpruefung."""
     vals, _ok = parse_lua_assignments(text)
-    db = vals.get("BugGrabberDB")
+    db = vals.get(db_name)
     errs = _as_list(db.get("errors")) if isinstance(db, dict) else []
     out = []
     for raw in errs:
@@ -313,6 +319,16 @@ def parse_bug_grabber(text: str) -> list[tuple[BugError, str]]:
         if e:
             out.append(e)
     return out
+
+
+def parse_bug_grabber(text: str) -> list[tuple[BugError, str]]:
+    """Fehler aus dem Text einer !BugGrabber.lua."""
+    return parse_errors(text, "BugGrabberDB")
+
+
+def parse_companion(text: str) -> list[tuple[BugError, str]]:
+    """Fehler aus der WFACompanion.lua des Begleit-Addons (gleiches Eintragsformat wie !BugGrabber)."""
+    return parse_errors(text, "WFACompanionDB")
 
 
 def _ci_child(parent: Path, name: str, want_dir=None):
@@ -333,8 +349,29 @@ def bug_grabber_installed(addons_dir) -> bool:
     return any(_ci_child(d, n, True) for n in ("!BugGrabber", "BugSack"))
 
 
+def error_source_installed(addons_dir) -> bool:
+    """Gibt es eine Fehlerquelle: !BugGrabber/BugSack oder das Begleit-Addon WFACompanion?"""
+    if not addons_dir:
+        return False
+    return bug_grabber_installed(addons_dir) or bool(_ci_child(Path(addons_dir), COMPANION_FOLDER, True))
+
+
 def bug_files(wtf) -> list[Path]:
     """Alle !BugGrabber.lua unter WTF/Account/*/SavedVariables."""
+    return _sv_files(wtf, "!BugGrabber.lua")
+
+
+def companion_files(wtf) -> list[Path]:
+    """Alle WFACompanion.lua unter WTF/Account/*/SavedVariables."""
+    return _sv_files(wtf, "WFACompanion.lua")
+
+
+def error_files(wtf) -> list[Path]:
+    """Dateien aller Fehlerquellen (!BugGrabber und Begleit-Addon)."""
+    return bug_files(wtf) + companion_files(wtf)
+
+
+def _sv_files(wtf, filename) -> list[Path]:
     out = []
     if not wtf:
         return out
@@ -347,22 +384,24 @@ def bug_files(wtf) -> list[Path]:
         return out
     for acc in accounts:
         sv = _ci_child(acc, "SavedVariables", True)
-        f = _ci_child(sv, "!BugGrabber.lua", False) if sv else None
+        f = _ci_child(sv, filename, False) if sv else None
         if f:
             out.append(f)
     return out
 
 
 def load_errors(wtf) -> list[BugError]:
-    """Fehler aller Konten, neueste zuletzt (Fehler ohne Zeit zuerst). Identische (message+time) zaehlen einmal."""
+    """Fehler aller Konten und Quellen, neueste zuletzt (Fehler ohne Zeit zuerst). Identische (message+time) zaehlen
+    einmal, auch wenn !BugGrabber und das Begleit-Addon denselben Fehler aufgezeichnet haben."""
     seen = set()
     out: list[BugError] = []
-    for f in bug_files(wtf):
+    sources = [(f, parse_bug_grabber) for f in bug_files(wtf)] + [(f, parse_companion) for f in companion_files(wtf)]
+    for f, parse in sources:
         try:
             text = f.read_bytes().decode("utf-8", "replace")
         except OSError:
             continue
-        for err, raw_time in parse_bug_grabber(text):
+        for err, raw_time in parse(text):
             k = (err.message, raw_time)
             if k in seen:
                 continue

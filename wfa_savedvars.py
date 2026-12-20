@@ -159,13 +159,18 @@ class SavedVarsMixin:
                       _("{files} Dateien zurückgeschrieben ({addons} Addons)").format(files=len(files), addons=len(names)), None, pre)
 
     # -- Update-Verlauf (JSON-Lines, neueste zuletzt)
-    def add_history(self, kind, key, name, old, new, source, backup, sv=None, folders=None):
+    def add_history(self, kind, key, name, old, new, source, backup, sv=None, folders=None, ident=None, file_date=None):
         e = dict(ts=time.strftime("%Y-%m-%dT%H:%M:%S"), kind=kind, key=key, name=name, old=old, new=new,
                  source=source, backup=backup, sv=sv)
         if self.addons_dir:
             e["install"] = str(self.addons_dir)
         if folders is not None:
             e["folders"] = list(folders)
+        # Kennung der installierten Remote-Version: damit laesst sich eine fehlerhafte Version spaeter gezielt auslassen
+        if ident is not None:
+            e["ident"] = ident
+        if file_date:
+            e["file_date"] = file_date
         hist = self.paths.history
         tmp = hist.with_name(f"{hist.name}.{os.getpid()}.{uuid.uuid4().hex[:8]}.tmp")
         try:
