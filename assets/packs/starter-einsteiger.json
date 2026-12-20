@@ -1,0 +1,62 @@
+{
+  "format": "wfa-pack-1",
+  "id": "starter-einsteiger",
+  "name": "Einsteiger",
+  "description": "Kleine Helfer, die den Alltag im Spiel angenehmer machen: weniger Klicks, mehr Überblick.",
+  "author": "WoW Forever Addon Manager",
+  "updated": "2026-12-20",
+  "roles": [
+    "new"
+  ],
+  "addons": [
+    {
+      "id": "cf:94855",
+      "name": "Leatrix Plus",
+      "why": "Viele Komfort-Optionen an einem Ort, zum Beispiel automatisches Verkaufen und schnelleres Looten.",
+      "optional": false
+    },
+    {
+      "id": "cf:5422",
+      "name": "Scrap (Junk Seller)",
+      "why": "Verkauft grauen Krempel automatisch beim Händler.",
+      "optional": false
+    },
+    {
+      "id": "cf:295182",
+      "name": "Speedy AutoLoot",
+      "why": "Beute wird schneller eingesammelt.",
+      "optional": true
+    },
+    {
+      "id": "cf:24541",
+      "name": "idTip",
+      "why": "Zeigt in Hinweisfenstern die Nummern von Gegenständen und Zaubern, nützlich bei Fragen im Chat.",
+      "optional": true
+    },
+    {
+      "id": "cf:99982",
+      "name": "AdvancedInterfaceOptions",
+      "why": "Schaltet versteckte Interface-Einstellungen frei.",
+      "optional": true
+    },
+    {
+      "id": "cf:446096",
+      "name": "MinimapButtonButton",
+      "why": "Sammelt die vielen Minimap-Symbole in einem Knopf.",
+      "optional": true
+    },
+    {
+      "id": "cf:6273",
+      "name": "BugSack",
+      "why": "Zeigt Fehlermeldungen übersichtlich, hilfreich, wenn ein Addon Ärger macht.",
+      "optional": true
+    },
+    {
+      "id": "cf:17809",
+      "name": "BlizzMove",
+      "why": "Macht Fenster frei verschiebbar.",
+      "optional": true
+    }
+  ],
+  "weakauras": []
+}

@@ -1,0 +1,57 @@
+{
+  "format": "wfa-pack-1",
+  "id": "starter-quest-karte",
+  "name": "Quests und Karte",
+  "description": "Quests finden, Wege auf der Karte sehen und beim Leveln geführt werden.",
+  "author": "WoW Forever Addon Manager",
+  "updated": "2026-12-20",
+  "roles": [
+    "quest",
+    "new"
+  ],
+  "addons": [
+    {
+      "id": "cf:334372",
+      "name": "Questie",
+      "why": "Zeigt Quests und Ziele auf der Karte.",
+      "optional": false
+    },
+    {
+      "id": "cf:1696795",
+      "name": "QuestieDB",
+      "why": "Datenpaket, das Questie braucht.",
+      "optional": false
+    },
+    {
+      "id": "cf:18808",
+      "name": "TomTom",
+      "why": "Wegpfeil zu Koordinaten und Zielen.",
+      "optional": true
+    },
+    {
+      "id": "cf:14154",
+      "name": "HandyNotes",
+      "why": "Notizen und Fundorte auf der Karte.",
+      "optional": true
+    },
+    {
+      "id": "cf:298842",
+      "name": "Leatrix Maps",
+      "why": "Bessere Weltkarte.",
+      "optional": true
+    },
+    {
+      "id": "cf:327139",
+      "name": "Guidelime",
+      "why": "Levelführer direkt im Spiel.",
+      "optional": true
+    },
+    {
+      "id": "cf:2489",
+      "name": "MapCoords",
+      "why": "Zeigt Koordinaten auf der Karte.",
+      "optional": true
+    }
+  ],
+  "weakauras": []
+}

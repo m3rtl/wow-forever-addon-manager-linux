@@ -1,0 +1,50 @@
+{
+  "format": "wfa-pack-1",
+  "id": "starter-heiler",
+  "name": "Heiler",
+  "description": "Übersichtliche Gruppenfenster und schnelle Zauber für Heilerinnen und Heiler.",
+  "author": "WoW Forever Addon Manager",
+  "updated": "2026-12-20",
+  "roles": [
+    "heal"
+  ],
+  "addons": [
+    {
+      "id": "cf:15226",
+      "name": "Grid2",
+      "why": "Schlanke Raidfenster zum Heilen.",
+      "optional": false
+    },
+    {
+      "id": "cf:15564",
+      "name": "Clique",
+      "why": "Zauber per Mausklick direkt auf die Gruppenfenster legen.",
+      "optional": false
+    },
+    {
+      "id": "cf:2154",
+      "name": "Decursive",
+      "why": "Entfernt Flüche und Gifte schnell.",
+      "optional": false
+    },
+    {
+      "id": "cf:4558",
+      "name": "Quartz",
+      "why": "Bessere Zauberleiste mit Verzögerungsanzeige.",
+      "optional": true
+    },
+    {
+      "id": "cf:8025",
+      "name": "TellMeWhen",
+      "why": "Zeigt Abklingzeiten und Verstärkungen als Symbole.",
+      "optional": true
+    },
+    {
+      "id": "cf:43975",
+      "name": "NugEnergy",
+      "why": "Übersichtliche Mana- und Energieanzeige.",
+      "optional": true
+    }
+  ],
+  "weakauras": []
+}

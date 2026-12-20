@@ -1,0 +1,62 @@
+{
+  "format": "wfa-pack-1",
+  "id": "starter-oberflaeche",
+  "name": "Oberfläche",
+  "description": "Das Spiel nach deinem Geschmack gestalten: Leisten, Taschen, Chat und Minikarte.",
+  "author": "WoW Forever Addon Manager",
+  "updated": "2026-12-20",
+  "roles": [
+    "ui"
+  ],
+  "addons": [
+    {
+      "id": "cf:13501",
+      "name": "Bartender4",
+      "why": "Aktionsleisten frei anordnen.",
+      "optional": false
+    },
+    {
+      "id": "cf:1592",
+      "name": "Bagnon",
+      "why": "Gemeinsame Taschen mit Suche.",
+      "optional": false
+    },
+    {
+      "id": "cf:13592",
+      "name": "Masque",
+      "why": "Gibt Tasten ein einheitliches Aussehen.",
+      "optional": true
+    },
+    {
+      "id": "cf:15936",
+      "name": "SexyMap",
+      "why": "Minikarte anpassen.",
+      "optional": true
+    },
+    {
+      "id": "cf:7473",
+      "name": "Prat 3.0",
+      "why": "Chat mit mehr Möglichkeiten.",
+      "optional": true
+    },
+    {
+      "id": "cf:14911",
+      "name": "X-Perl UnitFrames",
+      "why": "Neue Einheitenfenster für dich, Ziel und Gruppe.",
+      "optional": true
+    },
+    {
+      "id": "cf:489",
+      "name": "Titan Panel",
+      "why": "Informationsleiste am Bildschirmrand.",
+      "optional": true
+    },
+    {
+      "id": "cf:646134",
+      "name": "MoveAny",
+      "why": "Alle Fenster frei verschieben.",
+      "optional": true
+    }
+  ],
+  "weakauras": []
+}

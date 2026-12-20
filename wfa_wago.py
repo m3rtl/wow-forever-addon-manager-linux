@@ -185,10 +185,81 @@ def _atomic_write(path: Path, text: str):
             pass
 
 
+def _raw_settings(config_dir) -> dict:
+    try:
+        data = json.loads(_settings_path(config_dir).read_text("utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
 def save_settings(config_dir, settings: dict):
-    _atomic_write(_settings_path(config_dir), json.dumps(
-        {"auto_apply": bool(settings.get("auto_apply")), "ignored": sorted(set(settings.get("ignored") or []))},
-        indent=2, ensure_ascii=False) + "\n")
+    # Felder, die andere Teile in dieselbe Datei legen (Stash, kuenftige), bleiben erhalten
+    data = {k: v for k, v in _raw_settings(config_dir).items() if k not in ("auto_apply", "ignored")}
+    data["auto_apply"] = bool(settings.get("auto_apply"))
+    data["ignored"] = sorted(set(settings.get("ignored") or []))
+    _atomic_write(_settings_path(config_dir), json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+
+
+# -- Stash: Auras, die der Fork im Spiel unter "Neu installierbar" anbieten soll (z. B. aus Addon-Paketen)
+
+def load_stash(config_dir) -> dict:
+    """{Kennung: {name, author, encoded, version, semver, aliases}}; unbrauchbare Eintraege werden verworfen."""
+    raw = _raw_settings(config_dir).get("stash")
+    out = {}
+    for key, e in (raw.items() if isinstance(raw, dict) else ()):
+        if not (isinstance(key, str) and isinstance(e, dict)):
+            continue
+        enc = e.get("encoded")
+        if not (isinstance(enc, str) and enc.startswith("!")):
+            continue
+        al = e.get("aliases")
+        out[key] = dict(name=str(e.get("name") or key), author=str(e.get("author") or ""), encoded=enc,
+                        version=_int(e.get("version")), semver=str(e.get("semver") or ""),
+                        aliases=[a for a in al if isinstance(a, str)] if isinstance(al, list) else [])
+    return out
+
+
+def save_stash(config_dir, stash: dict):
+    data = _raw_settings(config_dir)
+    if stash:
+        data["stash"] = {k: stash[k] for k in sorted(stash)}
+    else:
+        data.pop("stash", None)
+    data.setdefault("auto_apply", False)
+    data.setdefault("ignored", [])
+    _atomic_write(_settings_path(config_dir), json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+
+
+def stash_names(entry_key, entry) -> set:
+    """Alle Schreibweisen, unter denen eine installierte Aura zu diesem Eintrag gehoeren kann (klein geschrieben)."""
+    return {entry_key.lower()} | {a.lower() for a in entry.get("aliases") or []}
+
+
+def prune_stash(stash: dict, installed_slugs) -> dict:
+    """Stash ohne die schon installierten Auras (nichts anderes wird entfernt)."""
+    have = {s.lower() for s in installed_slugs}
+    return {k: e for k, e in stash.items() if not (stash_names(k, e) & have)}
+
+
+def fetch_stash(wago_ids, http, cache_dir=None, errors=None) -> dict:
+    """Holt Name und Import-Text zu wago-Kennungen -> Stash-Eintraege (nur die gelungenen); Fehler je Kennung in errors."""
+    ids = list(dict.fromkeys(i for i in wago_ids if i))
+    ups = check([Aura(i, i, 0) for i in ids], http, errors)
+    for u in ups:
+        if u.status == "missing":
+            u.status, u.error = "error", _("bei wago.io nicht gefunden")
+            if errors is not None:
+                errors.append(f"{u.aura.slug}: {u.error}")
+        elif u.status == "current":      # Version 0 gemeldet: kein Text abrufbar
+            u.status, u.error = "error", _("Ungültige Antwort (kein JSON)")
+    fetch_strings([u for u in ups if u.newer], http, cache_dir=cache_dir, errors=errors)
+    out = {}
+    for u in ups:
+        if u.newer and u.encoded:
+            out[u.aura.slug] = dict(name=u.name or u.aura.slug, author=u.author, encoded=u.encoded, version=u.version,
+                                    semver=u.semver, aliases=[u.wago_id] if u.wago_id and u.wago_id != u.aura.slug else [])
+    return out
 
 
 # ---------------------------------------------------------------- Erkennung
@@ -469,12 +540,15 @@ def lua_long(text: str) -> str:
 
 
 def _lua_key(slug: str) -> str:
-    return '["' + slug.replace("\\", "\\\\").replace('"', '\\"') + '"]'
+    esc = slug.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\r", "\\r")
+    esc = re.sub(r"[\x00-\x1f\x7f]", lambda m: "\\%03d" % ord(m.group()), esc)
+    return '["' + esc + '"]'
 
 
-def data_lua(profile_key: str, data_global: str, updates, stopmotion=()) -> str:
+def data_lua(profile_key: str, data_global: str, updates, stopmotion=(), stash=None) -> str:
     """Inhalt von data.lua. Ausgegeben werden nur neuere Versionen mit vorliegendem Import-Text (sonst bote das
-    Spiel ein Update an, das sich nicht einspielen laesst)."""
+    Spiel ein Update an, das sich nicht einspielen laesst). stash: {Kennung: Eintrag} (siehe load_stash); der Fork
+    bietet sie im Spiel unter "Neu installierbar" an (Felder wie bei den Updates, Quelle "Wago")."""
     out = ["-- file generated automatically\n", f"{data_global} = {{\n", f"  {profile_key} = {{\n", "    slugs = {\n"]
     for u in updates:
         # Nur bereitgestellte Updates: ein Eintrag mit wagoVersion, aber ohne Text zeigt das Spiel als leeres Update
@@ -489,7 +563,19 @@ def data_lua(profile_key: str, data_global: str, updates, stopmotion=()) -> str:
         if u.changelog:
             out.append(f"        versionNote = {lua_long(u.changelog)},\n")
         out.append("      },\n")
-    out.append("    },\n    stash = {\n    },\n    stopmotionFiles = {\n")
+    out.append("    },\n    stash = {\n")
+    for key in sorted(stash or {}):
+        e = stash[key]
+        if not e.get("encoded"):
+            continue
+        out.append(f"      {_lua_key(key)} = {{\n")
+        for k, v in (("name", e.get("name")), ("author", e.get("author")), ("encoded", e["encoded"]),
+                     ("wagoVersion", str(e["version"]) if e.get("version") else ""), ("wagoSemver", e.get("semver")),
+                     ("source", "Wago")):
+            if v:
+                out.append(f"        {k} = {lua_long(v)},\n")
+        out.append("      },\n")
+    out.append("    },\n    stopmotionFiles = {\n")
     for fn, title in stopmotion:
         out.append(f"      [ {lua_long(fn)} ] = {lua_long(title)},\n")
     out.append("    },\n  },\n}")
@@ -567,12 +653,29 @@ def backup_companion(folder: Path, cache_dir, name):
     return dest
 
 
-def write_companion(profile: Profile, updates, addons_dir, client_interface=None, cache_dir=None) -> Path:
+def _stash_in_file(path: Path, fork: ForkProfile) -> dict:
+    """Stash einer frueher geschriebenen data.lua (damit Aufrufer, die keinen Stash kennen, ihn nicht loeschen)."""
+    try:
+        values, _complete = parse_lua_assignments(path.read_text("utf-8", "replace"))
+        old = values[fork.data_global][fork.key]["stash"]
+    except (OSError, KeyError, TypeError):
+        return {}
+    out = {}
+    for key, e in (old.items() if isinstance(old, dict) else ()):
+        if isinstance(key, str) and isinstance(e, dict) and isinstance(e.get("encoded"), str) and e["encoded"]:
+            out[key] = dict(name=str(e.get("name") or key), author=str(e.get("author") or ""), encoded=e["encoded"],
+                            version=_int(e.get("wagoVersion")), semver=str(e.get("wagoSemver") or ""))
+    return out
+
+
+def write_companion(profile: Profile, updates, addons_dir, client_interface=None, cache_dir=None, stash=None) -> Path:
     """Schreibt <AddOns>/<Companion>/ (toc, init.lua, data.lua) atomar je Datei; data.lua zuletzt. Ein vorhandener
-    Inhalt wird vorher in den Cache gesichert."""
+    Inhalt wird vorher in den Cache gesichert. stash None: der Stash der vorhandenen data.lua bleibt stehen."""
     fork = profile.fork
     base = Path(addons_dir)
     folder = _ci_child(base, fork.companion, True) or base / fork.companion
+    if stash is None:
+        stash = _stash_in_file(folder / "data.lua", fork)
     folder.mkdir(parents=True, exist_ok=True)
     if cache_dir:
         backup_companion(folder, cache_dir, fork.companion)
@@ -581,7 +684,7 @@ def write_companion(profile: Profile, updates, addons_dir, client_interface=None
     for pat in TOC_NAMES:
         _atomic_write(folder / pat.format(c=folder.name), toc)
     _atomic_write(folder / "init.lua", init_lua(fork))
-    _atomic_write(folder / "data.lua", data_lua(fork.key, fork.data_global, updates, _stopmotion(folder)))
+    _atomic_write(folder / "data.lua", data_lua(fork.key, fork.data_global, updates, _stopmotion(folder), stash))
     return folder
 
 
@@ -627,6 +730,18 @@ def run(mgr, apply=True, http=None, progress=None) -> RunResult:
     profiles, auras = scan(mgr)
     res.profiles = profiles
     iface = _client_interface(mgr.addons_dir)
+    # Stash bleibt ueber Laeufe erhalten; je Fork faellt heraus, was in DIESEM Fork installiert ist, dauerhaft nur,
+    # was in allen Forks schon da ist
+    stash = load_stash(cfg)
+    per_fork = {}
+    if profiles and stash:
+        per_fork = {p.fork.key: prune_stash(stash, (a.slug for a in auras[p.fork.key])) for p in profiles}
+        keep = {k: e for k, e in stash.items() if any(k in v for v in per_fork.values())}
+        if apply and len(keep) != len(stash):
+            try:
+                save_stash(cfg, keep)
+            except OSError as e:
+                res.errors.append(str(e))
     for p in profiles:
         say(_("Prüfe {title} …").format(title=p.title))
         ups = check(auras[p.fork.key], http, res.errors)
@@ -634,8 +749,9 @@ def run(mgr, apply=True, http=None, progress=None) -> RunResult:
         res.updates.extend(ups)
         res.newer += sum(1 for u in ups if u.newer and u.encoded)
         if apply and safe_to_write(ups):
-            if res.newer or _ci_child(Path(mgr.addons_dir), p.fork.companion, True):
-                write_companion(p, ups, mgr.addons_dir, iface, cache)
+            pstash = per_fork.get(p.fork.key, stash if not per_fork else {})
+            if res.newer or pstash or _ci_child(Path(mgr.addons_dir), p.fork.companion, True):
+                write_companion(p, ups, mgr.addons_dir, iface, cache, pstash)
                 res.wrote = True
                 res.written += sum(1 for u in ups if u.newer and u.encoded)
                 prune_cache(cache, ups)
