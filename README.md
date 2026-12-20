@@ -97,7 +97,7 @@ Das Begleit-Addon speichert seine Messwerte nur in den SavedVariables auf deinem
 
 ## Aus dem Quellcode starten
 
-Python 3.10+ sowie `python3-gi` und `gir1.2-gtk-3.0` installieren, den Quellcode laden und `./start.sh` ausführen. Kommandozeile: `./start.sh --help`.
+Python 3.10+ sowie `python3-gi`, `python3-gi-cairo` und `gir1.2-gtk-3.0` installieren, den Quellcode laden und `./start.sh` ausführen. Kommandozeile: `./start.sh --help`.
 
 ## Hinweis
 

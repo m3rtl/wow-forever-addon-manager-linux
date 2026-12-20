@@ -51,8 +51,34 @@ def _setup_language():
     wfa_i18n.setup(lang if isinstance(lang, str) else "auto")
 
 
+def _selftest_gfx():
+    """Interne Prüfung für den Release-Build: Cairo-Anbindung und Bildformate sind im Programm enthalten."""
+    try:
+        import gi
+        gi.require_version("Gdk", "3.0")
+        gi.require_version("GdkPixbuf", "2.0")
+        import cairo
+        from gi.repository import Gdk, GdkPixbuf
+        gi.require_foreign("cairo")
+        surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, 4, 4)
+        pix = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, 4, 4)
+        Gdk.cairo_set_source_pixbuf(cairo.Context(surface), pix, 0, 0)
+        formats = {f.get_name() for f in GdkPixbuf.Pixbuf.get_formats()}
+        missing = {"png", "jpeg"} - formats
+        if missing:
+            print("selftest-gfx: missing pixbuf formats: " + ", ".join(sorted(missing)), file=sys.stderr)
+            return 1
+    except Exception as e:  # noqa: BLE001 - jede Ausnahme ist hier ein Befund
+        print("selftest-gfx: %s: %s" % (type(e).__name__, e), file=sys.stderr)
+        return 1
+    print("selftest-gfx: ok")
+    return 0
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    if argv == ["--selftest-gfx"]:
+        return _selftest_gfx()
     _setup_language()
     if "--install-desktop-entry" in argv:
         import wfa_core

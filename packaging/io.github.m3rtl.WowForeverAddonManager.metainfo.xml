@@ -80,6 +80,11 @@
   </supports>
 
   <releases>
+    <release version="1.0.2" date="2026-12-20">
+      <description>
+        <p>Fixes the character view in the downloadable program: equipment slots, class crest and profession icons are drawn again. A build self-test now checks the drawing library.</p>
+      </description>
+    </release>
     <release version="1.0.1" date="2026-12-20">
       <description>
         <p>Characters are now a second main view: a switcher at the top of the window toggles between Addons and Characters (Ctrl+1 and Ctrl+2) instead of opening a separate dialog.</p>

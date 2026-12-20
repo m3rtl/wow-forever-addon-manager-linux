@@ -40,6 +40,7 @@ jobs:
             --hidden-import wfa_wowi --hidden-import wfa_wago --hidden-import wfa_wago_ui --hidden-import wfa_sync --hidden-import wfa_sync_ui \
             --hidden-import wfa_guard --hidden-import wfa_patchday --hidden-import wfa_patchday_ui --hidden-import wfa_packs --hidden-import wfa_packs_ui --hidden-import wfa_companion --hidden-import wfa_companion_ui \
             --hidden-import wfa_arsenal --hidden-import wfa_arsenal_ui --hidden-import wfa_icons \
+            --hidden-import cairo --hidden-import gi._gi_cairo \
             wow-forever-addon-manager.py
 
       - name: Smoke test
@@ -48,6 +49,8 @@ jobs:
         run: |
           ./dist/wow-forever-addon-manager --version
           ./dist/wow-forever-addon-manager --help
+          # Zeichnen (Charakterfenster) braucht die Cairo-Anbindung und PNG/JPEG im Binary
+          ./dist/wow-forever-addon-manager --selftest-gfx
           # Changelog fuer ☰ → Neuigkeiten liegt in der Datei
           grep -qa "CHANGELOG.md" dist/wow-forever-addon-manager
           # Uebersetzungskatalog liegt in der Datei

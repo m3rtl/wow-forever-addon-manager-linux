@@ -2,6 +2,15 @@
 
 Alle nennenswerten Änderungen am WoW: Forever Addon-Manager. Die Abschnitte dienen zugleich als Text der GitHub-Releases.
 
+## 1.0.2 – 2026-12-20
+
+### Behoben
+
+- **Charakterfenster im fertigen Programm leer**: Ausrüstungsplätze, Klassenwappen und Berufssymbole wurden in der heruntergeladenen Programmdatei nicht gezeichnet (nur Namen und Werte waren zu sehen). Die nötige Zeichenbibliothek ist jetzt im Programm enthalten; fehlt sie trotzdem einmal, erscheinen einfache Rahmen mit Anfangsbuchstaben statt leerer Flächen. Ein neuer Selbsttest beim Bauen verhindert, dass das wieder unbemerkt passiert.
+- Meldet das Spiel als Spezialisierung nur den Klassennamen, steht dort nicht mehr doppelt „Priester – Priester“, sondern nur die Rolle.
+- Das Klassenwappen bleibt gezeichnet in Klassenfarbe; das Bild von Wowhead passte nicht zur Klasse.
+- Hinweis: Gegenstände, die es nur in WoW: Forever gibt, kennt Wowhead nicht; sie zeigen weiter den Anfangsbuchstaben im Qualitätsrahmen.
+
 ## 1.0.1 – 2026-12-20
 
 ### Geändert

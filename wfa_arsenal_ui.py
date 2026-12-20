@@ -12,6 +12,14 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango  # noqa: E402
 
+try:
+    # Ausdrücklicher Import, damit PyInstaller pycairo mitpackt; ohne ihn bleiben alle Zeichenflächen leer.
+    import cairo  # noqa: E402,F401
+    gi.require_foreign("cairo")
+    HAVE_CAIRO = True
+except Exception:  # noqa: BLE001 - fehlt die Anbindung, zeigen die Felder Ersatz statt nichts
+    HAVE_CAIRO = False
+
 import wfa_arsenal as A  # noqa: E402
 import wfa_companion as C  # noqa: E402
 import wfa_expert as X  # noqa: E402
@@ -208,7 +216,7 @@ def _put_pixbuf(cr, pix, x, y, w, h):
     cr.restore()
 
 
-class Tile(Gtk.DrawingArea):
+class _DrawTile(Gtk.DrawingArea):
     """Quadratisches oder rundes Feld mit einem Zeichner; später lässt sich ein geladenes Bild einsetzen."""
 
     def __init__(self, size, painter):
@@ -225,6 +233,51 @@ class Tile(Gtk.DrawingArea):
     def set_pixbuf(self, pix):
         self.pix = pix
         self.queue_draw()
+
+
+_FALLBACK_CSS = set()
+
+
+class _PlainTile(Gtk.EventBox):
+    """Ersatz ohne Cairo: Rahmen per CSS, darin Bild oder Anfangsbuchstabe."""
+
+    def __init__(self, size, painter):
+        super().__init__()
+        self.size, self.pix = size, None
+        rgb, text = getattr(painter, "fallback", ((0.6, 0.55, 0.4), "?"))
+        hexc = "#%02x%02x%02x" % tuple(int(max(0, min(1, v)) * 255) for v in rgb)
+        cls = "wfa-tile-" + hexc[1:]
+        if cls not in _FALLBACK_CSS:
+            _FALLBACK_CSS.add(cls)
+            css = Gtk.CssProvider()
+            css.load_from_data(("." + cls + " { border: 2px solid " + hexc + "; background-color: #14161c; }").encode())
+            Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
+        self.get_style_context().add_class(cls)
+        self.set_size_request(size, size)
+        self.set_valign(Gtk.Align.START)
+        self.set_halign(Gtk.Align.START)
+        self.image = Gtk.Image()
+        self.label = Gtk.Label()
+        self.label.set_markup('<span foreground="%s" weight="bold" size="%d">%s</span>' % (hexc, max(8, size // 3) * 1024, GLib.markup_escape_text(text or "")))
+        self.stack = Gtk.Stack()
+        self.stack.add_named(self.label, "text")
+        self.stack.add_named(self.image, "image")
+        self.add(self.stack)
+        self.show_all()
+        self.stack.set_visible_child_name("text")
+
+    def set_pixbuf(self, pix):
+        self.pix = pix
+        if pix is None:
+            self.stack.set_visible_child_name("text")
+            return
+        n = max(8, self.size - 6)
+        self.image.set_from_pixbuf(pix.scale_simple(n, n, GdkPixbuf.InterpType.BILINEAR))
+        self.stack.set_visible_child_name("image")
+
+
+def Tile(size, painter):
+    return (_DrawTile if HAVE_CAIRO else _PlainTile)(size, painter)
 
 
 def slot_painter(slot, item):
@@ -248,6 +301,8 @@ def slot_painter(slot, item):
         cr.set_source_rgba(color[0], color[1], color[2], 1.0 if item else 0.5)
         cr.rectangle(1, 1, w - 2, h - 2)
         cr.stroke()
+    paint.fallback = (color if item else (0.45, 0.43, 0.36),
+                      (item.name or "?")[:1].upper() if item else _(A.SLOT_NAMES.get(slot, "?"))[:1])
     return paint
 
 
@@ -278,6 +333,7 @@ def crest_painter(class_file, label):
         cr.set_source_rgba(1, 1, 1, 0.35)
         cr.arc(c, c, c - 8, 0, 2 * math.pi)
         cr.stroke()
+    paint.fallback = (color, (label or "?")[:1].upper())
     return paint
 
 
@@ -294,6 +350,7 @@ def prof_painter(name):
         cr.set_line_width(2)
         cr.rectangle(1, 1, w - 2, h - 2)
         cr.stroke()
+    paint.fallback = ((0.79, 0.64, 0.15), (name or "?")[:1].upper())
     return paint
 
 
@@ -312,6 +369,9 @@ def shield_painter(cr, w, h, _pix):
     cr.line_to(w * 0.46, h * 0.62)
     cr.line_to(w * 0.72, h * 0.3)
     cr.stroke()
+
+
+shield_painter.fallback = ((0.9, 0.78, 0.35), "✓")
 
 
 def trim(text, n):
@@ -663,11 +723,11 @@ class ArsenalView(Gtk.Box):
         color = A.CLASS_COLORS.get(c.class_file, "#d9d4c3")
         bits = [b for b in (c.race, c.class_label) if b]
         line = _("Stufe {level}").format(level=c.level) + (" " + " ".join(bits) if bits else "")
-        extra = ", ".join(b for b in (c.spec, _(A.ROLE_TEXT[c.role]) if c.role in A.ROLE_TEXT else "") if b)
-        if c.spec and c.role in A.ROLE_TEXT:
-            extra = "%s (%s)" % (c.spec, _(A.ROLE_TEXT[c.role]))
-        if extra:
-            line += " – " + extra
+        role = _(A.ROLE_TEXT[c.role]) if c.role in A.ROLE_TEXT else ""
+        if c.spec_label:
+            line += " – " + c.spec_label + (" (%s)" % role if role else "")
+        elif role:
+            line += " (%s)" % role
         box.pack_start(self._label('<span foreground="%s">%s</span>' % (color, X.esc(line)), max_width_chars=34), False, False, 0)
         if c.guild:
             g = "&lt;%s&gt;" % X.esc(c.guild)
@@ -693,7 +753,7 @@ class ArsenalView(Gtk.Box):
                 box.pack_start(lab, False, False, 0)
         if c.achievement_points:
             row = Gtk.Box(spacing=6, halign=Gtk.Align.CENTER)
-            sh = Tile(18, lambda cr, w, h, pix: shield_painter(cr, w, h, pix))
+            sh = Tile(18, shield_painter)
             sh.set_valign(Gtk.Align.CENTER)
             row.pack_start(sh, False, False, 0)
             lab = Gtk.Label(label=_("Erfolgspunkte: {n}").format(n=c.achievement_points))
@@ -841,10 +901,8 @@ class ArsenalView(Gtk.Box):
         if not self.icons_on():
             return
         cache, gen = self.mgr.paths.cache, self.gen
+        # Das Klassenwappen bleibt gezeichnet: Wowheads „classicon_*“ zeigt nicht das Klassensymbol aus dem Spiel.
         jobs = []
-        cname = I.class_icon(c.class_file)
-        if cname:
-            jobs.append((("crest",), "icon", cname))
         for i, p in enumerate(c.professions):
             n = I.profession_icon(p.name, p.skill_line, p.icon)
             if n:

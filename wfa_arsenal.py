@@ -106,6 +106,14 @@ class Character:
         return self.class_name
 
     @property
+    def spec_label(self):
+        """Spezialisierung für die Anzeige; leer, wenn das Spiel nur den Klassennamen meldet (z. B. „Priester“)."""
+        spec = (self.spec or "").strip()
+        if not spec or spec.casefold() in {(self.class_label or "").casefold(), (self.class_name or "").casefold()}:
+            return ""
+        return spec
+
+    @property
     def display_name(self):
         return self.full_name or self.name
 
@@ -426,7 +434,7 @@ def _prof_text(c) -> str:
 
 def _details(c, reg, recs, out):
     out(f"{c.display_name} – {c.realm}")
-    bits = [b for b in (_(FACTION_TEXT.get(c.faction, c.faction)) if c.faction else "", c.race, c.class_label, c.spec,
+    bits = [b for b in (_(FACTION_TEXT.get(c.faction, c.faction)) if c.faction else "", c.race, c.class_label, c.spec_label,
                         _(ROLE_TEXT[c.role]) if c.role in ROLE_TEXT else "") if b]
     out(_("Stufe {level}").format(level=c.level) + (", " + " ".join(bits) if bits else ""))
     if c.guild:

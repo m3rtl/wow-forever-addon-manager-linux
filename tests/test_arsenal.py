@@ -112,6 +112,20 @@ class TestCharacters(Base):
         self.assertEqual(A.fmt_money(12000000), "1.200 Gold 0 Silber")
 
 
+class TestSpecLabel(unittest.TestCase):
+    def test_spec_equal_to_class_is_hidden(self):
+        # Forever meldet teils den Klassennamen als Spezialisierung („Priester – Priester“)
+        c = A.Character(key="R-D", name="Deville", class_file="PRIEST", class_name="Priester", spec="Priester")
+        self.assertEqual(c.spec_label, "")
+        c = A.Character(key="R-D", name="Deville", class_file="PRIEST", class_name="PRIEST", spec="priest")
+        self.assertEqual(c.spec_label, "")
+
+    def test_real_spec_is_kept(self):
+        c = A.Character(key="R-D", name="Deville", class_file="PRIEST", class_name="Priester", spec="Schatten")
+        self.assertEqual(c.spec_label, "Schatten")
+        self.assertEqual(A.Character(key="R-D", name="X").spec_label, "")
+
+
 class TestArmory(Base):
     def char(self, full="Aria Sonnenwind"):
         return A.Character(key="R-A", name="Aria", full_name=full)
