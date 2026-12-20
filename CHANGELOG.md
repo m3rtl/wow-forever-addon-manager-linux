@@ -2,6 +2,19 @@
 
 Alle nennenswerten Änderungen am WoW: Forever Addon-Manager. Die Abschnitte dienen zugleich als Text der GitHub-Releases.
 
+## 1.0.3 – 2026-12-20
+
+### Neu
+
+- **Charakterauswahl wie beim Spielstart**: Links stehen jetzt Karten in Klassenfarbe mit Wappen (oder Heldenbild), Name, Stufe, Volk, Klasse und Ort; die gewählte Karte leuchtet golden. Ganz oben die Karte **„Alle Charaktere“** mit Gesamtspielzeit, Spielzeit je Charakter und je Tag der letzten zwei Wochen.
+- **Statistik und Highlights**: Neuer Reiter „Statistik“ mit Spielzeit, Sitzungen, Stufenaufstiegen, Quests, Toden, Erfolgen, verdientem Gold, epischer Beute und bester Gegenstandsstufe, dazu die letzte Sitzung mit ihren Highlights (z. B. „Stufe 33 → 34“, neuer Erfolg, epische Beute), der Sitzungsverlauf und ein Diagramm der Spielzeit je Tag. Gesammelt wird ab dem Begleit-Addon 1.2.0, das der Manager automatisch aktualisiert.
+- **Heldenbild**: Im Spiel `/wfa bild` eingeben (oder der Knopf auf der Einstellungsseite des Begleit-Addons): Die Oberfläche verschwindet kurz, WoW macht einen Screenshot, und der Manager zeigt ihn als Hintergrund hinter deinem Helden. Alternativ ein eigenes Bild wählen. Auf Wunsch macht das Addon bei jedem Stufenaufstieg ein Bild (Einstellung, standardmäßig aus).
+- Gesamtspielzeit: Das Begleit-Addon merkt sich die Antwort, wenn du `/played` eingibst; auf Wunsch fragt es sie beim Anmelden selbst ab (Einstellung, standardmäßig aus, weil WoW dabei zwei Zeilen in den Chat schreibt).
+
+### Geändert
+
+- Charaktere-Seite im klassischen Theme aufgeräumt: kein schwarzer Kasten mehr um den Umschalter „Addons | Charaktere“, kein dicker Trennbalken, Knöpfe im Stil der restlichen App, Listen ragen nicht mehr über abgerundete Ecken. Reiter jetzt: Charakter, Statistik, Berufe, Addons.
+
 ## 1.0.2 – 2026-12-20
 
 ### Behoben

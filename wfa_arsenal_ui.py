@@ -594,6 +594,8 @@ class _Hero(Gtk.Box):
         self.letter = "?"
         self.inner = None           # Widget, dessen Spalten abgedunkelt werden (Ausrüstungsplätze)
         self.cache = (None, None)   # ((Breite, Höhe), Oberfläche)
+        self.timer = 0
+        self.ready = False
         self.connect("draw", self.paint)
 
     def set_pixbuf(self, pix):
@@ -606,19 +608,35 @@ class _Hero(Gtk.Box):
         self.letter = (letter or "?")[:1].upper()
         self.queue_draw()
 
-    def cover(self, w, h):
-        key = (w, h)
-        if self.cache[0] != key:
-            pw, ph = self.pix.get_width(), self.pix.get_height()
-            k = max(w / pw, h / ph)
-            nw, nh = max(w, int(pw * k + 0.5)), max(h, int(ph * k + 0.5))
-            big = self.pix.scale_simple(nw, nh, GdkPixbuf.InterpType.BILINEAR)
-            crop = big.new_subpixbuf((nw - w) // 2, int((nh - h) * 0.35), w, h)
-            surf = cairo.ImageSurface(cairo.FORMAT_RGB24, w, h)
-            cr = cairo.Context(surf)
-            Gdk.cairo_set_source_pixbuf(cr, crop, 0, 0)
-            cr.paint()
-            self.cache = (key, surf)
+    def build_cover(self, w, h):
+        pw, ph = self.pix.get_width(), self.pix.get_height()
+        k = max(w / pw, h / ph)
+        nw, nh = max(w, int(pw * k + 0.5)), max(h, int(ph * k + 0.5))
+        big = self.pix.scale_simple(nw, nh, GdkPixbuf.InterpType.BILINEAR)
+        crop = big.new_subpixbuf((nw - w) // 2, int((nh - h) * 0.35), w, h)
+        surf = cairo.ImageSurface(cairo.FORMAT_RGB24, w, h)
+        cr = cairo.Context(surf)
+        Gdk.cairo_set_source_pixbuf(cr, crop, 0, 0)
+        cr.paint()
+        self.cache = ((w, h), surf)
+        return surf
+
+    def cover(self, w, h, now=False):
+        """Zugeschnittene Fläche; bei neuer Größe (Fenster wird gezogen) erst nach kurzer Ruhe neu berechnet,
+        bis dahin bleibt die alte stehen."""
+        if self.cache[0] == (w, h):
+            return self.cache[1]
+        if now or self.cache[1] is None:
+            return self.build_cover(w, h)
+        if self.ready:
+            self.ready = False
+            return self.build_cover(w, h)
+        if not self.timer:
+            def later():
+                self.timer, self.ready = 0, True
+                self.queue_draw()
+                return False
+            self.timer = GLib.timeout_add(120, later)
         return self.cache[1]
 
     def paint(self, _w, cr):
@@ -815,7 +833,8 @@ class ArsenalView(Gtk.Box):
         self.rows = {}
         self.portraits = {}      # Charakterschlüssel -> Pfad des Heldenbilds
         self.crests = {}         # Charakterschlüssel -> rundes Bildchen für Karte und Wappen
-        self.heroes = {}         # Charakterschlüssel -> Pixbuf (skaliert, höchstens drei gemerkt)
+        self.heroes = {}         # Charakterschlüssel -> (Stand der Datei, Pixbuf), höchstens drei gemerkt
+        self.hver = {}           # Charakterschlüssel -> Zähler; veraltete Worker-Ergebnisse werden verworfen
         self.portrait_hint = ""
         self.cancel = threading.Event()
 
@@ -1053,6 +1072,9 @@ class ArsenalView(Gtk.Box):
                 self.fail(err)
             else:
                 self.portraits, self.crests = res[1]
+                for k in list(self.heroes):
+                    if self.hero_pix(k) is None:      # Bild hat sich geändert: laufende Worker verwerfen
+                        self.hver[k] = self.hver.get(k, 0) + 1
                 self.show(res[0])
         self.work(read, done, _("Lese Spieldaten …"))
 
@@ -1092,32 +1114,50 @@ class ArsenalView(Gtk.Box):
                 continue
         return paths, crests
 
+    @staticmethod
+    def psig(path):
+        """Stand einer Bilddatei (Pfad, Änderungszeit, Größe); ändert sich, wenn ein neues Bild übernommen wurde."""
+        try:
+            st = Path(path).stat()
+            return (str(path), st.st_mtime_ns, st.st_size)
+        except OSError:
+            return None
+
+    def hero_pix(self, key):
+        got = self.heroes.get(key)
+        path = self.portraits.get(key)
+        if got is None or path is None or got[0] != self.psig(path):
+            self.heroes.pop(key, None)
+            return None
+        return got[1]
+
     def load_hero(self, c):
         """Skaliert das Heldenbild des Charakters im Hintergrund auf höchstens 1920 Pixel und zeigt es danach."""
         path = self.portraits.get(c.key)
         if path is None:
             self.hero.set_pixbuf(None)
             return
-        if c.key in self.heroes:
-            self.hero.set_pixbuf(self.heroes[c.key])
+        cached = self.hero_pix(c.key)
+        if cached is not None:
+            self.hero.set_pixbuf(cached)
             return
-        gen = self.gen
+        gen, ver, sig = self.gen, self.hver.get(c.key, 0), self.psig(path)
 
         def run():
             try:
                 pix = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path), 1920, 1080, True)
             except (GLib.Error, OSError, ValueError):
                 pix = None
-            GLib.idle_add(self.apply_hero, gen, c.key, pix)
+            GLib.idle_add(self.apply_hero, gen, c.key, pix, ver, sig)
         threading.Thread(target=run, daemon=True).start()
 
-    def apply_hero(self, gen, key, pix):
-        if not self.alive:
+    def apply_hero(self, gen, key, pix, ver=0, sig=None):
+        if not self.alive or ver != self.hver.get(key, 0):
             return False
         if pix is not None:
             while len(self.heroes) >= 3:
                 self.heroes.pop(next(iter(self.heroes)))
-            self.heroes[key] = pix
+            self.heroes[key] = (sig, pix)
         if gen == self.gen and self.cur is not None and self.cur.key == key:
             self.hero.set_pixbuf(pix)
             self.refresh_center()
@@ -1132,7 +1172,7 @@ class ArsenalView(Gtk.Box):
     def refresh_center(self):
         """Mit Heldenbild rückt der Textblock nach unten und das große Wappen entfällt."""
         crest = self.tiles.get(("crest",))
-        have = self.cur is not None and self.cur.key in self.heroes and self.portraits.get(self.cur.key) is not None
+        have = self.cur is not None and self.hero_pix(self.cur.key) is not None
         if crest is not None:
             crest.set_visible(not have)
         if self.center is not None:
@@ -1141,6 +1181,7 @@ class ArsenalView(Gtk.Box):
     def after_portrait_change(self, key):
         """Nach Wählen/Übernehmen/Entfernen: Bild neu bestimmen und Karte, Wappen und Hintergrund auffrischen."""
         self.heroes.pop(key, None)
+        self.hver[key] = self.hver.get(key, 0) + 1
         c = next((x for x in self.chars if x.key == key), None)
         if c is None:
             return
@@ -1162,6 +1203,15 @@ class ArsenalView(Gtk.Box):
                 self.show_char(self.cur)
         self.work(run, done, _("Bild wird vorbereitet …"))
 
+    @staticmethod
+    def decodable(path):
+        """Magic Bytes allein reichen nicht: abgeschnittene oder ladelose Dateien fallen erst beim Dekodieren auf."""
+        try:
+            GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path), 64, 64, True)
+            return True
+        except (GLib.Error, OSError, ValueError):
+            return False
+
     def on_pick_portrait(self):
         c = self.cur
         if c is None:
@@ -1177,14 +1227,18 @@ class ArsenalView(Gtk.Box):
         cache = self.cache_dir()
 
         def job():
-            return A.set_portrait(cache, c.key, Path(src))
+            dest = A.set_portrait(cache, c.key, Path(src))
+            if not self.decodable(dest):
+                A.clear_portrait(cache, c.key)
+                raise ValueError("undecodable")
+            return dest
 
         def done(res, err):
             if not self.alive:
                 return
             if err:
                 if isinstance(err, (OSError, ValueError)):
-                    self.portrait_hint = _("Diese Datei geht nicht als Bild. Nimm ein JPG, PNG oder TGA unter 25 MB.")
+                    self.portrait_hint = _("Diese Datei lässt sich nicht als Bild öffnen. Nimm ein JPG, PNG oder TGA unter 25 MB.")
                     self.portrait_note.set_text(self.portrait_hint)
                 else:
                     self.fail(err)
@@ -1200,8 +1254,14 @@ class ArsenalView(Gtk.Box):
             return
         cache = self.cache_dir()
 
+        before = self.psig(self.portraits[c.key]) if c.key in self.portraits else None
+
         def job():
-            return A.import_portrait(wtf, c, cache)
+            res = A.import_portrait(wtf, c, cache)
+            if res is not None and self.psig(res) != before and not self.decodable(res):
+                A.clear_portrait(cache, c.key)
+                raise ValueError("undecodable")
+            return res
 
         def done(res, err):
             if not self.alive:
@@ -1209,7 +1269,14 @@ class ArsenalView(Gtk.Box):
             if err and not isinstance(err, (OSError, ValueError)):
                 self.fail(err)
                 return
-            if err or res is None:
+            if err:
+                self.portrait_note.set_text(_("Diese Datei lässt sich nicht als Bild öffnen. Nimm ein JPG, PNG oder TGA unter 25 MB."))
+                self.after_portrait_change(c.key)
+                return
+            if res is not None and self.psig(res) == before:
+                self.portrait_note.set_text(_("Kein neueres Bild gefunden – im Spiel /wfa bild eingeben."))
+                return
+            if res is None:
                 self.portrait_note.set_text(_("Kein Screenshot gefunden. Gib im Spiel /wfa bild ein und versuche es danach noch einmal.")
                                             if getattr(c, "portrait_shot", 0) else
                                             _("Im Spiel /wfa bild eingeben, dann hier übernehmen."))
@@ -1233,6 +1300,7 @@ class ArsenalView(Gtk.Box):
             self.portraits.pop(c.key, None)
             self.crests.pop(c.key, None)
             self.heroes.pop(c.key, None)
+            self.hver[c.key] = self.hver.get(c.key, 0) + 1
             self.apply_crests()
             self.show_char(c)
         self.work(lambda: A.clear_portrait(cache, c.key), done, _("Bild wird entfernt …"))

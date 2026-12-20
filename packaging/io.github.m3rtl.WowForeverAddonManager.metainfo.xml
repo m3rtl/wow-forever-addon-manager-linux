@@ -80,6 +80,11 @@
   </supports>
 
   <releases>
+    <release version="1.0.3" date="2026-12-20">
+      <description>
+        <p>Character selection as class-coloured cards like the in-game character screen, an account overview, a statistics tab with session highlights and playtime per day, and a hero picture taken in game with /wfa bild. Theme fixes on the characters page.</p>
+      </description>
+    </release>
     <release version="1.0.2" date="2026-12-20">
       <description>
         <p>Fixes the character view in the downloadable program: equipment slots, class crest and profession icons are drawn again. A build self-test now checks the drawing library.</p>

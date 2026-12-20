@@ -145,6 +145,10 @@ class ArsenalViewTests(OfflineCase):
         self.assertEqual(view.crests["R-Anna"].get_width(), 128)
         s1 = view.hero.cover(400, 300)
         self.assertIs(view.hero.cover(400, 300), s1)           # gleiche Größe: kein erneutes Skalieren
+        self.assertIs(view.hero.cover(500, 300), s1)           # Größenänderung wird gebündelt: erst die alte Fläche
+        self.assertIsNot(view.hero.cover(500, 300, now=True), s1)
+        view.hero.cache = ((400, 300), s1)
+        pump(lambda: view.hero.ready)
         self.assertIsNot(view.hero.cover(500, 300), s1)
         view.listbox.select_row(view.rows["R-Bert"])           # ohne Bild: gezeichneter Hintergrund
         self.assertIsNone(view.hero.pix)
@@ -156,6 +160,27 @@ class ArsenalViewTests(OfflineCase):
             view.select("Anna")
             view.show_tab("stats")
         self.assertEqual(view.cur.key, "R-Anna")
+
+    def test_changed_portrait_replaces_cached_hero(self):
+        pic = self.tmp / "hero.png"
+        pb = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, 600, 400)
+        pb.fill(0x3366aaff)
+        pb.savev(str(pic), "png", [], [])
+        _app, view = self.build(portrait=pic)
+        pump(lambda: "R-Anna" in view.heroes)
+        old = view.heroes["R-Anna"][1]
+        pb.fill(0xaa3333ff)
+        pb.savev(str(pic), "png", [], [])
+        os.utime(pic, (time.time() + 5, time.time() + 5))
+        self.assertIsNone(view.hero_pix("R-Anna"))
+        view.load_hero(view.cur)
+        pump(lambda: view.hero_pix("R-Anna") is not None)
+        self.assertIsNot(view.hero_pix("R-Anna"), old)
+
+    def test_undecodable_file(self):
+        bad = self.tmp / "bad.png"
+        bad.write_bytes(b"\x89PNG\r\n\x1a\n" + b"x" * 20)
+        self.assertFalse(U.ArsenalView.decodable(bad))
 
     def test_account_overview(self):
         _app, view = self.build()

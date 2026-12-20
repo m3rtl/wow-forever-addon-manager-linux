@@ -6629,3 +6629,265 @@ msgstr "Secondary professions"
 #: wfa_arsenal_ui.py
 msgid "Nur Addons für {profession}"
 msgstr "Only addons for {profession}"
+
+#: wfa_arsenal.py
+msgid "{d} T. {h} Std."
+msgstr "{d} d {h} h"
+
+#: wfa_arsenal.py
+msgid "{h} Std. {m} Min."
+msgstr "{h} h {m} min"
+
+#: wfa_arsenal.py
+msgid "{m} Min."
+msgstr "{m} min"
+
+#: wfa_arsenal.py
+msgid "Stufe {a} → {b}"
+msgstr "Level {a} → {b}"
+
+#: wfa_arsenal.py
+msgid "Erfolg: {name}"
+msgstr "Achievement: {name}"
+
+#: wfa_arsenal.py
+msgid "Gegenstandsstufe {a} → {b}"
+msgstr "Item level {a} → {b}"
+
+#: wfa_arsenal.py
+msgid "(Bestwert)"
+msgstr "(best so far)"
+
+#: wfa_arsenal.py
+msgid "{money} verdient"
+msgstr "{money} earned"
+
+#: wfa_arsenal.py
+msgid "{money} ausgegeben"
+msgstr "{money} spent"
+
+#: wfa_arsenal.py
+msgid "Unterwegs in: {zones}"
+msgstr "Travelled to: {zones}"
+
+#: wfa_arsenal.py
+msgid "Gespielt: {time}"
+msgstr "Played: {time}"
+
+#: wfa_arsenal.py
+msgid "Das ist keine Bilddatei."
+msgstr "This is not an image file."
+
+#: wfa_arsenal.py
+msgid "Das Bild ist zu groß (höchstens 25 MB)."
+msgstr "The image is too large (25 MB at most)."
+
+#: wfa_arsenal.py
+msgid "Spielzeit: {time}"
+msgstr "Play time: {time}"
+
+#: wfa_arsenal.py
+msgid "auf dieser Stufe: {time}"
+msgstr "this level: {time}"
+
+#: wfa_arsenal.py
+msgid "Summen: {levels} Stufenaufstiege, {quests} Quests, {deaths} Tode, {achievements} Erfolge"
+msgstr "Totals: {levels} level-ups, {quests} quests, {deaths} deaths, {achievements} achievements"
+
+#: wfa_arsenal.py
+msgid "Gold verdient: {money}"
+msgstr "Gold earned: {money}"
+
+#: wfa_arsenal.py
+msgid "Epische Funde: {n}"
+msgstr "Epic finds: {n}"
+
+#: wfa_arsenal.py
+msgid "Beste Gegenstandsstufe: {ilvl}"
+msgstr "Best item level: {ilvl}"
+
+#: wfa_arsenal.py
+msgid "Letzte Sitzung ({date}):"
+msgstr "Last session ({date}):"
+
+#: wfa_arsenal.py
+msgid "1 Quest abgeschlossen"
+msgid_plural "{n} Quests abgeschlossen"
+msgstr[0] "1 quest completed"
+msgstr[1] "{n} quests completed"
+
+#: wfa_arsenal.py
+msgid "Einmal gestorben"
+msgid_plural "{n} Mal gestorben"
+msgstr[0] "Died once"
+msgstr[1] "Died {n} times"
+
+#: wfa_arsenal.py
+msgid "Aufgezeichnet seit {date}: 1 Sitzung, {time}"
+msgid_plural "Aufgezeichnet seit {date}: {n} Sitzungen, {time}"
+msgstr[0] "Recorded since {date}: 1 session, {time}"
+msgstr[1] "Recorded since {date}: {n} sessions, {time}"
+
+#: wfa_arsenal_ui.py
+msgid "%d.%m.%Y, %H:%M"
+msgstr "%Y-%m-%d, %H:%M"
+
+#: wfa_arsenal_ui.py
+msgid "{h} Std."
+msgstr "{h} h"
+
+#: wfa_arsenal_ui.py
+msgid "Statistik"
+msgstr "Statistics"
+
+#: wfa_arsenal_ui.py
+msgid "Heldenbild wählen …"
+msgstr "Choose hero picture …"
+
+#: wfa_arsenal_ui.py
+msgid "Aus WoW-Screenshot übernehmen"
+msgstr "Use WoW screenshot"
+
+#: wfa_arsenal_ui.py
+msgid "Bild entfernen"
+msgstr "Remove picture"
+
+#: wfa_arsenal_ui.py
+msgid "Bild wird vorbereitet …"
+msgstr "Preparing picture …"
+
+#: wfa_arsenal_ui.py
+msgid "Bilder"
+msgstr "Pictures"
+
+#: wfa_arsenal_ui.py
+msgid "Heldenbild wählen"
+msgstr "Choose hero picture"
+
+#: wfa_arsenal_ui.py
+msgid "Bild wird übernommen …"
+msgstr "Adding picture …"
+
+#: wfa_arsenal_ui.py
+msgid "Kein Screenshot gefunden. Gib im Spiel /wfa bild ein und versuche es danach noch einmal."
+msgstr "No screenshot found. Type /wfa bild in the game and try again."
+
+#: wfa_arsenal_ui.py
+msgid "Im Spiel /wfa bild eingeben, dann hier übernehmen."
+msgstr "Type /wfa bild in the game, then use it here."
+
+#: wfa_arsenal_ui.py
+msgid "Suche Screenshot …"
+msgstr "Looking for screenshot …"
+
+#: wfa_arsenal_ui.py
+msgid "Bild wird entfernt …"
+msgstr "Removing picture …"
+
+#: wfa_arsenal_ui.py
+msgid "Noch keine Statistik"
+msgstr "No statistics yet"
+
+#: wfa_arsenal_ui.py
+msgid "Die Statistik wird erst ab dem Begleit-Addon 1.2.0 gesammelt. Aktualisiere es unter „Spiel & Leistung“ und spiele danach eine Sitzung mit diesem Charakter."
+msgstr "Statistics are only collected from companion add-on 1.2.0 on. Update it under \"Game & performance\" and play one session with this character."
+
+#: wfa_arsenal_ui.py
+msgid "Gesamtspielzeit"
+msgstr "Total play time"
+
+#: wfa_arsenal_ui.py
+msgid "Erfasste Spielzeit"
+msgstr "Recorded play time"
+
+#: wfa_arsenal_ui.py
+msgid "seit dem Begleit-Addon"
+msgstr "since the companion add-on"
+
+#: wfa_arsenal_ui.py
+msgid "Stufenaufstiege"
+msgstr "Level-ups"
+
+#: wfa_arsenal_ui.py
+msgid "Quests"
+msgstr "Quests"
+
+#: wfa_arsenal_ui.py
+msgid "Tode"
+msgstr "Deaths"
+
+#: wfa_arsenal_ui.py
+msgid "Erfolge"
+msgstr "Achievements"
+
+#: wfa_arsenal_ui.py
+msgid "Gold verdient"
+msgstr "Gold earned"
+
+#: wfa_arsenal_ui.py
+msgid "Epische Beute"
+msgstr "Epic loot"
+
+#: wfa_arsenal_ui.py
+msgid "Beste Gegenstandsstufe"
+msgstr "Best item level"
+
+#: wfa_arsenal_ui.py
+msgid "Dabei seit"
+msgstr "Playing since"
+
+#: wfa_arsenal_ui.py
+msgid "%d.%m.%Y"
+msgstr "%Y-%m-%d"
+
+#: wfa_arsenal_ui.py
+msgid "Letzte Sitzung"
+msgstr "Last session"
+
+#: wfa_arsenal_ui.py
+msgid "Nichts Besonderes in dieser Sitzung."
+msgstr "Nothing special in this session."
+
+#: wfa_arsenal_ui.py
+msgid "Sitzungsverlauf"
+msgstr "Session history"
+
+#: wfa_arsenal_ui.py
+msgid "Spielzeit je Tag"
+msgstr "Play time per day"
+
+#: wfa_arsenal_ui.py
+msgid "Zusammen in den letzten {n} Tagen: {t}"
+msgstr "Total over the last {n} days: {t}"
+
+#: wfa_arsenal_ui.py
+msgid "In den letzten 14 Tagen wurde nichts erfasst."
+msgstr "Nothing was recorded in the last 14 days."
+
+#: wfa_arsenal_ui.py
+msgid "Spielzeit je Charakter"
+msgstr "Play time per character"
+
+#: wfa_arsenal_ui.py
+msgid "Spielzeit je Tag, alle Charaktere"
+msgstr "Play time per day, all characters"
+
+#: wfa_arsenal_ui.py
+msgid "{n} Charakter"
+msgid_plural "{n} Charaktere"
+msgstr[0] "{n} character"
+msgstr[1] "{n} characters"
+
+#: wfa_arsenal_ui.py
+msgid "{n} Sitzung"
+msgid_plural "{n} Sitzungen"
+msgstr[0] "{n} session"
+msgstr[1] "{n} sessions"
+
+#: wfa_arsenal_ui.py
+msgid "Diese Datei lässt sich nicht als Bild öffnen. Nimm ein JPG, PNG oder TGA unter 25 MB."
+msgstr "This file cannot be opened as a picture. Use a JPG, PNG or TGA under 25 MB."
+
+#: wfa_arsenal_ui.py
+msgid "Kein neueres Bild gefunden – im Spiel /wfa bild eingeben."
+msgstr "No newer picture found. Type /wfa bild in the game."
