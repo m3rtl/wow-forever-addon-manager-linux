@@ -18,7 +18,7 @@ except ImportError:  # ohne lupa nicht pruefbar
 ROOT = Path(__file__).resolve().parent.parent
 ADDON_DIR = ROOT / "assets" / "companion" / "WFACompanion"
 LUA_DIR = Path(__file__).resolve().parent / "lua"
-FILES = ["Locale.lua", "Data.lua", "Core.lua", "Errors.lua", "Perf.lua", "UI.lua"]
+FILES = ["Locale.lua", "Data.lua", "Core.lua", "Errors.lua", "Perf.lua", "Arsenal.lua", "UI.lua"]
 
 DATA = """WFACompanionData = {
   format = 1, generated = %(gen)d, manager = "1.0.0", lang = "de",
@@ -136,7 +136,7 @@ class TestLoading(LuaTestCase):
         toc = (ADDON_DIR / "WFACompanion.toc").read_text(encoding="utf-8")
         files = [ln.strip() for ln in toc.splitlines() if ln.strip().endswith(".lua")]
         self.assertEqual(files, FILES)
-        for field in ("## Interface: 16001", "## Version: 1.0.0", "## SavedVariables: WFACompanionDB",
+        for field in ("## Interface: 16001", "## Version: 1.1.0", "## SavedVariables: WFACompanionDB",
                       "## SavedVariablesPerCharacter: WFACompanionCharDB", "## X-WFA-Companion: 1",
                       "## AddonCompartmentFunc: WFACompanion_OnCompartmentClick"):
             self.assertIn(field, toc)
@@ -685,6 +685,228 @@ class TestUI(LuaTestCase):
         self.assertIn("/wfa perf", g.printed())
 
 
+class TestArsenal(LuaTestCase):
+    KEY = "Testrealm-Testa"
+
+    def char(self, g):
+        return g.db["characters"][self.KEY]
+
+    def test_data_filled_after_login(self):
+        g = self.game()
+        g.advance(10)
+        c = self.char(g)
+        self.assertEqual((c["name"], c["realm"], c["classFile"], c["level"]), ("Testa", "Testrealm", "MAGE", 60))
+        self.assertEqual((c["race"], c["raceFile"], c["faction"]), ("Mensch", "Human", "Alliance"))
+        self.assertEqual((c["guild"], c["guildRank"], c["money"], c["zone"]), ("Die Testgilde", "Mitglied", 1234567, "Sturmwind"))
+        self.assertEqual((c["achievementPoints"], c["ilvl"], c["ilvlMax"]), (215, 38.3, 41.5))
+        self.assertEqual(c["fullName"], "Testa")
+        profs = c["professions"]
+        self.assertEqual([p["name"] for p in profs], ["Kräuterkunde", "Alchemie", "Angeln", "Kochen"])
+        self.assertEqual([p["kind"] for p in profs], ["primary", "primary", "secondary", "secondary"])
+        self.assertEqual((profs[0]["skillLine"], profs[0]["rank"], profs[0]["max"], profs[0]["icon"]), (182, 150, 225, 136065))
+        gear = c["gear"]
+        self.assertEqual([x["slot"] for x in gear], [1, 5, 16])
+        self.assertEqual(gear[1], {"slot": 5, "id": 1002, "name": "Brustplatte der Probe", "ilvl": 42, "quality": 4})
+        # Altes Verhalten bleibt: Sitzungsfelder sind weiter da.
+        self.assertEqual(c["spec"], "Frost")
+        self.assertEqual(c["role"], "DAMAGER")
+
+    def test_not_read_before_delay(self):
+        g = self.game()
+        self.assertNotIn("gear", self.char(g))
+
+    def test_surname_from_second_unitname_value(self):
+        g = self.game(pre="mock.player.surname = 'Feuerhand'")
+        g.advance(10)
+        c = self.char(g)
+        self.assertEqual(c["fullName"], "Testa-Feuerhand")
+        self.assertEqual(c["surname"], "Feuerhand")
+        self.assertEqual(c["name"], "Testa")
+
+    def test_surname_inside_name_with_regional_unique_names(self):
+        g = self.game(pre="mock.player.name = 'Testa-Feuerhand'; function RegionalUniqueNamesEnabled() return true end")
+        g.advance(10)
+        c = g.db["characters"]["Testrealm-Testa-Feuerhand"]
+        self.assertEqual(c["fullName"], "Testa-Feuerhand")
+        self.assertEqual(c["surname"], "Feuerhand")
+
+    def test_profession_event_updates_throttled(self):
+        g = self.game()
+        g.advance(10)
+        g.run("mock.char.profInfo[1][3] = 151; for i = 1, 20 do mock.fire('SKILL_LINES_CHANGED') end")
+        self.assertEqual(self.char(g)["professions"][0]["rank"], 150)
+        g.advance(5)
+        self.assertEqual(self.char(g)["professions"][0]["rank"], 151)
+        g.run("mock.reads = 0; local o = GetProfessions; GetProfessions = function(...) mock.reads = mock.reads + 1; return o(...) end")
+        g.run("for i = 1, 20 do mock.fire('SKILL_LINES_CHANGED') end")
+        g.advance(5)
+        self.assertEqual(g.ev("mock.reads"), 1)
+
+    def test_equipment_event_updates_gear(self):
+        g = self.game()
+        g.advance(10)
+        g.run("mock.char.gear[2] = {id = 1004, name = 'Amulett der Probe', ilvl = 44, quality = 5}; mock.fire('PLAYER_EQUIPMENT_CHANGED', 2)")
+        g.advance(5)
+        gear = self.char(g)["gear"]
+        self.assertEqual([x["slot"] for x in gear], [1, 2, 5, 16])
+        g.run("mock.char.gear[2] = nil; mock.fire('PLAYER_EQUIPMENT_CHANGED', 2)")
+        g.advance(5)
+        self.assertEqual([x["slot"] for x in self.char(g)["gear"]], [1, 5, 16])
+
+    def test_guild_level_money_events(self):
+        g = self.game()
+        g.advance(10)
+        g.run("mock.char.guild = nil; mock.char.inGuild = false; mock.char.money = 99; mock.player.level = 61; "
+              "mock.fire('PLAYER_GUILD_UPDATE'); mock.fire('PLAYER_MONEY'); mock.fire('PLAYER_LEVEL_UP', 61)")
+        g.advance(5)
+        c = self.char(g)
+        self.assertEqual(c["guild"], "")
+        self.assertEqual(c["level"], 61)
+        self.assertEqual(c["money"], 1234567)  # Geld wird bewusst langsamer nachgezogen
+        g.advance(30)
+        self.assertEqual(self.char(g)["money"], 99)
+
+    def test_zero_rank_falls_back_to_skill_line_info(self):
+        g = self.game(pre="mock.char.profInfo[1][3] = 0; mock.char.profInfo[1][4] = 0; "
+                          "mock.char.skillLineInfo[182] = {skillLevel = 120, maxSkillLevel = 225}")
+        g.advance(10)
+        p = self.char(g)["professions"][0]
+        self.assertEqual((p["rank"], p["max"]), (120, 225))
+
+    def test_zero_rank_without_fallback_api_does_not_fail(self):
+        g = self.game(pre="mock.char.profInfo[1][3] = 0; mock.char.profInfo[1][4] = 0; C_TradeSkillUI = nil")
+        g.advance(10)
+        self.assertEqual(self.char(g)["professions"][0]["rank"], 0)
+
+    def test_all_seven_profession_positions_read(self):
+        g = self.game(pre="mock.char.professions = {1, 2, 3, 4, 5, 6, 7}; "
+                          "for i = 3, 7 do mock.char.profInfo[i] = {'Beruf' .. i, 1, i, 75, 0, 0, 900 + i} end")
+        g.advance(10)
+        profs = self.char(g)["professions"]
+        self.assertEqual(len(profs), 7)
+        self.assertEqual([p["kind"] for p in profs], ["primary", "primary"] + ["secondary"] * 5)
+
+    def test_guild_kept_while_data_not_loaded_then_caught_up(self):
+        g = self.game()
+        g.advance(10)
+        g.run("mock.char.guildLoading = true; mock.fire('PLAYER_GUILD_UPDATE')")
+        g.advance(15)
+        self.assertEqual(self.char(g)["guild"], "Die Testgilde")
+        g.run("mock.char.guildLoading = false")
+        g.advance(15)
+        self.assertEqual(self.char(g)["guild"], "Die Testgilde")
+
+    def test_guild_cleared_when_not_in_guild(self):
+        g = self.game()
+        g.advance(10)
+        g.run("mock.char.guild = nil; mock.char.inGuild = false; mock.fire('PLAYER_GUILD_UPDATE')")
+        g.advance(5)
+        self.assertEqual(self.char(g)["guild"], "")
+
+    def test_money_saved_again_at_logout(self):
+        g = self.game()
+        g.advance(10)
+        g.run("mock.char.money = 5; mock.char.zone = 'Eisenschmiede'")
+        g.logout()
+        c = self.char(g)
+        self.assertEqual((c["money"], c["zone"]), (5, "Eisenschmiede"))
+
+    def test_combat_defers_and_catches_up(self):
+        g = self.game(pre="mock.combat = true")
+        g.advance(30)
+        self.assertNotIn("gear", self.char(g))
+        g.run("mock.char.gear[5].name = 'Neue Brust'; mock.fire('PLAYER_EQUIPMENT_CHANGED', 5)")
+        g.advance(30)
+        self.assertNotIn("gear", self.char(g))
+        g.run("mock.combat = false; mock.fire('PLAYER_REGEN_ENABLED')")
+        g.advance(30)
+        c = self.char(g)
+        self.assertEqual(c["gear"][1]["name"], "Neue Brust")
+        self.assertEqual(len(c["professions"]), 4)
+
+    def test_event_in_combat_is_marked_and_not_read(self):
+        g = self.game()
+        g.advance(10)
+        g.run("mock.combat = true; mock.char.profInfo[2][3] = 80; mock.fire('SKILL_LINES_CHANGED')")
+        g.advance(30)
+        self.assertEqual(self.char(g)["professions"][1]["rank"], 75)
+        g.run("mock.combat = false; mock.fire('PLAYER_REGEN_ENABLED')")
+        g.advance(30)
+        self.assertEqual(self.char(g)["professions"][1]["rank"], 80)
+
+    def test_missing_apis_do_not_fail(self):
+        pre = ("UnitRace = nil; UnitFactionGroup = nil; GetGuildInfo = nil; GetMoney = nil; GetRealZoneText = nil; "
+               "GetZoneText = nil; GetTotalAchievementPoints = nil; GetAverageItemLevel = nil; GetProfessions = nil; "
+               "GetProfessionInfo = nil; GetInventoryItemLink = nil; C_Item = nil; Constants = nil; "
+               "RegionalUniqueNamesEnabled = nil; INVSLOT_FIRST_EQUIPPED = nil; INVSLOT_LAST_EQUIPPED = nil")
+        g = self.game(pre=pre)
+        g.advance(30)
+        g.run("mock.fire('SKILL_LINES_CHANGED'); mock.fire('PLAYER_EQUIPMENT_CHANGED'); mock.fire('PLAYER_MONEY')")
+        g.advance(30)
+        g.logout()
+        c = self.char(g)
+        self.assertEqual((c["name"], c["level"]), ("Testa", 60))
+        self.assertNotIn("gear", c)
+        self.assertNotIn("professions", c)
+
+    def test_apis_that_throw_do_not_fail(self):
+        g = self.game(pre="GetProfessionInfo = function() error('boom') end; GetInventoryItemLink = function() error('boom') end; "
+                          "UnitRace = function() error('boom') end")
+        g.advance(30)
+        c = self.char(g)
+        self.assertEqual(c["gear"], {})
+        self.assertEqual(c["professions"], {})
+        self.assertEqual(c["guild"], "Die Testgilde")
+
+    def test_limits(self):
+        many = "mock.char.gear = {}; for s = 1, 40 do mock.char.gear[s] = {id = 2000 + s, name = 'X' .. s, ilvl = 1, quality = 1} end"
+        g = self.game(pre=many)
+        g.advance(10)
+        self.assertLessEqual(len(self.char(g)["gear"]), 19)
+        self.assertLessEqual(len(self.char(g)["professions"]), 8)
+
+    def test_long_and_pipe_text_is_cleaned(self):
+        g = self.game(pre="mock.char.guild = string.rep('G', 300); mock.char.gear[1].name = 'A|cff00ff00B|rC'")
+        g.advance(10)
+        c = self.char(g)
+        self.assertLessEqual(len(c["guild"]), 60)
+        self.assertNotIn("|cff", c["gear"][0]["name"])
+
+    def test_late_item_data_is_retried_twice(self):
+        g = self.game(pre="mock.itemCached = false")
+        g.advance(10)
+        self.assertIsNone(self.char(g)["gear"][0].get("ilvl"))
+        g.run("mock.itemCached = true")
+        g.advance(15)
+        self.assertEqual(self.char(g)["gear"][0]["ilvl"], 40)
+
+    def test_retries_are_bounded(self):
+        g = self.game(pre="mock.itemCached = false; mock.reads = 0; local o = GetInventoryItemLink; "
+                          "GetInventoryItemLink = function(...) mock.reads = mock.reads + 1; return o(...) end")
+        g.advance(300)
+        self.assertLessEqual(g.ev("mock.reads"), 3 * 19)
+
+    def test_second_character_keeps_first(self):
+        g = self.game()
+        g.advance(10)
+        g.logout()
+        g2 = self.game(sv=g.sv(), charsv="", pre="mock.player.name = 'Zweit'; mock.player.class = 'PRIEST'; "
+                                                "mock.char.professions = {1}; mock.char.gear = {}")
+        g2.advance(10)
+        chars = g2.db["characters"]
+        self.assertEqual(set(chars), {"Testrealm-Testa", "Testrealm-Zweit"})
+        self.assertEqual(len(chars["Testrealm-Testa"]["gear"]), 3)
+        self.assertEqual(chars["Testrealm-Zweit"]["gear"], {})
+        self.assertEqual(len(chars["Testrealm-Zweit"]["professions"]), 1)
+
+    def test_roundtrip_through_saved_variables(self):
+        g = self.game()
+        g.advance(10)
+        g.logout()
+        g2 = self.game(sv=g.sv(), login=False)
+        self.assertEqual(g2.db["characters"][self.KEY]["gear"][0]["name"], "Helm der Probe")
+
+
 class TestSerialize(LuaTestCase):
     def test_roundtrip_in_client_format(self):
         g = self.game()
@@ -721,9 +943,26 @@ def make_sample(path):
             g.run("mock.raise('Interface\\\\AddOns\\\\DBM-Core\\\\Timers.lua:12: bad argument #1')")
             g.run("mock.slash('update')")
             g.run("mock.ns.AddRequest('rollback', {key='cf-61284', folder='Details', name='Details!'})")
+        g.advance(10)
         g.logout(reload=(n == 0))
         sv, charsv = g.sv(), g.charsv()
         last = g
+    # Zweiter Charakter mit anderen Berufen und Ausruestung (gleiche Kontodatei).
+    g = Game(sv=sv, charsv="", data=data_text(gen=START),
+             pre=("mock.now = mock.now + 300000; mock.player.name = 'Zweitchar'; mock.player.class = 'WARRIOR'; "
+                  "mock.player.classLocal = 'Krieger'; mock.player.level = 42; mock.spec.name = 'Schutz'; "
+                  "mock.spec.role = 'TANK'; mock.char.race = 'Zwerg'; mock.char.raceFile = 'Dwarf'; "
+                  "mock.char.guild = nil; mock.char.money = 80000; mock.char.zone = 'Eisenschmiede'; "
+                  "mock.char.professions = {1, 2}; "
+                  "mock.char.profInfo = {[1] = {'Bergbau', 136248, 200, 225, 0, 0, 186}, [2] = {'Schmiedekunst', 136241, 190, 225, 0, 0, 164}}; "
+                  "mock.char.gear = {[1] = {id = 2001, name = 'Eisenhelm', ilvl = 30, quality = 2}, "
+                  "[16] = {id = 2002, name = 'Kriegshammer', ilvl = 33, quality = 3}}; "
+                  "mock.char.avgIlvl = 31.0; mock.char.equippedIlvl = 30.5"),
+             login=False)
+    g.run("mock.login({})")
+    g.advance(10)
+    g.logout()
+    last = g
     Path(path).write_text(last.sv(), encoding="utf-8")
 
 
