@@ -142,6 +142,7 @@ end
 
 GameTooltip = newFrame("GameTooltip", nil)
 UIParent = newFrame("Frame", nil)
+UIParent._shown = true
 
 ----------------------------------------------------------------------
 -- Ausgabe, Kommandos, Fehlerbehandlung
@@ -255,8 +256,30 @@ C_Item = {
     GetItemQualityByID = function(link)
         local g = gearById(link)
         if g then return g.quality end
+        local id = type(link) == "string" and tonumber(link:match("item:(%d+)"))
+        return id and mock.itemQuality[id] or nil
     end,
 }
+
+-- Spielzeit, Erfolge, Bildschirmfoto
+mock.playedRequests = 0
+function RequestTimePlayed() mock.playedRequests = mock.playedRequests + 1 end
+mock.achievements = { [6] = "Stufe 10", [7] = "Stufe 20", [8] = "Stufe 30" }
+function GetAchievementInfo(id) return id, mock.achievements[id] or ("Erfolg " .. tostring(id)), 10 end
+mock.shots = 0
+mock.shotFails = false   -- Screenshot() meldet SCREENSHOT_FAILED
+mock.shotSilent = false  -- Screenshot() meldet gar nichts (Zeitlimit)
+mock.uiShownAtShot = {}
+function Screenshot()
+    mock.shots = mock.shots + 1
+    mock.uiShownAtShot[#mock.uiShownAtShot + 1] = UIParent:IsShown()
+    if mock.shotSilent then return end
+    C_Timer.After(0.2, function() mock.fire(mock.shotFails and "SCREENSHOT_FAILED" or "SCREENSHOT_SUCCEEDED") end)
+end
+mock.itemQuality = {}   -- Gegenstandskennung -> Qualitaet (fuer Beute)
+function mock.link(id, name, hex)
+    return string.format("|cff%s|Hitem:%d::::::::60:::::|h[%s]|h|r", hex or "a335ee", id, name)
+end
 
 C_SpecializationInfo = {
     GetSpecialization = function() return mock.spec and mock.spec.index or nil end,

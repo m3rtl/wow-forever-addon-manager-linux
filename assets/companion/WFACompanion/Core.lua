@@ -12,7 +12,8 @@ local MAX_SESSIONS = 30
 local MAX_REQUESTS = 20
 local STALE_DATA = 7 * DAY
 
-ns.DEFAULTS = { loginHint = true, recordErrors = true, recordPerf = true, memoryMinutes = 15 }
+ns.DEFAULTS = { loginHint = true, recordErrors = true, recordPerf = true, memoryMinutes = 15,
+    requestPlayed = false, autoPortrait = false }
 ns.dps = debugprofilestop or function() return (GetTime and GetTime() or 0) * 1000 end
 ns.t0 = ns.dps()
 ns.curN = 1
@@ -571,9 +572,14 @@ function ns.OpenSettings()
     return false
 end
 
+-- Weitere Kommandos (Stats.lua) tragen sich hier ein: Wort -> Funktion.
+ns.Commands = {}
+
 local function slash(msg)
     msg = tostring(msg or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
-    if msg == "" then
+    if ns.Commands[msg] then
+        ns.Commands[msg]()
+    elseif msg == "" then
         ns.OpenSettings()
     elseif msg == "perf" then
         if ns.Perf and ns.Perf.PrintTop then ns.Perf.PrintTop(false) end
@@ -592,6 +598,7 @@ local function slash(msg)
         ns.say(L["/wfa perf - slowest addons (CPU)"])
         ns.say(L["/wfa mem - measure memory"])
         ns.say(L["/wfa update - update everything after playing"])
+        ns.say(L["/wfa portrait - take a hero picture for the manager"])
     end
 end
 

@@ -125,6 +125,8 @@ function UI.Refresh()
         if ok then enabled = v and true or false end
     end
     w.cOld:SetChecked(not enabled)
+    w.cPlayed:SetChecked(s.requestPlayed)
+    w.cAuto:SetChecked(s.autoPortrait)
 end
 
 ----------------------------------------------------------------------
@@ -221,6 +223,14 @@ local function build()
         end
         ns.db.settings.memoryMinutes = nextV
         UI.Refresh()
+    end)
+    y = y + 34
+    w.cPlayed = check(content, L["Ask for play time at login (adds two chat lines)"], 20, y,
+        function(_, v) ns.db.settings.requestPlayed = v end); y = y + 28
+    w.cAuto = check(content, L["Hero picture on every level-up"], 20, y,
+        function(_, v) ns.db.settings.autoPortrait = v end); y = y + 32
+    button(content, L["Take hero picture now"], 20, y, 260, function()
+        if ns.Stats then ns.Stats.TakePortrait(false) end
     end)
     y = y + 34
     w.cOld = check(content, L["Load outdated addons (after /reload)"], 20, y, function(_, v)

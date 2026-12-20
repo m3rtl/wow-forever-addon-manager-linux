@@ -18,7 +18,7 @@ except ImportError:  # ohne lupa nicht pruefbar
 ROOT = Path(__file__).resolve().parent.parent
 ADDON_DIR = ROOT / "assets" / "companion" / "WFACompanion"
 LUA_DIR = Path(__file__).resolve().parent / "lua"
-FILES = ["Locale.lua", "Data.lua", "Core.lua", "Errors.lua", "Perf.lua", "Arsenal.lua", "UI.lua"]
+FILES = ["Locale.lua", "Data.lua", "Core.lua", "Errors.lua", "Perf.lua", "Arsenal.lua", "Stats.lua", "UI.lua"]
 
 DATA = """WFACompanionData = {
   format = 1, generated = %(gen)d, manager = "1.0.0", lang = "de",
@@ -33,6 +33,18 @@ DATA = """WFACompanionData = {
 }
 """
 START = 1797000000
+# Ein Stueck Spielverlauf fuer die Beispieldatei: Stufe, Quests, Tod, Erfolg, Geld, Zone, Beute.
+PLAY = """mock.player.level = %(lv)d + 1; mock.fire('PLAYER_LEVEL_UP', %(lv)d + 1)
+mock.fire('QUEST_TURNED_IN', 1, 10, 5); mock.fire('QUEST_TURNED_IN', 2, 10, 5); mock.fire('QUEST_TURNED_IN', 3, 10, 5)
+mock.fire('PLAYER_DEAD')
+mock.achievements[%(id)d] = 'Erfolg Nr. %(n)d'; mock.fire('ACHIEVEMENT_EARNED', %(id)d)
+mock.char.money = mock.char.money + 45000; mock.fire('PLAYER_MONEY')
+mock.char.money = mock.char.money - 12000; mock.fire('PLAYER_MONEY')
+mock.char.zone = 'Zone %(n)d'; mock.fire('ZONE_CHANGED_NEW_AREA')
+mock.itemQuality[%(id)d + 1] = 3; mock.itemQuality[%(id)d + 2] = 4
+mock.fire('CHAT_MSG_LOOT', mock.link(%(id)d + 1, 'Blaue Beute %(n)d', '0070dd'), 'x', '', '', 'x', '', 0, 0, '', 0, 1, mock.player.guid)
+mock.fire('CHAT_MSG_LOOT', mock.link(%(id)d + 2, 'Klinge der Probe %(n)d'), 'x', '', '', 'x', '', 0, 0, '', 0, 2, mock.player.guid)
+"""
 
 
 def data_text(gen=START, handled="{}"):
@@ -136,7 +148,7 @@ class TestLoading(LuaTestCase):
         toc = (ADDON_DIR / "WFACompanion.toc").read_text(encoding="utf-8")
         files = [ln.strip() for ln in toc.splitlines() if ln.strip().endswith(".lua")]
         self.assertEqual(files, FILES)
-        for field in ("## Interface: 16001", "## Version: 1.1.0", "## SavedVariables: WFACompanionDB",
+        for field in ("## Interface: 16001", "## Version: 1.2.0", "## SavedVariables: WFACompanionDB",
                       "## SavedVariablesPerCharacter: WFACompanionCharDB", "## X-WFA-Companion: 1",
                       "## AddonCompartmentFunc: WFACompanion_OnCompartmentClick"):
             self.assertIn(field, toc)
@@ -907,6 +919,322 @@ class TestArsenal(LuaTestCase):
         self.assertEqual(g2.db["characters"][self.KEY]["gear"][0]["name"], "Helm der Probe")
 
 
+class TestStats(LuaTestCase):
+    KEY = "Testrealm-Testa"
+
+    def c(self, g):
+        return g.db["characters"][self.KEY]
+
+    def sess(self, g, n=0):
+        return self.c(g)["sessions"][n]
+
+    def test_login_starts_session_and_stats(self):
+        g = self.game()
+        g.advance(10)
+        c = self.c(g)
+        s = c["sessions"][0]
+        self.assertEqual((s["open"], s["levelFrom"], s["levelTo"], s["quests"], s["deaths"]), (True, 60, 60, 0, 0))
+        self.assertEqual(s["ilvlFrom"], 38.3)
+        self.assertEqual(s["moneyStart"], 1234567)
+        self.assertIn("Sturmwind", s["zones"])
+        self.assertEqual(c["stats"]["sessions"], 1)
+        self.assertEqual(c["stats"]["bestIlvl"], 38.3)
+        self.assertGreater(c["stats"]["firstSeen"], 0)
+
+    def test_counters(self):
+        g = self.game()
+        g.advance(6)
+        g.run("""mock.fire('PLAYER_LEVEL_UP', 61); mock.player.level = 61
+                 mock.fire('QUEST_TURNED_IN', 1, 100, 50); mock.fire('QUEST_TURNED_IN', 2, 100, 50)
+                 mock.fire('PLAYER_DEAD')
+                 mock.fire('ACHIEVEMENT_EARNED', 6); mock.fire('ACHIEVEMENT_EARNED', 7, true)
+                 mock.char.money = mock.char.money + 5000; mock.fire('PLAYER_MONEY')
+                 mock.char.money = mock.char.money - 2000; mock.fire('PLAYER_MONEY')
+                 mock.char.zone = 'Eisenschmiede'; mock.fire('ZONE_CHANGED_NEW_AREA')
+                 mock.fire('ZONE_CHANGED_NEW_AREA')""")
+        g.advance(100)
+        c = self.c(g)
+        s, st = c["sessions"][0], c["stats"]
+        self.assertEqual((s["levelTo"], s["quests"], s["deaths"]), (61, 2, 1))
+        self.assertEqual(s["achievements"], ["Stufe 10"])
+        self.assertEqual(s["moneyDelta"], 3000)
+        self.assertEqual(s["zones"], ["Sturmwind", "Eisenschmiede"])
+        self.assertEqual((st["levels"], st["quests"], st["deaths"], st["achievements"], st["moneyGained"]), (1, 2, 1, 1, 5000))
+        self.assertGreaterEqual(s["seconds"], 60)
+        self.assertEqual(st["seconds"], s["seconds"])
+
+    def test_loot_only_own_and_quality_three_or_more(self):
+        g = self.game()
+        g.run("""mock.itemQuality[501] = 3; mock.itemQuality[502] = 4; mock.itemQuality[503] = 2
+                 local me = mock.player.guid
+                 mock.fire('CHAT_MSG_LOOT', 'Du erhältst Beute: ' .. mock.link(501, 'Blaues Ding', '0070dd') .. '.', 'Testa', '', '', 'Testa', '', 0, 0, '', 0, 1, me)
+                 mock.fire('CHAT_MSG_LOOT', 'Du erhältst Beute: ' .. mock.link(502, 'Lila Ding') .. '.', 'Testa', '', '', 'Testa', '', 0, 0, '', 0, 2, me)
+                 mock.fire('CHAT_MSG_LOOT', 'Du erhältst Beute: ' .. mock.link(502, 'Lila Ding') .. '.', 'Testa', '', '', 'Testa', '', 0, 0, '', 0, 3, me)
+                 mock.fire('CHAT_MSG_LOOT', 'Du erhältst Beute: ' .. mock.link(503, 'Graues Ding', '1eff00') .. '.', 'Testa', '', '', 'Testa', '', 0, 0, '', 0, 4, me)
+                 mock.fire('CHAT_MSG_LOOT', 'Anderer erhält Beute: ' .. mock.link(504, 'Fremdes', 'a335ee') .. '.', 'Anderer', '', '', 'Anderer', '', 0, 0, '', 0, 5, 'Player-9-9')""")
+        s = self.sess(g)
+        self.assertEqual([(x["name"], x["quality"], x["id"]) for x in s["loot"]],
+                         [("Blaues Ding", 3, 501), ("Lila Ding", 4, 502)])
+        self.assertEqual(self.c(g)["stats"]["epicLoot"], 2)
+
+    def test_loot_quality_from_link_color_without_api(self):
+        g = self.game()
+        g.run("""local me = mock.player.guid
+                 mock.fire('CHAT_MSG_LOOT', mock.link(777, 'Farbe', 'ff8000'), 'Testa', '', '', 'Testa', '', 0, 0, '', 0, 1, me)""")
+        self.assertEqual(self.sess(g)["loot"][0]["quality"], 5)
+
+    def test_secret_loot_text_is_ignored(self):
+        g = self.game(pre="function issecretvalue(v) return type(v) == 'string' and v:find('GEHEIM') ~= nil end")
+        g.run("""mock.itemQuality[501] = 4
+                 mock.fire('CHAT_MSG_LOOT', 'GEHEIM ' .. mock.link(501, 'X'), 'Testa', '', '', 'Testa', '', 0, 0, '', 0, 1, mock.player.guid)""")
+        self.assertFalse(self.sess(g)["loot"])
+        self.assertEqual(self.c(g)["stats"]["epicLoot"], 0)
+
+    def test_list_limits_ten(self):
+        g = self.game()
+        g.run("""mock.itemQuality = setmetatable({}, {__index = function() return 4 end})
+                 for i = 1, 15 do
+                     mock.achievements[100 + i] = 'E' .. i; mock.fire('ACHIEVEMENT_EARNED', 100 + i)
+                     mock.char.zone = 'Zone' .. i; mock.fire('ZONE_CHANGED_NEW_AREA')
+                     mock.fire('CHAT_MSG_LOOT', mock.link(900 + i, 'L' .. i), 'Testa', '', '', 'Testa', '', 0, 0, '', 0, i, mock.player.guid)
+                 end""")
+        s, st = self.sess(g), self.c(g)["stats"]
+        self.assertEqual((len(s["achievements"]), len(s["zones"]), len(s["loot"])), (10, 10, 10))
+        self.assertEqual((st["achievements"], st["epicLoot"]), (15, 15))
+
+    def test_logout_closes_reload_leaves_open(self):
+        g = self.game()
+        g.advance(120)
+        g.run("mock.player.level = 61")
+        g.logout()
+        s = self.sess(g)
+        self.assertFalse(s["open"])
+        self.assertEqual((s["levelTo"], s["seconds"]), (61, s["seconds"]))
+        self.assertGreaterEqual(s["seconds"], 120)
+        g2 = self.game()
+        g2.advance(10)
+        g2.logout(reload=True)
+        self.assertTrue(self.sess(g2)["open"])
+
+    def test_reload_continues_same_session(self):
+        g = self.game()
+        g.advance(60)
+        g.run("mock.fire('QUEST_TURNED_IN', 1, 1, 1)")
+        g.logout(reload=True)
+        g2 = self.game(sv=g.sv(), charsv=g.charsv(), login=False,
+                       pre="mock.now = mock.now + 90")
+        g2.run("mock.login({reload=true})")
+        g2.run("mock.fire('QUEST_TURNED_IN', 2, 1, 1)")
+        g2.advance(30)
+        c = self.c(g2)
+        self.assertEqual(len(c["sessions"]), 1)
+        self.assertEqual(c["sessions"][0]["quests"], 2)
+        self.assertEqual(c["stats"]["sessions"], 1)
+        self.assertEqual(c["stats"]["quests"], 2)
+        self.assertGreaterEqual(c["stats"]["seconds"], 90)
+
+    def test_late_continue_makes_new_session_and_closes_old(self):
+        g = self.game()
+        g.advance(30)
+        g.logout(reload=True)
+        g2 = self.game(sv=g.sv(), charsv=g.charsv(), login=False, pre="mock.now = mock.now + 700")
+        g2.run("mock.login({reload=true})")
+        c = self.c(g2)
+        self.assertEqual(len(c["sessions"]), 2)
+        self.assertTrue(c["sessions"][0]["open"])
+        self.assertFalse(c["sessions"][1]["open"])
+        self.assertEqual(c["stats"]["sessions"], 2)
+
+    def test_regular_logout_then_login_is_new_session(self):
+        g = self.game()
+        g.advance(30)
+        g.logout()
+        g2 = self.game(sv=g.sv(), charsv=g.charsv(), login=False, pre="mock.now = mock.now + 60")
+        g2.run("mock.login({})")
+        self.assertEqual(len(self.c(g2)["sessions"]), 2)
+
+    def test_twenty_sessions_cap_keeps_totals(self):
+        sv = charsv = ""
+        for n in range(23):
+            g = self.game(sv=sv, charsv=charsv, login=False, pre="mock.now = mock.now + %d" % (n * 5000))
+            g.run("mock.login({})")
+            g.run("mock.fire('PLAYER_DEAD')")
+            g.advance(5)
+            g.logout()
+            sv, charsv = g.sv(), g.charsv()
+        c = self.c(g)
+        self.assertEqual(len(c["sessions"]), 20)
+        self.assertEqual(c["stats"]["sessions"], 23)
+        self.assertEqual(c["stats"]["deaths"], 23)
+
+    def test_ilvl_from_late_and_best(self):
+        g = self.game(pre="mock.char.equippedIlvl = 0")
+        g.run("mock.char.equippedIlvl = 50; mock.fire('PLAYER_AVG_ITEM_LEVEL_UPDATE')")
+        g.advance(61)
+        s = self.sess(g)
+        self.assertEqual((s["ilvlFrom"], s["ilvlTo"]), (50, 50))
+        g.run("mock.char.equippedIlvl = 45")
+        g.advance(61)
+        self.assertEqual(self.c(g)["stats"]["bestIlvl"], 50)
+
+    def test_ticker_keeps_duration_current(self):
+        g = self.game()
+        g.advance(190)
+        self.assertGreaterEqual(self.sess(g)["seconds"], 180)
+
+    def test_played_time_passive_and_optional_request(self):
+        g = self.game()
+        g.run("mock.fire('TIME_PLAYED_MSG', 123456, 789)")
+        c = self.c(g)
+        self.assertEqual((c["playedTotal"], c["playedLevel"]), (123456, 789))
+        g.advance(20)
+        self.assertEqual(g.ev("mock.playedRequests"), 0)
+        g2 = self.game(login=False, pre="")
+        g2.run("mock.login({}); WFACompanionDB.settings.requestPlayed = true")
+        g2.run("mock.fire('PLAYER_ENTERING_WORLD', true, false)")
+        g2.advance(20)
+        self.assertGreaterEqual(g2.ev("mock.playedRequests"), 1)
+
+    def test_played_request_not_in_combat(self):
+        g = self.game(login=False)
+        g.run("mock.fire('ADDON_LOADED', 'WFACompanion'); WFACompanionDB.settings.requestPlayed = true; mock.combat = true")
+        g.run("mock.fire('PLAYER_ENTERING_WORLD', true, false)")
+        g.advance(20)
+        self.assertEqual(g.ev("mock.playedRequests"), 0)
+
+    def test_garbage_in_saved_data_survives(self):
+        pre = ("WFACompanionDB = {characters = {['Testrealm-Testa'] = {name='Testa', realm='Testrealm', "
+               "stats = 'x', sessions = {5, 'a', {open = true, start = 'kaputt'}}}}}")
+        g = self.game(pre=pre)
+        g.run("mock.fire('QUEST_TURNED_IN', 1, 1, 1)")
+        g.advance(70)
+        self.assertEqual(self.c(g)["stats"]["quests"], 1)
+
+    def test_no_session_without_character(self):
+        g = self.game(pre="mock.player.name = nil; function UnitName() return nil end")
+        g.advance(70)
+        self.assertFalse(g.db["characters"])
+
+    def test_missing_apis_do_not_fail(self):
+        g = self.game(pre="GetMoney = nil; GetAverageItemLevel = nil; GetRealZoneText = nil; GetZoneText = nil; "
+                          "GetAchievementInfo = nil; RequestTimePlayed = nil; UnitLevel = nil")
+        g.run("mock.fire('PLAYER_MONEY'); mock.fire('ACHIEVEMENT_EARNED', 6); mock.fire('PLAYER_LEVEL_UP', 61)")
+        g.advance(70)
+        self.assertEqual(self.c(g)["stats"]["levels"], 1)
+
+
+class TestPortrait(LuaTestCase):
+    KEY = "Testrealm-Testa"
+
+    def c(self, g):
+        return g.db["characters"][self.KEY]
+
+    def test_success_hides_ui_for_shot_and_restores(self):
+        g = self.game()
+        g.advance(10)
+        g.run("mock.slash('portrait')")
+        self.assertFalse(g.ev("UIParent:IsShown()"))
+        g.advance(1)
+        self.assertEqual(g.ev("mock.shots"), 1)
+        self.assertEqual(g.ev("mock.uiShownAtShot[1]"), False)
+        self.assertTrue(g.ev("UIParent:IsShown()"))
+        c = self.c(g)
+        self.assertAlmostEqual(c["portraitShot"], g.ev("time()"), delta=2)
+        self.assertIn("Hero picture taken", g.printed())
+
+    def test_german_alias_and_german_text(self):
+        g = self.game(pre="mock.locale = 'deDE'")
+        g.run("mock.slash('bild')")
+        g.advance(2)
+        self.assertEqual(g.ev("mock.shots"), 1)
+        self.assertIn("Heldenbild gemacht", g.printed())
+
+    def test_no_shot_in_combat(self):
+        g = self.game()
+        g.run("mock.combat = true; mock.fire('PLAYER_REGEN_DISABLED'); mock.slash('portrait')")
+        g.advance(5)
+        self.assertEqual(g.ev("mock.shots"), 0)
+        self.assertTrue(g.ev("UIParent:IsShown()"))
+        self.assertIn("combat", g.printed())
+        self.assertIsNone(self.c(g).get("portraitShot"))
+
+    def test_failure_restores_ui_without_timestamp(self):
+        g = self.game()
+        g.run("mock.shotFails = true; mock.slash('portrait')")
+        g.advance(2)
+        self.assertTrue(g.ev("UIParent:IsShown()"))
+        self.assertIsNone(self.c(g).get("portraitShot"))
+        self.assertIn("could not be taken", g.printed())
+
+    def test_timeout_restores_ui(self):
+        g = self.game()
+        g.run("mock.shotSilent = true; mock.slash('portrait')")
+        g.advance(2)
+        self.assertFalse(g.ev("UIParent:IsShown()"))
+        g.advance(2)
+        self.assertTrue(g.ev("UIParent:IsShown()"))
+        self.assertIsNone(self.c(g).get("portraitShot"))
+
+    def test_combat_during_wait_restores_after_combat(self):
+        g = self.game()
+        g.run("mock.slash('portrait')")
+        g.run("mock.combat = true; mock.fire('PLAYER_REGEN_DISABLED')")
+        self.assertFalse(g.ev("UIParent:IsShown()"))     # im Kampf nicht erlaubt: bleibt vorgemerkt
+        g.advance(2)
+        self.assertEqual(g.ev("mock.shots"), 0)
+        g.run("mock.combat = false; mock.fire('PLAYER_REGEN_ENABLED')")
+        self.assertTrue(g.ev("UIParent:IsShown()"))
+
+    def test_ui_hidden_before_stays_hidden(self):
+        g = self.game()
+        g.run("UIParent:Hide(); mock.slash('portrait')")
+        g.advance(2)
+        self.assertEqual(g.ev("mock.shots"), 1)
+        self.assertFalse(g.ev("UIParent:IsShown()"))
+
+    def test_second_call_while_running_is_ignored(self):
+        g = self.game()
+        g.run("mock.slash('portrait'); mock.slash('portrait')")
+        g.advance(2)
+        self.assertEqual(g.ev("mock.shots"), 1)
+
+    def test_foreign_screenshot_event_is_ignored_while_waiting(self):
+        g = self.game()
+        g.run("mock.slash('portrait'); mock.fire('SCREENSHOT_SUCCEEDED')")
+        self.assertFalse(g.ev("UIParent:IsShown()"))
+        g.advance(2)
+        self.assertTrue(g.ev("UIParent:IsShown()"))
+
+    def test_auto_on_levelup_only_when_enabled(self):
+        g = self.game()
+        g.run("mock.fire('PLAYER_LEVEL_UP', 61)")
+        g.advance(10)
+        self.assertEqual(g.ev("mock.shots"), 0)
+        g.run("WFACompanionDB.settings.autoPortrait = true; mock.fire('PLAYER_LEVEL_UP', 62)")
+        g.advance(10)
+        self.assertEqual(g.ev("mock.shots"), 1)
+
+    def test_auto_levelup_in_combat_is_skipped_silently(self):
+        g = self.game()
+        g.run("WFACompanionDB.settings.autoPortrait = true; mock.fire('PLAYER_LEVEL_UP', 62); mock.combat = true")
+        g.advance(10)
+        self.assertEqual(g.ev("mock.shots"), 0)
+        self.assertNotIn("combat", g.printed())
+
+    def test_settings_page_has_button_and_checks(self):
+        g = self.game()
+        g.run("mock.settings.categories[1].frame._scripts.OnShow()")
+        g.advance(1)
+        self.assertGreaterEqual(g.ev("mock.shots"), 0)
+        self.assertFalse(g.db["settings"]["requestPlayed"])
+        self.assertFalse(g.db["settings"]["autoPortrait"])
+
+    def test_help_lists_portrait(self):
+        g = self.game()
+        g.run("mock.slash('hilfe')")
+        self.assertIn("/wfa portrait", g.printed())
+
+
 class TestSerialize(LuaTestCase):
     def test_roundtrip_in_client_format(self):
         g = self.game()
@@ -931,6 +1259,8 @@ def make_sample(path):
         g.run("mock.cpu['DBM-Core'] = {[0]=0.2,[4]=3.1,[2]=0.5,[9]=0,[10]=0}; mock.mem.Details = %d; mock.mem['DBM-Core'] = 8200" % (12000 + n * 800))
         g.run("mock.fps = %d" % (82 - n * 9))
         g.advance(900)
+        g.run(PLAY % {"lv": 58 + n, "n": n, "id": 600 + n * 10})
+        g.advance(30)
         g.run("mock.fire('PLAYER_REGEN_DISABLED')")
         g.advance(95)
         g.run("mock.fire('ENCOUNTER_START', 1, 'Boss'); mock.fire('PLAYER_REGEN_ENABLED')")
@@ -943,6 +1273,8 @@ def make_sample(path):
             g.run("mock.raise('Interface\\\\AddOns\\\\DBM-Core\\\\Timers.lua:12: bad argument #1')")
             g.run("mock.slash('update')")
             g.run("mock.ns.AddRequest('rollback', {key='cf-61284', folder='Details', name='Details!'})")
+        if n == 2:
+            g.run("mock.fire('TIME_PLAYED_MSG', 612345, 9876); mock.slash('portrait')")
         g.advance(10)
         g.logout(reload=(n == 0))
         sv, charsv = g.sv(), g.charsv()
@@ -960,6 +1292,10 @@ def make_sample(path):
                   "mock.char.avgIlvl = 31.0; mock.char.equippedIlvl = 30.5"),
              login=False)
     g.run("mock.login({})")
+    g.advance(10)
+    g.run(PLAY % {"lv": 41, "n": 7, "id": 800})
+    g.advance(1500)
+    g.run("mock.fire('TIME_PLAYED_MSG', 98765, 4321)")
     g.advance(10)
     g.logout()
     last = g

@@ -2,24 +2,33 @@
 Addon-Empfehlungen je Charakter (Berufe, Rolle, Klasse, Starterpakete). Alles lokal; nichts wird ins Netz gesendet."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
+import shutil
 import tempfile
 import time
 from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from urllib.parse import quote
 
 import wfa_companion as C
 import wfa_i18n
 import wfa_packs as P
+from wfa_bugs import _ci_child
 from wfa_files import asset_path
 from wfa_i18n import N_, _, ngettext
 
 RULES_FORMAT = "wfa-recommend-1"
 REGIONS = ("eu", "us", "kr", "tw")
 MAX_GEAR = 19
+MAX_SESSIONS = 20
+MAX_LIST = 10
+PORTRAIT_MAX_BYTES = 25 * 1024 * 1024
+PORTRAIT_TOLERANCE = 30          # Sekunden zwischen Aufnahme-Zeitpunkt und Dateizeit
+PORTRAIT_EXTS = ("jpg", "png", "tga")
 
 # Klassen: englische Dateinamen wie im Spiel; deutsche Namen fuer Daten ohne classFile
 CLASS_FILES = ("WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID")
@@ -74,6 +83,38 @@ class GearItem:
 
 
 @dataclass
+class CharStats:
+    """Summen seit Einrichtung des Begleit-Addons."""
+    sessions: int = 0
+    seconds: int = 0
+    levels: int = 0
+    quests: int = 0
+    deaths: int = 0
+    achievements: int = 0
+    money_gained: int = 0       # Kupfer, Summe positiver Aenderungen
+    epic_loot: int = 0
+    best_ilvl: float = 0.0
+    first_seen: float = 0.0
+
+
+@dataclass
+class CharSession:
+    start: float = 0.0
+    seconds: int = 0
+    open: bool = False          # ohne Abmelden gespeichert (/reload) bzw. laeuft noch
+    level_from: int = 0
+    level_to: int = 0
+    money_delta: int = 0        # Kupfer, kann negativ sein
+    quests: int = 0
+    deaths: int = 0
+    achievements: list = field(default_factory=list)
+    loot: list = field(default_factory=list)      # [{"name", "quality", "id"}]
+    zones: list = field(default_factory=list)
+    ilvl_from: float = 0.0
+    ilvl_to: float = 0.0
+
+
+@dataclass
 class Character:
     key: str                    # "Realm-Name" wie in den Spieldaten
     name: str
@@ -97,6 +138,11 @@ class Character:
     last: float = 0.0
     professions: list = field(default_factory=list)
     gear: list = field(default_factory=list)
+    played_total: int = 0       # Sekunden aus /played; 0 = unbekannt
+    played_level: int = 0
+    stats: CharStats = field(default_factory=CharStats)
+    sessions: list = field(default_factory=list)  # neueste zuerst, hoechstens 20
+    portrait_shot: float = 0.0  # Zeitpunkt des letzten Heldenbilds; 0 = nie
 
     @property
     def class_label(self):
@@ -172,6 +218,54 @@ def _gear(c) -> list:
     return sorted(out, key=lambda g: g.slot)
 
 
+def _count(v) -> int:
+    return max(0, _i(v))
+
+
+def _stats(raw) -> CharStats:
+    d = raw if isinstance(raw, dict) else {}
+    return CharStats(
+        sessions=_count(d.get("sessions")), seconds=_count(d.get("seconds")), levels=_count(d.get("levels")),
+        quests=_count(d.get("quests")), deaths=_count(d.get("deaths")), achievements=_count(d.get("achievements")),
+        money_gained=_count(d.get("moneyGained")), epic_loot=_count(d.get("epicLoot")),
+        best_ilvl=max(0.0, C._num(d.get("bestIlvl"))), first_seen=max(0.0, C._num(d.get("firstSeen"))))
+
+
+def _names(v) -> list:
+    out = []
+    for x in C._listify(v):
+        t = _s(x, 80)
+        if t and t not in out:
+            out.append(t)
+    return out[:MAX_LIST]
+
+
+def _loot(v) -> list:
+    out = []
+    for d in C._dicts(v):
+        name = _s(d.get("name"), 80)
+        q = _i(d.get("quality"))
+        if name and 3 <= q <= 7:
+            out.append({"name": name, "quality": q, "id": max(0, _i(d.get("id")))})
+    return out[:MAX_LIST]
+
+
+def _sessions(v) -> list:
+    out = []
+    for d in C._dicts(v):
+        start = C._num(d.get("start"))
+        if start <= 0:
+            continue
+        out.append(CharSession(
+            start=start, seconds=_count(d.get("seconds")), open=d.get("open") is True,
+            level_from=_count(d.get("levelFrom")), level_to=_count(d.get("levelTo")), money_delta=_i(d.get("moneyDelta")),
+            quests=_count(d.get("quests")), deaths=_count(d.get("deaths")), achievements=_names(d.get("achievements")),
+            loot=_loot(d.get("loot")), zones=_names(d.get("zones")), ilvl_from=max(0.0, C._num(d.get("ilvlFrom"))),
+            ilvl_to=max(0.0, C._num(d.get("ilvlTo")))))
+    out.sort(key=lambda x: -x.start)
+    return out[:MAX_SESSIONS]
+
+
 def characters(src) -> list:
     """Alle Charaktere aus den Spieldaten (`src`: WTF-Ordner oder gelesene CompanionDB), zuletzt gespielte zuerst.
     Fehlende Felder aelterer Begleit-Addons bleiben leer; Unbrauchbares wird uebersprungen."""
@@ -190,7 +284,9 @@ def characters(src) -> list:
             faction=_s(c.get("faction")), guild=_s(c.get("guild")), guild_rank=_s(c.get("guildRank")),
             money=max(0, _i(c.get("money"))), zone=_s(c.get("zone")), achievement_points=max(0, _i(c.get("achievementPoints"))),
             ilvl=C._num(c.get("ilvl")), ilvl_max=C._num(c.get("ilvlMax")), last=C._num(c.get("last")),
-            professions=_professions(c), gear=_gear(c)))
+            professions=_professions(c), gear=_gear(c), played_total=_count(c.get("playedTotal")),
+            played_level=_count(c.get("playedLevel")), stats=_stats(c.get("stats")), sessions=_sessions(c.get("sessions")),
+            portrait_shot=max(0.0, C._num(c.get("portraitShot")))))
     out.sort(key=lambda c: -c.last)
     return out
 
@@ -213,6 +309,276 @@ def fmt_money(copper) -> str:
     copper = max(0, int(copper or 0))
     g, rest = divmod(copper, 10000)
     return _("{gold} Gold {silver} Silber").format(gold=f"{g:,}".replace(",", "."), silver=rest // 100)
+
+
+# ---------------------------------------------------------------- Statistik und Highlights
+
+def fmt_duration(seconds) -> str:
+    """Dauer kurz und gut lesbar: „2 Tage 3 Std.“, „1 Std. 5 Min.“, „12 Min.“."""
+    sec = max(0, int(seconds or 0))
+    d, rest = divmod(sec, 86400)
+    h, rest = divmod(rest, 3600)
+    m = rest // 60
+    if d:
+        return _("{d} T. {h} Std.").format(d=d, h=h)
+    if h:
+        return _("{h} Std. {m} Min.").format(h=h, m=m)
+    return _("{m} Min.").format(m=max(m, 1 if sec else 0))
+
+
+def _ilvl(v) -> str:
+    return f"{round(v, 1):g}"
+
+
+def highlights(session, char=None) -> list:
+    """Das Wichtigste einer Sitzung als (Art, Text), nach Wichtigkeit sortiert. Art: level, achievement, loot, ilvl,
+    quests, money, zones, deaths, time. Fehlerhafte Eintraege werden uebersprungen."""
+    out = []
+    try:
+        if session.level_from and session.level_to > session.level_from:
+            out.append(("level", _("Stufe {a} → {b}").format(a=session.level_from, b=session.level_to)))
+        for name in session.achievements[:3]:
+            out.append(("achievement", _("Erfolg: {name}").format(name=name)))
+        loot = sorted((x for x in session.loot if isinstance(x, dict)), key=lambda x: -_i(x.get("quality")))
+        for x in loot[:3]:
+            q = _i(x.get("quality"))
+            out.append(("loot", f"{_(QUALITY_NAMES.get(q, QUALITY_NAMES[3]))}: {x.get('name', '')}"))
+        if session.ilvl_to > 0 and session.ilvl_to > session.ilvl_from + 0.05:
+            text = _("Gegenstandsstufe {a} → {b}").format(a=_ilvl(session.ilvl_from), b=_ilvl(session.ilvl_to))
+            if char is not None and session.ilvl_to >= char.stats.best_ilvl - 0.05:
+                text += " " + _("(Bestwert)")
+            out.append(("ilvl", text))
+        if session.quests > 0:
+            out.append(("quests", ngettext("1 Quest abgeschlossen", "{n} Quests abgeschlossen", session.quests).format(n=session.quests)))
+        if abs(session.money_delta) >= 100:
+            fmt = _("{money} verdient") if session.money_delta > 0 else _("{money} ausgegeben")
+            out.append(("money", fmt.format(money=fmt_money(abs(session.money_delta)))))
+        if session.zones:
+            out.append(("zones", _("Unterwegs in: {zones}").format(zones=", ".join(session.zones[:4]))))
+        if session.deaths > 0:
+            out.append(("deaths", ngettext("Einmal gestorben", "{n} Mal gestorben", session.deaths).format(n=session.deaths)))
+        if session.seconds >= 60:
+            out.append(("time", _("Gespielt: {time}").format(time=fmt_duration(session.seconds))))
+    except Exception:  # noqa: BLE001 - Anzeige darf nie am Datensatz scheitern
+        pass
+    return out
+
+
+def account_summary(chars) -> dict:
+    """Summen ueber alle Charaktere: Anzahl, Spielzeit, Stufenaufstiege, Sitzungen, letzter Zeitpunkt."""
+    chars = list(chars or ())
+    sessions = [x for c in chars for x in getattr(c, "sessions", [])]
+    return {"chars": len(chars),
+            "played_total": sum(getattr(c, "played_total", 0) for c in chars),
+            "levels": sum(c.stats.levels for c in chars if getattr(c, "stats", None)),
+            "sessions": sum(c.stats.sessions for c in chars if getattr(c, "stats", None)),
+            "last": max([c.last for c in chars] + [x.start + x.seconds for x in sessions] + [0.0])}
+
+
+def playtime_by_day(chars_or_char, days=14, now=None) -> list:
+    """Sekunden je Kalendertag (lokale Zeit), aelteste zuerst, genau `days` Eintraege; Sitzungen ueber
+    Mitternacht werden aufgeteilt."""
+    days = max(1, int(days))
+    chars = chars_or_char if isinstance(chars_or_char, (list, tuple)) else [chars_or_char]
+    today = datetime.fromtimestamp(time.time() if now is None else now).date()
+    first = today - timedelta(days=days - 1)
+    totals = {first + timedelta(days=i): 0 for i in range(days)}
+    for c in chars:
+        for x in getattr(c, "sessions", None) or ():
+            try:
+                t, end = float(x.start), float(x.start) + max(0, int(x.seconds))
+                while t < end:
+                    d = datetime.fromtimestamp(t)
+                    midnight = datetime.combine(d.date() + timedelta(days=1), datetime.min.time()).timestamp()
+                    part = min(end, midnight) - t
+                    if d.date() in totals:
+                        totals[d.date()] += int(round(part))
+                    t = midnight if midnight > t else end
+            except (OverflowError, OSError, ValueError):
+                continue
+    return sorted(totals.items())
+
+
+# ---------------------------------------------------------------- Heldenbild
+
+def _portrait_dir(cache) -> Path:
+    return Path(cache) / "portraits"
+
+
+def _portrait_stem(char_key) -> str:
+    """Sicherer Dateiname: lesbarer Teil plus Kurzpruefsumme, damit verschiedene Schluessel nie zusammenfallen."""
+    key = str(char_key or "")
+    slug = re.sub(r"[^\w-]+", "_", key, flags=re.UNICODE).strip("_")[:50] or "char"
+    return f"{slug}-{hashlib.sha1(key.encode('utf-8')).hexdigest()[:8]}"
+
+
+def sniff_image(head: bytes, tga_ok=False) -> str | None:
+    """Bildart an den ersten Bytes erkennen (jpg, png, tga); Dateiendungen zaehlen nicht. TGA hat keine Kennung,
+    daher nur mit stimmigem Kopf (Typ, Farbtiefe, Groesse) und nur, wenn `tga_ok` (Endung .tga) gesetzt ist."""
+    if head[:3] == b"\xff\xd8\xff":
+        return "jpg"
+    if head[:8] == b"\x89PNG\r\n\x1a\n":
+        return "png"
+    if tga_ok and len(head) >= 18 and head[1] in (0, 1) and head[2] in (1, 2, 3, 9, 10, 11) \
+            and head[16] in (8, 15, 16, 24, 32) and int.from_bytes(head[12:14], "little") > 0 \
+            and int.from_bytes(head[14:16], "little") > 0:
+        return "tga"
+    return None
+
+
+def portrait_path(cache, char_key) -> Path | None:
+    """Vorhandenes Heldenbild im Cache; bei mehreren das neueste."""
+    base = _portrait_dir(cache)
+    stem = _portrait_stem(char_key)
+    found = []
+    for ext in PORTRAIT_EXTS:
+        p = base / f"{stem}.{ext}"
+        try:
+            if p.is_file():
+                found.append((p.stat().st_mtime, p))
+        except OSError:
+            continue
+    return max(found)[1] if found else None
+
+
+def _index_path(cache) -> Path:
+    return _portrait_dir(cache) / "index.json"
+
+
+def _read_index(cache) -> dict:
+    try:
+        d = json.loads(_index_path(cache).read_text("utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return d if isinstance(d, dict) else {}
+
+
+def _write_index(cache, index) -> None:
+    base = _portrait_dir(cache)
+    base.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=base, prefix=".index-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(index, f)
+        os.replace(tmp, _index_path(cache))
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def _entry(index, key) -> dict:
+    e = index.get(key)
+    return e if isinstance(e, dict) else {}
+
+
+def _store_portrait(cache, char_key, src, keep_mtime) -> Path:
+    """Prueft die Datei (Groesse, Bildart an den ersten Bytes) und kopiert sie atomar in den Cache."""
+    src = Path(src)
+    st = src.stat()
+    if not src.is_file() or st.st_size <= 0:
+        raise ValueError(_("Das ist keine Bilddatei."))
+    if st.st_size > PORTRAIT_MAX_BYTES:
+        raise ValueError(_("Das Bild ist zu groß (höchstens 25 MB)."))
+    with open(src, "rb") as f:
+        head = f.read(32)
+    kind = sniff_image(head, tga_ok=src.suffix.lower() == ".tga")
+    if not kind:
+        raise ValueError(_("Das ist keine Bilddatei."))
+    base = _portrait_dir(cache)
+    base.mkdir(parents=True, exist_ok=True)
+    dest = base / f"{_portrait_stem(char_key)}.{kind}"
+    fd, tmp = tempfile.mkstemp(dir=base, prefix=".portrait-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as out, open(src, "rb") as f:
+            shutil.copyfileobj(f, out, 1024 * 1024)
+        if keep_mtime:
+            os.utime(tmp, (st.st_atime, st.st_mtime))
+        os.replace(tmp, dest)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+    for ext in PORTRAIT_EXTS:                     # nur ein Bild je Charakter
+        other = base / f"{_portrait_stem(char_key)}.{ext}"
+        if other != dest:
+            try:
+                other.unlink()
+            except OSError:
+                pass
+    return dest
+
+
+def set_portrait(cache, char_key, src) -> Path:
+    """Eigenes Bild als Heldenbild. OSError/ValueError bei ungeeigneter Datei. Aeltere Aufnahmen des Spiels
+    ersetzen es danach nicht mehr; erst eine neue."""
+    dest = _store_portrait(cache, char_key, src, keep_mtime=False)
+    try:
+        index = _read_index(cache)
+        e = _entry(index, char_key)
+        e["manual"] = time.time()
+        index[char_key] = e
+        _write_index(cache, index)
+    except OSError:
+        pass
+    return dest
+
+
+def clear_portrait(cache, char_key) -> None:
+    base = _portrait_dir(cache)
+    for ext in PORTRAIT_EXTS:
+        try:
+            (base / f"{_portrait_stem(char_key)}.{ext}").unlink()
+        except OSError:
+            pass
+    try:
+        index = _read_index(cache)
+        index[char_key] = {"manual": time.time()}
+        _write_index(cache, index)
+    except OSError:
+        pass
+
+
+def import_portrait(wtf, char, cache) -> Path | None:
+    """Heldenbild des Spiels (/wfa bild) aus dem Screenshots-Ordner uebernehmen: die Datei, deren Zeit am
+    naechsten am Aufnahme-Zeitpunkt liegt (±30 s). Idempotent; ein von Hand gewaehltes Bild bleibt, solange keine
+    neuere Aufnahme vorliegt. Gibt das Bild im Cache zurueck, sonst None."""
+    try:
+        shot = float(char.portrait_shot)
+        if shot <= 0 or not wtf:
+            return None
+        have = portrait_path(cache, char.key)
+        e = _entry(_read_index(cache), char.key)
+        if C._num(e.get("manual")) >= shot or (have and C._num(e.get("shot")) == shot):
+            return have
+        folder = _ci_child(Path(wtf).parent, "Screenshots", True)
+        if not folder:
+            return have
+        best = None
+        for p in folder.iterdir():
+            if p.suffix.lower().lstrip(".") not in ("jpg", "jpeg", "png", "tga"):
+                continue
+            try:
+                diff = abs(p.stat().st_mtime - shot)
+            except OSError:
+                continue
+            if diff <= PORTRAIT_TOLERANCE and (best is None or diff < best[0]):
+                best = (diff, p)
+        if best is None:
+            return have
+        dest = _store_portrait(cache, char.key, best[1], keep_mtime=True)
+        index = _read_index(cache)
+        e = _entry(index, char.key)
+        e["shot"] = shot
+        index[char.key] = e
+        _write_index(cache, index)
+        return dest
+    except (OSError, ValueError):
+        return portrait_path(cache, getattr(char, "key", ""))
 
 
 # ---------------------------------------------------------------- Online-Arsenal
@@ -432,6 +798,38 @@ def _prof_text(c) -> str:
     return ", ".join(f"{p.name} {p.rank}/{p.max_rank}" if p.max_rank else p.name for p in c.professions) or "–"
 
 
+def _date(ts) -> str:
+    try:
+        return datetime.fromtimestamp(ts).strftime("%d.%m.%Y")
+    except (OverflowError, OSError, ValueError):
+        return "–"
+
+
+def _stats_lines(c, out):
+    if c.played_total:
+        out(_("Spielzeit: {time}").format(time=fmt_duration(c.played_total))
+            + (" (" + _("auf dieser Stufe: {time}").format(time=fmt_duration(c.played_level)) + ")" if c.played_level else ""))
+    st = c.stats
+    if st.sessions:
+        out(ngettext("Aufgezeichnet seit {date}: 1 Sitzung, {time}", "Aufgezeichnet seit {date}: {n} Sitzungen, {time}",
+                     st.sessions).format(date=_date(st.first_seen), n=st.sessions, time=fmt_duration(st.seconds)))
+        out(_("Summen: {levels} Stufenaufstiege, {quests} Quests, {deaths} Tode, {achievements} Erfolge").format(
+            levels=st.levels, quests=st.quests, deaths=st.deaths, achievements=st.achievements))
+        if st.money_gained:
+            out(_("Gold verdient: {money}").format(money=fmt_money(st.money_gained)))
+        if st.epic_loot:
+            out(_("Epische Funde: {n}").format(n=st.epic_loot))
+        if st.best_ilvl:
+            out(_("Beste Gegenstandsstufe: {ilvl}").format(ilvl=_ilvl(st.best_ilvl)))
+    if c.sessions:
+        last = c.sessions[0]
+        lines = highlights(last, c)
+        if lines:
+            out(_("Letzte Sitzung ({date}):").format(date=_date(last.start)))
+            for _kind, text in lines:
+                out("  " + text)
+
+
 def _details(c, reg, recs, out):
     out(f"{c.display_name} – {c.realm}")
     bits = [b for b in (_(FACTION_TEXT.get(c.faction, c.faction)) if c.faction else "", c.race, c.class_label, c.spec_label,
@@ -452,6 +850,7 @@ def _details(c, reg, recs, out):
         out(_("Ausrüstung:"))
         for g in c.gear:
             out(f"  {_(g.slot_name):<14} {g.name or '?'}" + (f" ({g.ilvl})" if g.ilvl else ""))
+    _stats_lines(c, out)
     url = armory_url(c, reg)
     if url:
         out(_("Online-Arsenal: {url}").format(url=url))

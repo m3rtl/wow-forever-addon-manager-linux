@@ -38,6 +38,9 @@ local function number(v)
     return v
 end
 
+-- Fuer Stats.lua: gleiche geschuetzte Zugriffe und derselbe Charaktereintrag.
+A.call, A.text, A.number = call, text, number
+
 -- Trenner zwischen Vor- und Nachname laut Spielquelltext (Constants.CharacterNameSeparatorConsts).
 local function surnameSeparator()
     local c = rawget(_G, "Constants")
@@ -233,6 +236,8 @@ local function entry()
     end
     return c
 end
+
+A.Entry = entry
 
 local function collect(group)
     local c = entry()
