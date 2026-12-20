@@ -72,5 +72,16 @@ class PlanTests(OfflineCase):
         self.assertFalse(st["Other"])
 
 
+class CompanionTests(OfflineCase):
+    def test_companion_untouched(self):
+        addons = self.tmp / "AddOns"
+        make_addon(addons, "Main")
+        make_addon(addons, "WFACompanion")
+        self.assertEqual(sets.set_from_states({}, ["Main", "WFACompanion"]), ["Main"])
+        plan = sets.plan_set(["Main", "wfacompanion"], addons, 16001)
+        self.assertNotIn("WFACompanion", plan.changes)
+        self.assertEqual(plan.missing, [])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1463,6 +1463,13 @@ def main(argv=None):
         run(mgr)
     except (Quit, KeyboardInterrupt, EOFError):
         print()
+    except Exception as e:
+        if not (args.status and args.json):
+            raise
+        import traceback
+        traceback.print_exc(file=sys.stderr)   # stdout bleibt gueltiges JSON
+        print(json.dumps({"version": core.__version__, "error": f"{type(e).__name__}: {e}"}, ensure_ascii=False))
+        return 1
     return 0
 
 

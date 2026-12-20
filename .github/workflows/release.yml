@@ -39,7 +39,7 @@ jobs:
             --hidden-import wfa_unattended --hidden-import wfa_bugs --hidden-import wfa_sets --hidden-import wfa_health --hidden-import wfa_launch \
             --hidden-import wfa_wowi --hidden-import wfa_wago --hidden-import wfa_wago_ui --hidden-import wfa_sync --hidden-import wfa_sync_ui \
             --hidden-import wfa_guard --hidden-import wfa_patchday --hidden-import wfa_patchday_ui --hidden-import wfa_packs --hidden-import wfa_packs_ui --hidden-import wfa_companion --hidden-import wfa_companion_ui \
-            --hidden-import wfa_arsenal --hidden-import wfa_arsenal_ui \
+            --hidden-import wfa_arsenal --hidden-import wfa_arsenal_ui --hidden-import wfa_icons \
             wow-forever-addon-manager.py
 
       - name: Smoke test
@@ -57,7 +57,7 @@ jobs:
           test "$rc" -eq 1
           # neue Module sind im Binary: diese Optionen importieren sie (Exit-Code darf 1 sein)
           # (Exit-Code darf 1 sein, nur ein fehlendes Modul ist ein Fehler)
-          for flag in "--sync status" "--weakauras" "--patchday" "--packs" "--starter" "--companion status"; do
+          for flag in "--sync status" "--weakauras" "--patchday" "--packs" "--starter" "--companion status" "--chars"; do
             out=$(./dist/wow-forever-addon-manager $flag 2>&1) || true
             echo "$out"
             if echo "$out" | grep -Eq "ModuleNotFoundError|No module named"; then exit 1; fi

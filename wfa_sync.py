@@ -42,7 +42,7 @@ SEEN_MAX = 200
 _SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 
 # Dateien, die nie abgeglichen werden: Der Server ueberschreibt sie bzw. sie gehoeren zu genau diesem Rechner.
-_NEVER = {"config.wtf", "macros-cache.txt", "layout-local.txt", "cufprofiles.txt", "chat-cache.txt"}
+_NEVER = {"config.wtf", "macros-cache.txt", "layout-local.txt", "cufprofiles.txt", "chat-cache.txt", "wfacompanion.lua"}
 
 EXIT_OK, EXIT_ERROR, EXIT_SKIPPED = 0, 1, 2
 
@@ -257,7 +257,7 @@ def _subdirs(d):
 
 def allowed_name(name) -> bool:
     """Nur *.lua; Config.wtf, *-cache.wtf, macros-cache.txt, layout-local.txt, edit-mode-*, CUFProfiles.txt,
-    chat-cache.txt, *.bak, *.old nie (auch dann nicht, wenn jemand sie in einen SavedVariables-Ordner legt)."""
+    chat-cache.txt, WFACompanion.lua, *.bak, *.old nie (auch dann nicht, wenn jemand sie in einen SavedVariables-Ordner legt)."""
     low = str(name).lower()
     if low in _NEVER or low.endswith(("-cache.wtf", ".bak", ".old")) or low.startswith("edit-mode-"):
         return False

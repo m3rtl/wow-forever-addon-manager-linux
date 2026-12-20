@@ -15,6 +15,6 @@ python3 -m venv --system-site-packages .venv
     --hidden-import wfa_unattended --hidden-import wfa_bugs --hidden-import wfa_sets --hidden-import wfa_health --hidden-import wfa_launch \
     --hidden-import wfa_wowi --hidden-import wfa_wago --hidden-import wfa_wago_ui --hidden-import wfa_sync --hidden-import wfa_sync_ui \
     --hidden-import wfa_guard --hidden-import wfa_patchday --hidden-import wfa_patchday_ui --hidden-import wfa_packs --hidden-import wfa_packs_ui --hidden-import wfa_companion --hidden-import wfa_companion_ui \
-    --hidden-import wfa_arsenal --hidden-import wfa_arsenal_ui \
+    --hidden-import wfa_arsenal --hidden-import wfa_arsenal_ui --hidden-import wfa_icons \
     wow-forever-addon-manager.py
 echo "Fertig: dist/wow-forever-addon-manager"

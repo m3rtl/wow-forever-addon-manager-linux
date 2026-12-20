@@ -181,6 +181,14 @@ class StatusJson(Cli100Case):
         self.assertEqual(set(d["companion"]), {"installed", "enabled", "summary"})
         self.assertFalse(d["companion"]["installed"])
 
+    def test_any_exception_gives_json(self):
+        with mock.patch("wfa_cli.status_cmd", side_effect=RuntimeError("kaputt")):
+            code, out, _e = self.cli("--status", "--json")
+        self.assertEqual(code, 1)
+        d = json.loads(out)
+        self.assertEqual(set(d), {"version", "error"})
+        self.assertIn("kaputt", d["error"])
+
     def test_updates_and_wait(self):
         from wfa_base import Package, Remote, UPDATE
         rem = Remote("2.0", "2.0", "CF", None, 1, "a.zip", file_date="2999-01-01T00:00:00Z")

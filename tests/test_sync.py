@@ -76,6 +76,12 @@ def forge(path, entries, manifest=None, links=()):
 
 
 class ExportTests(SyncCase):
+    def test_companion_savedvars_never(self):
+        import wfa_sync
+        self.assertFalse(wfa_sync.allowed_name("WFACompanion.lua"))
+        self.assertFalse(wfa_sync.allowed_name("wfacompanion.LUA"))
+        self.assertTrue(wfa_sync.allowed_name("Details.lua"))
+
     def test_only_allowed_files_and_manifest(self):
         acc = self.a.wtf / "Account" / "ACC"
         for bad in ("Config.wtf", "bindings-cache.wtf", "macros-cache.txt", "layout-local.txt", "edit-mode-cache-account.txt",

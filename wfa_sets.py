@@ -7,6 +7,7 @@ from datetime import datetime
 from pathlib import Path
 
 import wfa_chars
+from wfa_base import COMPANION_FOLDER
 from wfa_toc import toc_dependency_names, toc_files
 
 
@@ -59,7 +60,8 @@ def rename_set(cfg, old, new) -> bool:
 
 def set_from_states(states, installed_folders) -> list[str]:
     """Aktivierte unter den installierten Ordnern (Eintrag fehlt = aktiviert), sortiert."""
-    return sorted((f for f in installed_folders if wfa_chars.is_enabled(states, f)), key=str.lower)
+    return sorted((f for f in installed_folders if f.lower() != COMPANION_FOLDER.lower() and wfa_chars.is_enabled(states, f)),
+                  key=str.lower)
 
 
 def _installed(addons_dir):
@@ -70,6 +72,8 @@ def _installed(addons_dir):
         return out
     for n in names:
         p = Path(addons_dir) / n
+        if n.lower() == COMPANION_FOLDER.lower():   # Begleit-Addon: nie Teil eines Sets, bleibt wie es ist
+            continue
         if p.is_dir() and any(f.lower().endswith(".toc") for f in toc_files(p)):
             out.append(n)
     return out
@@ -80,6 +84,8 @@ def plan_set(folders, addons_dir, client_interface) -> SetPlan:
     want = {}
     missing = []
     for f in folders:
+        if f.lower() == COMPANION_FOLDER.lower():
+            continue
         if f.lower() in installed:
             want[f.lower()] = True
         elif f not in missing:
