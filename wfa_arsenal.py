@@ -26,6 +26,7 @@ REGIONS = ("eu", "us", "kr", "tw")
 MAX_GEAR = 19
 MAX_SESSIONS = 20
 MAX_LIST = 10
+MAX_SESSION_SECONDS = 7 * 86400   # laengere Dauern sind Datenfehler
 PORTRAIT_MAX_BYTES = 25 * 1024 * 1024
 PORTRAIT_TOLERANCE = 30          # Sekunden zwischen Aufnahme-Zeitpunkt und Dateizeit
 PORTRAIT_EXTS = ("jpg", "png", "tga")
@@ -257,7 +258,7 @@ def _sessions(v) -> list:
         if start <= 0:
             continue
         out.append(CharSession(
-            start=start, seconds=_count(d.get("seconds")), open=d.get("open") is True,
+            start=start, seconds=min(_count(d.get("seconds")), MAX_SESSION_SECONDS), open=d.get("open") is True,
             level_from=_count(d.get("levelFrom")), level_to=_count(d.get("levelTo")), money_delta=_i(d.get("moneyDelta")),
             quests=_count(d.get("quests")), deaths=_count(d.get("deaths")), achievements=_names(d.get("achievements")),
             loot=_loot(d.get("loot")), zones=_names(d.get("zones")), ilvl_from=max(0.0, C._num(d.get("ilvlFrom"))),
@@ -383,10 +384,14 @@ def playtime_by_day(chars_or_char, days=14, now=None) -> list:
     today = datetime.fromtimestamp(time.time() if now is None else now).date()
     first = today - timedelta(days=days - 1)
     totals = {first + timedelta(days=i): 0 for i in range(days)}
+    window_start = datetime.combine(first, datetime.min.time()).timestamp()
+    window_end = datetime.combine(today + timedelta(days=1), datetime.min.time()).timestamp()
     for c in chars:
         for x in getattr(c, "sessions", None) or ():
             try:
-                t, end = float(x.start), float(x.start) + max(0, int(x.seconds))
+                t = max(float(x.start), window_start)
+                end = float(x.start) + min(max(0, int(x.seconds)), MAX_SESSION_SECONDS)
+                end = min(end, window_end)
                 while t < end:
                     d = datetime.fromtimestamp(t)
                     midnight = datetime.combine(d.date() + timedelta(days=1), datetime.min.time()).timestamp()
@@ -558,25 +563,37 @@ def import_portrait(wtf, char, cache) -> Path | None:
         folder = _ci_child(Path(wtf).parent, "Screenshots", True)
         if not folder:
             return have
-        best = None
+        index = _read_index(cache)
+        e = _entry(index, char.key)
+        bad = [x for x in e.get("bad", []) if isinstance(x, str)]
+        cands = []
         for p in folder.iterdir():
             if p.suffix.lower().lstrip(".") not in ("jpg", "jpeg", "png", "tga"):
                 continue
             try:
-                diff = abs(p.stat().st_mtime - shot)
+                st = p.stat()
             except OSError:
                 continue
-            if diff <= PORTRAIT_TOLERANCE and (best is None or diff < best[0]):
-                best = (diff, p)
-        if best is None:
-            return have
-        dest = _store_portrait(cache, char.key, best[1], keep_mtime=True)
-        index = _read_index(cache)
-        e = _entry(index, char.key)
-        e["shot"] = shot
-        index[char.key] = e
-        _write_index(cache, index)
-        return dest
+            diff = abs(st.st_mtime - shot)
+            if diff <= PORTRAIT_TOLERANCE and f"{p.name}:{st.st_mtime_ns}:{st.st_size}" not in bad:
+                cands.append((diff, p.name, p, f"{p.name}:{st.st_mtime_ns}:{st.st_size}"))
+        for _diff, _name, p, sig in sorted(cands):
+            try:
+                dest = _store_portrait(cache, char.key, p, keep_mtime=True)
+            except (OSError, ValueError):
+                bad.append(sig)                      # ungeeignet: nicht bei jedem Aufruf neu lesen
+                continue
+            e = _entry(index, char.key)
+            e["shot"] = shot
+            e.pop("bad", None)
+            index[char.key] = e
+            _write_index(cache, index)
+            return dest
+        if bad != [x for x in e.get("bad", []) if isinstance(x, str)]:
+            e["bad"] = bad[-20:]
+            index[char.key] = e
+            _write_index(cache, index)
+        return have
     except (OSError, ValueError):
         return portrait_path(cache, getattr(char, "key", ""))
 

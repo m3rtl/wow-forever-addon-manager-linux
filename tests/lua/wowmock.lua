@@ -276,6 +276,11 @@ function Screenshot()
     if mock.shotSilent then return end
     C_Timer.After(0.2, function() mock.fire(mock.shotFails and "SCREENSHOT_FAILED" or "SCREENSHOT_SUCCEEDED") end)
 end
+LOOT_ITEM_SELF = "You receive loot: %s."
+LOOT_ITEM_SELF_MULTIPLE = "You receive loot: %sx%d."
+LOOT_ITEM_PUSHED_SELF = "You receive item: %s."
+LOOT_ITEM_CREATED_SELF = "You create: %s."
+function mock.lootMsg(link, n) return n and LOOT_ITEM_SELF_MULTIPLE:format(link, n) or LOOT_ITEM_SELF:format(link) end
 mock.itemQuality = {}   -- Gegenstandskennung -> Qualitaet (fuer Beute)
 function mock.link(id, name, hex)
     return string.format("|cff%s|Hitem:%d::::::::60:::::|h[%s]|h|r", hex or "a335ee", id, name)

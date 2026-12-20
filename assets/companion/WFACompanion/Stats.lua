@@ -13,12 +13,15 @@ local MAX_SESSIONS = 20   -- je Charakter; die Summen in `stats` bleiben
 local MAX_LIST = 10       -- Erfolge, Beute, Zonen je Sitzung
 local GAP = 600           -- so kurz nach einem /reload wird dieselbe Sitzung fortgesetzt
 local TICK = 60           -- Sekunden: haelt Dauer und Gegenstandsstufe fuer Abstuerze aktuell
-local CAPTURE_WAIT = 0.5  -- Pause zwischen Oberflaeche ausblenden und Aufnahme
+local CAPTURE_WAIT = 0.1  -- Pause zwischen Oberflaeche ausblenden und Aufnahme: so kurz wie moeglich
 local CAPTURE_LIMIT = 3   -- Sekunden bis zur Rueckkehr der Oberflaeche, falls kein Ereignis kommt
+local LATE_LIMIT = 10     -- so lange gilt ein spaetes Erfolgsereignis noch
+local MAX_STEP = 120      -- groesster Zeitschritt, der als Spielzeit zaehlt (Luecken nach /reload zaehlen nicht)
 
 local call, text, number = A.call, A.text, A.number
 local c, cur, st          -- Charaktereintrag, laufende Sitzung, Summen
-local lastMoney, ticker
+local lastMoney, ticker, lastTouch
+local reloading = false
 
 ----------------------------------------------------------------------
 -- Datenstruktur
@@ -56,10 +59,11 @@ end
 local function touch()
     if not (cur and st) then return end
     local now = ns.now()
-    local secs = max(0, now - (cur.start or now))
-    local delta = secs - (cur.seconds or 0)
-    if delta > 0 then st.seconds = st.seconds + delta end
-    cur.seconds = secs
+    -- Nur kleine Schritte zaehlen: eine Luecke (Neuladen, Absturz) ist keine Spielzeit.
+    local delta = math.min(max(0, now - (lastTouch or now)), MAX_STEP)
+    lastTouch = now
+    cur.seconds = (cur.seconds or 0) + delta
+    st.seconds = st.seconds + delta
     cur.touched = now
     local lv = playerLevel()
     if lv then cur.levelTo = lv end
@@ -120,6 +124,7 @@ function S.Start()
         st.sessions = st.sessions + 1
     end
     cur.open = true
+    lastTouch = now
     for _, k in ipairs({ "achievements", "loot", "zones" }) do
         if type(cur[k]) ~= "table" then cur[k] = {} end
     end
@@ -161,15 +166,19 @@ ns.On("PLAYER_ENTERING_WORLD", function(_, isInitial, isReload)
     end
 end)
 
+-- Ob /reload oder Abmelden, merkt man erst bei ADDONS_UNLOADING; die Reihenfolge zu PLAYER_LOGOUT ist egal.
 ns.On("PLAYER_LOGOUT", function()
     if not cur then return end
     touch()
-    cur.open = false
+    cur.open = reloading
 end)
 
 -- /reload: die Sitzung bleibt offen, damit der naechste Start sie fortsetzt.
 ns.On("ADDONS_UNLOADING", function(_, closing)
-    if cur and closing == false then cur.open = true end
+    if closing == false then
+        reloading = true
+        if cur then cur.open = true end
+    end
 end)
 
 ----------------------------------------------------------------------
@@ -182,9 +191,7 @@ ns.On("PLAYER_LEVEL_UP", function(_, level)
     local lv = number(level)
     if lv and lv > 0 then cur.levelTo = lv end
     touch()
-    if ns.db and ns.db.settings.autoPortrait and C_Timer and C_Timer.After then
-        pcall(C_Timer.After, 4, function() pcall(S.TakePortrait, true) end)
-    end
+    if ns.db and ns.db.settings.autoPortrait then S.AutoSoon() end
 end)
 
 ns.On("QUEST_TURNED_IN", function()
@@ -200,7 +207,7 @@ ns.On("PLAYER_DEAD", function()
 end)
 
 ns.On("ACHIEVEMENT_EARNED", function(_, id, already)
-    if not cur or already or ns.isSecret(id) then return end
+    if not cur or ns.isSecret(id) or ns.isSecret(already) or already then return end
     st.achievements = st.achievements + 1
     local _, name = call(GetAchievementInfo, id)
     name = text(name, 80)
@@ -251,19 +258,46 @@ local function lootQuality(link, id)
     return q
 end
 
+-- Nur die eigenen Erhalt-Zeilen zaehlen (nicht Wuerfel- oder Fremdzeilen). Die Muster stammen aus den
+-- Spieltexten, damit es in jeder Sprache stimmt; fehlt eines, wird nichts erfasst.
+local lootPatterns
+local function buildPatterns()
+    lootPatterns = {}
+    for _, name in ipairs({ "LOOT_ITEM_SELF", "LOOT_ITEM_SELF_MULTIPLE", "LOOT_ITEM_PUSHED_SELF",
+        "LOOT_ITEM_PUSHED_SELF_MULTIPLE", "LOOT_ITEM_CREATED_SELF", "LOOT_ITEM_CREATED_SELF_MULTIPLE" }) do
+        local fmt = rawget(_G, name)
+        if type(fmt) == "string" and fmt ~= "" then
+            local pat = fmt:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0")
+            pat = pat:gsub("%%%%s", "(.+)"):gsub("%%%%d", "%%d+")
+            tinsert(lootPatterns, "^" .. pat .. "$")
+        end
+    end
+end
+
+local function ownLootLink(msg)
+    if not lootPatterns then buildPatterns() end
+    for _, pat in ipairs(lootPatterns) do
+        local link = msg:match(pat)
+        if link and link:find("|Hitem:", 1, true) then return link end
+    end
+    return nil
+end
+
 local function onLoot(msg, guid)
     if not cur then return end
     if type(msg) ~= "string" or ns.isSecret(msg) or ns.isSecret(guid) then return end
     local me = call(UnitGUID, "player")
     if type(me) ~= "string" or ns.isSecret(me) or guid ~= me then return end
-    local link = msg:match("|c.-|Hitem:%d+.-|h%[.-%]|h|r") or msg:match("|Hitem:%d+.-|h%[.-%]|h")
+    local link = ownLootLink(msg)
+    if not link then return end
+    link = link:match("|c.-|Hitem:%d+.-|h%[.-%]|h|r") or link:match("|Hitem:%d+.-|h%[.-%]|h")
     if not link then return end
     local id = tonumber(link:match("item:(%d+)"))
     local name = link:match("%[(.-)%]")
     if not id or not name then return end
     local q = lootQuality(link, id)
     if not q or q < 3 then return end
-    if q >= 4 then st.epicLoot = st.epicLoot + 1 end
+    if q == 4 or q == 5 then st.epicLoot = st.epicLoot + 1 end
     if #cur.loot >= MAX_LIST then return end
     for i = 1, #cur.loot do
         if cur.loot[i].id == id then return end
@@ -280,11 +314,14 @@ end)
 -- Heldenbild
 ----------------------------------------------------------------------
 -- UIParent:Hide() ist ausserhalb des Kampfs fuer Addons erlaubt (auch Blizzard blendet so im Bildschirmfoto-Modus,
--- im Vollbild-Fenster und bei Videos aus; im Kampf ist UIParent geschuetzt). Deshalb nie im Kampf und die
--- Rueckkehr der Oberflaeche haengt nicht an einem einzelnen Ereignis, sondern hat ein Zeitlimit.
+-- bei Videos und im Vollbild-Fenster aus). Im Kampf ist UIParent geschuetzt: beginnt ein Kampf, waehrend die
+-- Oberflaeche weg ist, kann sie erst danach zurueck. Darum ist das Fenster winzig (Aufnahme schon nach 0,1 s),
+-- es wird nie im Kampf begonnen, und der Nutzer bekommt sofort einen Hinweis.
 
 local shot            -- laufende Aufnahme: { taken = bool, hid = bool }
+local late            -- Aufnahme nach Zeitlimit: ein spaeter Erfolg zaehlt noch
 local restorePending = false
+local autoPending = false
 
 local function showUI()
     if not UIParent then return end
@@ -293,36 +330,59 @@ local function showUI()
     pcall(UIParent.Show, UIParent)
 end
 
-local function finishShot(token, success)
+local function success()
+    local ch = c or (A.Entry and A.Entry())
+    if ch then ch.portraitShot = ns.now() end
+    ns.say(L["Hero picture taken. The manager picks it up after you play."])
+end
+
+local function failure()
+    ns.say(L["The hero picture could not be taken."])
+end
+
+-- soft: Zeitlimit ohne Ereignis; Erfolg darf noch folgen, die Fehlermeldung kommt erst spaeter.
+local function finishShot(token, ok, soft)
     if shot ~= token then return end
     shot = nil
-    if token.hid then showUI() end
-    if success then
-        local ch = c or (A.Entry and A.Entry())
-        if ch then ch.portraitShot = ns.now() end
-        ns.say(L["Hero picture taken. The manager picks it up after you play."])
+    if token.hid then
+        showUI()
+        if restorePending then ns.say(L["The interface returns after combat (or press Alt+Z)."]) end
+    end
+    if ok then
+        success()
+    elseif soft then
+        late = token
+        if C_Timer and C_Timer.After then
+            pcall(C_Timer.After, LATE_LIMIT - CAPTURE_LIMIT, function()
+                if late == token then late = nil; failure() end
+            end)
+        end
     else
-        ns.say(L["The hero picture could not be taken."])
+        failure()
     end
 end
 
 function S.TakePortrait(auto)
-    if shot then return false end
+    if shot then
+        if not auto then ns.say(L["A picture is already being taken."]) end
+        return false
+    end
     if ns.inCombat() then
         if not auto then ns.say(L["Not available during combat."]) end
         return false
     end
     if type(Screenshot) ~= "function" or not UIParent then
-        if not auto then ns.say(L["The hero picture could not be taken."]) end
+        if not auto then failure() end
         return false
     end
+    late = nil
     local token = { taken = false, hid = false }
     shot = token
     -- War die Oberflaeche schon aus (z. B. Alt+Z), bleibt sie nachher auch aus.
     local shown = true
     if UIParent.IsShown then
         local ok, v = pcall(UIParent.IsShown, UIParent)
-        shown = not ok or v and true or false
+        if ok and not ns.isSecret(v) then shown = v and true or false end
     end
     if shown then token.hid = pcall(UIParent.Hide, UIParent) end
     if not (C_Timer and C_Timer.After) then
@@ -335,24 +395,34 @@ function S.TakePortrait(auto)
         token.taken = true
         local ok = pcall(Screenshot)
         if not ok then finishShot(token, false); return end
-        pcall(C_Timer.After, CAPTURE_LIMIT, function() finishShot(token, false) end)
+        pcall(C_Timer.After, CAPTURE_LIMIT, function() finishShot(token, false, true) end)
     end)
     return true
 end
 
+-- Automatisch nach einem Stufenaufstieg: nie im Kampf, sondern nach dem Kampf.
+function S.AutoSoon()
+    if ns.inCombat() then autoPending = true; return end
+    if C_Timer and C_Timer.After then pcall(C_Timer.After, 4, function() pcall(S.TakePortrait, true) end) end
+end
+
 ns.On("SCREENSHOT_SUCCEEDED", function()
-    if shot and shot.taken then finishShot(shot, true) end
+    if shot and shot.taken then finishShot(shot, true)
+    elseif late then late = nil; success() end
 end)
 ns.On("SCREENSHOT_FAILED", function()
-    if shot and shot.taken then finishShot(shot, false) end
+    if shot and shot.taken then finishShot(shot, false)
+    elseif late then late = nil; failure() end
 end)
--- Beginnt waehrenddessen ein Kampf, geht die Oberflaeche sofort zurueck, wenn das noch erlaubt ist,
--- sonst gleich nach dem Kampf.
 ns.On("PLAYER_REGEN_DISABLED", function()
     if shot then finishShot(shot, false) end
 end)
 ns.On("PLAYER_REGEN_ENABLED", function()
     if restorePending and not shot then showUI() end
+    if autoPending then
+        autoPending = false
+        if C_Timer and C_Timer.After then pcall(C_Timer.After, 2, function() pcall(S.TakePortrait, true) end) end
+    end
 end)
 
 ns.Commands["portrait"] = function() S.TakePortrait(false) end

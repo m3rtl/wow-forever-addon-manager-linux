@@ -42,8 +42,8 @@ mock.char.money = mock.char.money + 45000; mock.fire('PLAYER_MONEY')
 mock.char.money = mock.char.money - 12000; mock.fire('PLAYER_MONEY')
 mock.char.zone = 'Zone %(n)d'; mock.fire('ZONE_CHANGED_NEW_AREA')
 mock.itemQuality[%(id)d + 1] = 3; mock.itemQuality[%(id)d + 2] = 4
-mock.fire('CHAT_MSG_LOOT', mock.link(%(id)d + 1, 'Blaue Beute %(n)d', '0070dd'), 'x', '', '', 'x', '', 0, 0, '', 0, 1, mock.player.guid)
-mock.fire('CHAT_MSG_LOOT', mock.link(%(id)d + 2, 'Klinge der Probe %(n)d'), 'x', '', '', 'x', '', 0, 0, '', 0, 2, mock.player.guid)
+mock.fire('CHAT_MSG_LOOT', mock.lootMsg(mock.link(%(id)d + 1, 'Blaue Beute %(n)d', '0070dd')), 'x', '', '', 'x', '', 0, 0, '', 0, 1, mock.player.guid)
+mock.fire('CHAT_MSG_LOOT', mock.lootMsg(mock.link(%(id)d + 2, 'Klinge der Probe %(n)d')), 'x', '', '', 'x', '', 0, 0, '', 0, 2, mock.player.guid)
 """
 
 
@@ -967,10 +967,10 @@ class TestStats(LuaTestCase):
         g = self.game()
         g.run("""mock.itemQuality[501] = 3; mock.itemQuality[502] = 4; mock.itemQuality[503] = 2
                  local me = mock.player.guid
-                 mock.fire('CHAT_MSG_LOOT', 'Du erhältst Beute: ' .. mock.link(501, 'Blaues Ding', '0070dd') .. '.', 'Testa', '', '', 'Testa', '', 0, 0, '', 0, 1, me)
-                 mock.fire('CHAT_MSG_LOOT', 'Du erhältst Beute: ' .. mock.link(502, 'Lila Ding') .. '.', 'Testa', '', '', 'Testa', '', 0, 0, '', 0, 2, me)
-                 mock.fire('CHAT_MSG_LOOT', 'Du erhältst Beute: ' .. mock.link(502, 'Lila Ding') .. '.', 'Testa', '', '', 'Testa', '', 0, 0, '', 0, 3, me)
-                 mock.fire('CHAT_MSG_LOOT', 'Du erhältst Beute: ' .. mock.link(503, 'Graues Ding', '1eff00') .. '.', 'Testa', '', '', 'Testa', '', 0, 0, '', 0, 4, me)
+                 mock.fire('CHAT_MSG_LOOT', mock.lootMsg(mock.link(501, 'Blaues Ding', '0070dd')), 'Testa', '', '', 'Testa', '', 0, 0, '', 0, 1, me)
+                 mock.fire('CHAT_MSG_LOOT', mock.lootMsg(mock.link(502, 'Lila Ding')), 'Testa', '', '', 'Testa', '', 0, 0, '', 0, 2, me)
+                 mock.fire('CHAT_MSG_LOOT', mock.lootMsg(mock.link(502, 'Lila Ding')), 'Testa', '', '', 'Testa', '', 0, 0, '', 0, 3, me)
+                 mock.fire('CHAT_MSG_LOOT', mock.lootMsg(mock.link(503, 'Graues Ding', '1eff00')), 'Testa', '', '', 'Testa', '', 0, 0, '', 0, 4, me)
                  mock.fire('CHAT_MSG_LOOT', 'Anderer erhält Beute: ' .. mock.link(504, 'Fremdes', 'a335ee') .. '.', 'Anderer', '', '', 'Anderer', '', 0, 0, '', 0, 5, 'Player-9-9')""")
         s = self.sess(g)
         self.assertEqual([(x["name"], x["quality"], x["id"]) for x in s["loot"]],
@@ -980,13 +980,13 @@ class TestStats(LuaTestCase):
     def test_loot_quality_from_link_color_without_api(self):
         g = self.game()
         g.run("""local me = mock.player.guid
-                 mock.fire('CHAT_MSG_LOOT', mock.link(777, 'Farbe', 'ff8000'), 'Testa', '', '', 'Testa', '', 0, 0, '', 0, 1, me)""")
+                 mock.fire('CHAT_MSG_LOOT', mock.lootMsg(mock.link(777, 'Farbe', 'ff8000')), 'Testa', '', '', 'Testa', '', 0, 0, '', 0, 1, me)""")
         self.assertEqual(self.sess(g)["loot"][0]["quality"], 5)
 
     def test_secret_loot_text_is_ignored(self):
         g = self.game(pre="function issecretvalue(v) return type(v) == 'string' and v:find('GEHEIM') ~= nil end")
         g.run("""mock.itemQuality[501] = 4
-                 mock.fire('CHAT_MSG_LOOT', 'GEHEIM ' .. mock.link(501, 'X'), 'Testa', '', '', 'Testa', '', 0, 0, '', 0, 1, mock.player.guid)""")
+                 mock.fire('CHAT_MSG_LOOT', 'GEHEIM ' .. mock.lootMsg(mock.link(501, 'X')), 'Testa', '', '', 'Testa', '', 0, 0, '', 0, 1, mock.player.guid)""")
         self.assertFalse(self.sess(g)["loot"])
         self.assertEqual(self.c(g)["stats"]["epicLoot"], 0)
 
@@ -996,7 +996,7 @@ class TestStats(LuaTestCase):
                  for i = 1, 15 do
                      mock.achievements[100 + i] = 'E' .. i; mock.fire('ACHIEVEMENT_EARNED', 100 + i)
                      mock.char.zone = 'Zone' .. i; mock.fire('ZONE_CHANGED_NEW_AREA')
-                     mock.fire('CHAT_MSG_LOOT', mock.link(900 + i, 'L' .. i), 'Testa', '', '', 'Testa', '', 0, 0, '', 0, i, mock.player.guid)
+                     mock.fire('CHAT_MSG_LOOT', mock.lootMsg(mock.link(900 + i, 'L' .. i)), 'Testa', '', '', 'Testa', '', 0, 0, '', 0, i, mock.player.guid)
                  end""")
         s, st = self.sess(g), self.c(g)["stats"]
         self.assertEqual((len(s["achievements"]), len(s["zones"]), len(s["loot"])), (10, 10, 10))
@@ -1031,7 +1031,7 @@ class TestStats(LuaTestCase):
         self.assertEqual(c["sessions"][0]["quests"], 2)
         self.assertEqual(c["stats"]["sessions"], 1)
         self.assertEqual(c["stats"]["quests"], 2)
-        self.assertGreaterEqual(c["stats"]["seconds"], 90)
+        self.assertGreaterEqual(c["stats"]["seconds"], 60)
 
     def test_late_continue_makes_new_session_and_closes_old(self):
         g = self.game()
@@ -1114,6 +1114,68 @@ class TestStats(LuaTestCase):
         g = self.game(pre="mock.player.name = nil; function UnitName() return nil end")
         g.advance(70)
         self.assertFalse(g.db["characters"])
+
+    def test_roll_lines_and_other_texts_do_not_count(self):
+        g = self.game()
+        g.run("""mock.itemQuality[501] = 4
+                 local me = mock.player.guid
+                 local l = mock.link(501, 'Wuerfel')
+                 mock.fire('CHAT_MSG_LOOT', 'Need Roll - 98 for ' .. l .. ' by Testa', 'Testa', '', '', 'Testa', '', 0, 0, '', 0, 1, me)
+                 mock.fire('CHAT_MSG_LOOT', 'You won: ' .. l, 'Testa', '', '', 'Testa', '', 0, 0, '', 0, 2, me)
+                 mock.fire('CHAT_MSG_LOOT', mock.lootMsg(l, 3), 'Testa', '', '', 'Testa', '', 0, 0, '', 0, 3, me)
+                 mock.fire('CHAT_MSG_LOOT', LOOT_ITEM_PUSHED_SELF:format(l), 'Testa', '', '', 'Testa', '', 0, 0, '', 0, 4, me)""")
+        c = g.db["characters"][self.KEY]
+        self.assertEqual(c["stats"]["epicLoot"], 2)
+        self.assertEqual(len(c["sessions"][0]["loot"]), 1)
+
+    def test_epic_counts_only_quality_four_and_five(self):
+        g = self.game()
+        g.run("""mock.itemQuality[1] = 3; mock.itemQuality[2] = 4; mock.itemQuality[3] = 5; mock.itemQuality[4] = 6; mock.itemQuality[5] = 7
+                 for i = 1, 5 do
+                     mock.fire('CHAT_MSG_LOOT', mock.lootMsg(mock.link(i, 'X' .. i)), 'Testa', '', '', 'Testa', '', 0, 0, '', 0, i, mock.player.guid)
+                 end""")
+        self.assertEqual(g.db["characters"][self.KEY]["stats"]["epicLoot"], 2)
+
+    def test_reload_flag_independent_of_event_order(self):
+        for order in ("lu", "ul"):
+            g = self.game()
+            g.advance(5)
+            if order == "lu":
+                g.run("mock.fire('PLAYER_LOGOUT'); mock.fire('ADDONS_UNLOADING', false)")
+            else:
+                g.run("mock.fire('ADDONS_UNLOADING', false); mock.fire('PLAYER_LOGOUT')")
+            self.assertTrue(g.db["characters"][self.KEY]["sessions"][0]["open"], order)
+            g2 = self.game()
+            g2.run("mock.fire('ADDONS_UNLOADING', true); mock.fire('PLAYER_LOGOUT')")
+            self.assertFalse(g2.db["characters"][self.KEY]["sessions"][0]["open"], order)
+
+    def test_gap_after_reload_is_not_play_time(self):
+        g = self.game()
+        g.advance(60)
+        g.logout(reload=True)
+        g2 = self.game(sv=g.sv(), charsv=g.charsv(), login=False, pre="mock.now = mock.now + 500")
+        g2.run("mock.login({reload=true})")
+        c = self.c(g2)
+        self.assertEqual(len(c["sessions"]), 1)
+        self.assertLess(c["stats"]["seconds"], 80)
+        self.assertEqual(c["stats"]["seconds"], c["sessions"][0]["seconds"])
+
+    def test_single_long_step_is_capped(self):
+        g = self.game()
+        g.run("mock.now = mock.now + 5000; mock.fire('PLAYER_DEAD')")
+        g.run("mock.fire('PLAYER_ENTERING_WORLD', false, false)")
+        self.assertLessEqual(self.c(g)["stats"]["seconds"], 120)
+
+    def test_missing_loot_globals_record_nothing(self):
+        g = self.game(pre="LOOT_ITEM_SELF = nil; LOOT_ITEM_SELF_MULTIPLE = nil; LOOT_ITEM_PUSHED_SELF = nil; LOOT_ITEM_CREATED_SELF = nil")
+        g.run("""mock.itemQuality[1] = 4
+                 mock.fire('CHAT_MSG_LOOT', mock.link(1, 'X'), 'Testa', '', '', 'Testa', '', 0, 0, '', 0, 1, mock.player.guid)""")
+        self.assertEqual(self.c(g)["stats"]["epicLoot"], 0)
+
+    def test_secret_already_flag_is_not_touched(self):
+        g = self.game(pre="function issecretvalue(v) return v == 'GEHEIM' end")
+        g.run("mock.fire('ACHIEVEMENT_EARNED', 6, 'GEHEIM')")
+        self.assertEqual(self.c(g)["stats"]["achievements"], 0)
 
     def test_missing_apis_do_not_fail(self):
         g = self.game(pre="GetMoney = nil; GetAverageItemLevel = nil; GetRealZoneText = nil; GetZoneText = nil; "
@@ -1220,6 +1282,54 @@ class TestPortrait(LuaTestCase):
         g.advance(10)
         self.assertEqual(g.ev("mock.shots"), 0)
         self.assertNotIn("combat", g.printed())
+
+    def test_hide_window_is_short(self):
+        g = self.game()
+        g.run("mock.slash('portrait')")
+        g.advance(0.2)
+        self.assertEqual(g.ev("mock.shots"), 1)
+
+    def test_combat_during_capture_gives_hint_and_restores_after(self):
+        g = self.game()
+        g.run("mock.slash('portrait'); mock.combat = true; mock.fire('PLAYER_REGEN_DISABLED')")
+        self.assertIn("Alt+Z", g.printed())
+        self.assertFalse(g.ev("UIParent:IsShown()"))
+        g.run("mock.combat = false; mock.fire('PLAYER_REGEN_ENABLED')")
+        self.assertTrue(g.ev("UIParent:IsShown()"))
+
+    def test_auto_levelup_in_combat_waits_for_combat_end(self):
+        g = self.game()
+        g.run("WFACompanionDB.settings.autoPortrait = true; mock.combat = true; mock.fire('PLAYER_REGEN_DISABLED'); mock.fire('PLAYER_LEVEL_UP', 62)")
+        g.advance(10)
+        self.assertEqual(g.ev("mock.shots"), 0)
+        g.run("mock.combat = false; mock.fire('PLAYER_REGEN_ENABLED')")
+        g.advance(5)
+        self.assertEqual(g.ev("mock.shots"), 1)
+
+    def test_second_call_gives_hint(self):
+        g = self.game()
+        g.run("mock.slash('portrait'); mock.slash('portrait')")
+        self.assertIn("already being taken", g.printed())
+
+    def test_late_success_after_timeout_still_counts(self):
+        g = self.game()
+        g.run("mock.shotSilent = true; mock.slash('portrait')")
+        g.advance(4)
+        self.assertTrue(g.ev("UIParent:IsShown()"))
+        self.assertNotIn("could not", g.printed())
+        g.run("mock.fire('SCREENSHOT_SUCCEEDED')")
+        self.assertIsNotNone(self.c(g).get("portraitShot"))
+        self.assertIn("Hero picture taken", g.printed())
+        g.advance(10)
+        self.assertNotIn("could not", g.printed())
+
+    def test_no_event_at_all_reports_failure_after_ten_seconds(self):
+        g = self.game()
+        g.run("mock.shotSilent = true; mock.slash('portrait')")
+        g.advance(12)
+        self.assertIn("could not be taken", g.printed())
+        g.run("mock.fire('SCREENSHOT_SUCCEEDED')")
+        self.assertIsNone(self.c(g).get("portraitShot"))
 
     def test_settings_page_has_button_and_checks(self):
         g = self.game()

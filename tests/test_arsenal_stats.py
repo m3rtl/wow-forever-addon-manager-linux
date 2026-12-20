@@ -147,6 +147,40 @@ class TestSummary(Base):
         self.assertEqual(sum(s for _, s in A.playtime_by_day(ch, days=7, now=NOW)), 0)
 
 
+class TestRobustness(Base):
+    def test_long_session_is_capped_and_window_limited(self):
+        now = NOW
+        ch = A.Character("k", "n", sessions=[A.CharSession(start=now - 30 * 86400, seconds=10 ** 9)])
+        self.assertEqual(sum(s for _, s in A.playtime_by_day(ch, days=14, now=now)), 0)
+        ch = A.Character("k", "n", sessions=[A.CharSession(start=now - 3 * 86400, seconds=10 ** 9)])
+        total = sum(s for _, s in A.playtime_by_day(ch, days=14, now=now))
+        self.assertLessEqual(total, 7 * 86400)
+        raw = dict(CHAR, sessions=[dict(SESSION, seconds=10 ** 9)])
+        self.assertEqual(self.chars(raw)[0].sessions[0].seconds, A.MAX_SESSION_SECONDS)
+
+    def test_bad_candidate_then_next_and_remembered(self):
+        char = A.Character("R-Aria", "Aria", portrait_shot=NOW - 100)
+        self.shot("a_bad.jpg", b"GIF89a" + b"\x00" * 40, NOW - 100)
+        self.assertIsNone(A.import_portrait(self.wtf, char, self.cache))
+        calls = []
+        orig = A._store_portrait
+        A._store_portrait = lambda *a, **k: (calls.append(a), orig(*a, **k))[1]
+        try:
+            A.import_portrait(self.wtf, char, self.cache)
+            self.assertEqual(calls, [])                  # geprueft und gemerkt: nicht erneut gelesen
+        finally:
+            A._store_portrait = orig
+        good = self.shot("b_good.png", PNG, NOW - 100 + 5)
+        p = A.import_portrait(self.wtf, char, self.cache)
+        self.assertEqual(p.read_bytes(), good.read_bytes())
+
+    def test_bad_closer_candidate_does_not_block_good_one(self):
+        char = A.Character("R-Aria", "Aria", portrait_shot=NOW - 100)
+        self.shot("near_bad.png", b"nix" * 30, NOW - 100)
+        good = self.shot("far_good.jpg", JPG, NOW - 100 + 20)
+        self.assertEqual(A.import_portrait(self.wtf, char, self.cache).read_bytes(), good.read_bytes())
+
+
 class TestPortrait(Base):
     def char(self, shot=NOW - 100):
         return A.Character("R-Aria", "Aria", portrait_shot=shot)
