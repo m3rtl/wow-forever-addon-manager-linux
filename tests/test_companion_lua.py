@@ -1,0 +1,734 @@
+"""Das Lua-Begleitaddon gegen eine nachgebildete WoW-API laufen lassen (tests/lua/wowmock.lua).
+Braucht das Paket `lupa`; ohne wird uebersprungen (keine Projekt-Abhaengigkeit).
+Beispieldatei erzeugen: python3 tests/test_companion_lua.py --sample PFAD"""
+import sys
+import unittest
+from pathlib import Path
+
+try:
+    try:
+        from lupa import lua51 as lupa_rt
+    except ImportError:
+        import lupa as lupa_rt
+    HAVE_LUPA = True
+except ImportError:  # ohne lupa nicht pruefbar
+    lupa_rt = None
+    HAVE_LUPA = False
+
+ROOT = Path(__file__).resolve().parent.parent
+ADDON_DIR = ROOT / "assets" / "companion" / "WFACompanion"
+LUA_DIR = Path(__file__).resolve().parent / "lua"
+FILES = ["Locale.lua", "Data.lua", "Core.lua", "Errors.lua", "Perf.lua", "UI.lua"]
+
+DATA = """WFACompanionData = {
+  format = 1, generated = %(gen)d, manager = "1.0.0", lang = "de",
+  updates = { { name = "Details!", folder = "Details", installed = "v1", available = "v2" },
+              { name = "DBM", folder = "DBM-Core", installed = "1", available = "2" },
+              { name = "Plater", folder = "Plater", installed = "3", available = "4" } },
+  held = { { name = "Bartender", version = "9" } },
+  suspects = { { key = "cf-61284", name = "Details!", folder = "Details", count = 47, old = "v1", new = "v2" } },
+  hints = {},
+  handled = %(handled)s,
+  defaults = { loginHint = true, recordErrors = true, recordPerf = true, memoryMinutes = 15 },
+}
+"""
+START = 1797000000
+
+
+def data_text(gen=START, handled="{}"):
+    return DATA % {"gen": gen, "handled": handled}
+
+
+def py(v):
+    """Lua-Tabelle rekursiv in dict/list wandeln."""
+    if hasattr(v, "keys") and hasattr(v, "values"):
+        keys = list(v.keys())
+        if keys and all(isinstance(k, int) for k in keys) and sorted(keys) == list(range(1, len(keys) + 1)):
+            return [py(v[k]) for k in sorted(keys)]
+        return {k: py(v[k]) for k in keys}
+    return v
+
+
+class Game:
+    """Eine Spielsitzung: frische Lua-Laufzeit mit Mock, optional SavedVariables aus einem frueheren Lauf."""
+
+    def __init__(self, sv="", charsv="", data=None, no_data=False, pre="", login=True, login_opts=""):
+        self.lua = lupa_rt.LuaRuntime(unpack_returned_tuples=True)
+        g = self.lua.globals()
+        g.WFA_TEST_DIR = str(LUA_DIR)
+        self.mock = self.lua.eval("function(p) return dofile(p) end")(str(LUA_DIR / "wowmock.lua"))
+        g.mock = self.mock
+        if sv:
+            self.lua.execute(sv)
+        if charsv:
+            self.lua.execute(charsv)
+        if pre:
+            self.lua.execute(pre)
+        opts = self.lua.table()
+        if data is not None:
+            opts.data = data
+        if no_data:
+            opts.noData = True
+        self.ns = self.mock.loadAddon(str(ADDON_DIR), opts)
+        if login:
+            self.lua.execute("mock.login(%s)" % (login_opts or ""))
+
+    def run(self, code):
+        return self.lua.execute(code)
+
+    def ev(self, expr):
+        return self.lua.eval(expr)
+
+    @property
+    def db(self):
+        return py(self.ev("WFACompanionDB"))
+
+    @property
+    def session(self):
+        return py(self.ev("WFACompanionDB.sessions[#WFACompanionDB.sessions]"))
+
+    def advance(self, sec):
+        self.mock.advance(sec)
+
+    def logout(self, reload=False):
+        self.lua.execute("mock.logout(%s)" % ("true" if reload else "false"))
+
+    def sv(self):
+        return self.mock.persist()
+
+    def charsv(self):
+        return self.mock.persistChar()
+
+    def printed(self):
+        return self.mock.printedText()
+
+
+class LuaTestCase(unittest.TestCase):
+    def setUp(self):
+        if not HAVE_LUPA:
+            self.skipTest("lupa nicht installiert")
+        self.games = []
+
+    def game(self, **kw):
+        g = Game(**kw)
+        self.games.append(g)
+        return g
+
+    def tearDown(self):
+        for g in getattr(self, "games", []):
+            # Eigene Fehler im Addon werden verschluckt, muessen aber gezaehlt bleiben: keiner erwartet.
+            self.assertEqual(g.ev("mock.ns.internalFailures"), 0)
+
+
+class TestLoading(LuaTestCase):
+    def test_all_files_compile_under_lua51(self):
+        lua = lupa_rt.LuaRuntime()
+        self.assertEqual(lua.eval("_VERSION"), "Lua 5.1")
+        load = lua.eval("loadstring")
+        paths = [ADDON_DIR / n for n in FILES] + [LUA_DIR / "wowmock.lua", LUA_DIR / "serialize.lua"]
+        for path in paths:
+            name = path.name
+            text = path.read_text(encoding="utf-8")
+            res = load(text, "=" + name)
+            self.assertFalse(isinstance(res, tuple), f"{name}: {res}")
+
+    def test_toc_order_and_fields(self):
+        toc = (ADDON_DIR / "WFACompanion.toc").read_text(encoding="utf-8")
+        files = [ln.strip() for ln in toc.splitlines() if ln.strip().endswith(".lua")]
+        self.assertEqual(files, FILES)
+        for field in ("## Interface: 16001", "## Version: 1.0.0", "## SavedVariables: WFACompanionDB",
+                      "## SavedVariablesPerCharacter: WFACompanionCharDB", "## X-WFA-Companion: 1",
+                      "## AddonCompartmentFunc: WFACompanion_OnCompartmentClick"):
+            self.assertIn(field, toc)
+        self.assertNotIn("WoW", [ln for ln in toc.splitlines() if ln.startswith("## Title:")][0])
+
+    def test_only_allowed_globals(self):
+        g = self.game()
+        g.run("""mock.found = {}
+                 for k in pairs(_G) do
+                     if k:find('^WFACompanion') or k:find('^SLASH_') then mock.found[#mock.found + 1] = k end
+                 end""")
+        found = set(py(g.ev("mock.found")))
+        self.assertEqual(found, {"WFACompanionDB", "WFACompanionCharDB", "WFACompanion_OnCompartmentClick",
+                                 "WFACompanion_OnCompartmentEnter", "WFACompanion_OnCompartmentLeave",
+                                 "SLASH_WFACOMPANION1"})
+
+
+class TestSession(LuaTestCase):
+    def test_login_creates_session_with_character(self):
+        g = self.game()
+        s = g.session
+        self.assertEqual((s["char"], s["realm"], s["class"], s["level"]), ("Testa", "Testrealm", "MAGE", 60))
+        self.assertEqual((s["spec"], s["role"]), ("Frost", "DAMAGER"))
+        self.assertEqual(s["start"], START)
+        self.assertNotIn("stop", s)
+        self.assertIs(s["reload"], False)
+        self.assertEqual(s["loginMs"], 1000)  # 2 x 100 ms Addons + 800 ms Ladebildschirm
+        db = g.db
+        self.assertEqual(db["schema"], 1)
+        self.assertEqual(db["build"], "1.60.1.71542")
+        self.assertIn("Testrealm-Testa", db["characters"])
+        self.assertEqual(db["characters"]["Testrealm-Testa"]["enabled"], 4)  # nur Nicht-Blizzard
+
+    def test_zone_change_does_not_start_session(self):
+        g = self.game()
+        g.run("mock.fire('PLAYER_ENTERING_WORLD', false, false)")
+        self.assertEqual(len(g.db["sessions"]), 1)
+
+    def test_canary_rises_across_restarts(self):
+        g1 = self.game()
+        self.assertEqual(g1.db["canary"], 1)
+        g1.logout()
+        g2 = self.game(sv=g1.sv(), charsv=g1.charsv())
+        self.assertEqual(g2.db["canary"], 2)
+        self.assertEqual(g2.db["lostSV"], 0)
+        self.assertEqual(len(g2.db["sessions"]), 2)
+
+    def test_empty_return_counts_as_lost(self):
+        g1 = self.game()
+        g1.logout()
+        # Forever-Fehler: Konto-Variablen kommen leer zurueck, die Charakter-Variablen nicht.
+        g2 = self.game(charsv=g1.charsv())
+        self.assertEqual(g2.db["lostSV"], 1)
+        self.assertEqual(g2.db["canary"], 1)
+        g2.logout()
+        g3 = self.game(charsv=g2.charsv())
+        self.assertEqual(g3.db["lostSV"], 1)
+
+    def test_first_run_is_not_lost(self):
+        self.assertEqual(self.game().db["lostSV"], 0)
+
+    def test_manager_seen_marker_detects_loss(self):
+        g = self.game(data="WFACompanionData = { format = 1, seen = 7 }")
+        self.assertEqual(g.db["lostSV"], 1)
+
+    def test_logout_sets_stop_and_rounds(self):
+        g = self.game()
+        g.run("mock.cpu.Details = {[0]=0.41234, [4]=12.3456, [2]=0.9, [9]=1, [10]=0}")
+        g.advance(100)
+        g.run("mock.fps = 73.456789")
+        g.advance(100)
+        g.logout()
+        s = g.session
+        self.assertEqual(s["stop"], START + 200)
+        self.assertEqual(s["addons"]["Details"]["cpuAvg"], 0.41)
+        self.assertEqual(s["addons"]["Details"]["cpuPeak"], 12.35)
+        self.assertEqual(s["addons"]["Details"]["over100"], 1)
+        self.assertNotIn("Blizzard_Foo", s["addons"])
+        self.assertNotIn("Idle", s["addons"])
+        self.assertIs(s["reload"], False)
+
+    def test_reload_flagged_at_unloading_and_next_start(self):
+        g = self.game()
+        g.logout(reload=True)
+        self.assertIs(g.session["reload"], True)
+        g2 = self.game(sv=g.sv(), charsv=g.charsv(), login_opts="{reload=true}")
+        sessions = g2.db["sessions"]
+        self.assertIs(sessions[0]["reload"], True)
+        self.assertIs(sessions[1]["reload"], False)
+
+    def test_logout_to_menu_is_not_reload_when_next_start_is_fresh(self):
+        g = self.game()
+        g.logout(reload=True)  # ADDONS_UNLOADING(false) gilt auch fuers Abmelden
+        g2 = self.game(sv=g.sv(), charsv=g.charsv())
+        self.assertIs(g2.db["sessions"][0]["reload"], False)
+
+    def test_session_without_stop_keeps_last_state(self):
+        g = self.game()
+        g.run("mock.cpu.Details = {[0]=0.5, [4]=9}")
+        g.advance(310)
+        # Ohne PLAYER_LOGOUT: nur der Zwischenstand steht in der Sitzung (ohne sauberes Ende).
+        g2 = self.game(sv=g.sv(), charsv=g.charsv())
+        first = g2.db["sessions"][0]
+        self.assertNotIn("stop", first)
+        self.assertEqual(first["addons"]["Details"]["cpuAvg"], 0.5)
+        self.assertGreater(first["fps"]["samples"], 50)
+
+    def test_session_cap_30(self):
+        lines = ["WFACompanionDB = { canary = 5, sessions = {"]
+        for i in range(30):
+            lines.append('{ id = "%d-%d", start = %d, stop = %d, addons = {} },' % (i, i, i, i + 1))
+        lines.append("}, }")
+        g = self.game(sv="\n".join(lines))
+        sessions = g.db["sessions"]
+        self.assertEqual(len(sessions), 30)
+        self.assertEqual(sessions[0]["start"], 1)   # die aelteste ist herausgefallen
+        self.assertEqual(sessions[-1]["start"], START)
+
+    def test_usage_and_loadms(self):
+        g = self.game(login_opts="{loadMs={Details=250}}")
+        db = g.db
+        self.assertEqual(db["usage"]["Details"]["sessions"], 1)
+        self.assertEqual(db["usage"]["Details"]["last"], START)
+        self.assertEqual(g.session["addons"]["Details"]["loadMs"], 250)
+        self.assertNotIn("Blizzard_Foo", db["usage"])
+
+
+class TestPerf(LuaTestCase):
+    def test_ticker_fills_values(self):
+        g = self.game()
+        g.run("mock.cpu.Details = {[0]=0.4,[4]=12,[2]=0.9}; mock.mem.Details = 12034.7; mock.mem['DBM-Core'] = 5000")
+        g.run("mock.fps = 80; mock.home = 30; mock.world = 50")
+        g.advance(600)
+        g.run("mock.fps = 40")
+        g.advance(310)
+        s = g.session
+        self.assertEqual(s["fps"]["min"], 40)
+        self.assertGreater(s["fps"]["avg"], 60)
+        self.assertLess(s["fps"]["avg"], 80)
+        self.assertEqual(s["latency"], {"home": 30, "world": 50})
+        a = s["addons"]["Details"]
+        self.assertEqual((a["cpuAvg"], a["cpuPeak"], a["cpuEnc"]), (0.4, 12, 0.9))
+        self.assertEqual(a["memKB"], 12035)
+        self.assertEqual(a["memPeakKB"], 12035)
+        self.assertEqual(s["addons"]["DBM-Core"]["memKB"], 5000)
+        self.assertGreaterEqual(g.ev("mock.memUpdates"), 1)
+
+    def test_no_memory_scan_in_combat(self):
+        g = self.game()
+        g.run("mock.combat = true; mock.fire('PLAYER_REGEN_DISABLED')")
+        g.advance(1800)
+        self.assertEqual(g.ev("mock.memUpdates"), 0)
+        self.assertNotIn("memKB", g.session["addons"].get("Details", {}))
+        g.run("mock.combat = false; mock.fire('PLAYER_REGEN_ENABLED')")
+        g.advance(5)
+        self.assertEqual(g.ev("mock.memUpdates"), 1)
+
+    def test_cpu_deferred_out_of_combat(self):
+        g = self.game()
+        g.run("mock.cpu.Details = {[0]=0.7}; mock.combat = true")
+        g.advance(310)
+        self.assertNotIn("cpuAvg", g.session["addons"].get("Details", {}))
+        g.run("mock.combat = false")
+        g.advance(5)
+        self.assertEqual(g.session["addons"]["Details"]["cpuAvg"], 0.7)
+
+    def test_memory_interval_zero_means_never(self):
+        g = self.game(data="WFACompanionData = { format = 1, defaults = { memoryMinutes = 0 } }")
+        g.advance(3600)
+        self.assertEqual(g.ev("mock.memUpdates"), 0)
+
+    def test_combat_encounters_loading(self):
+        g = self.game()
+        g.run("mock.fire('PLAYER_REGEN_DISABLED')")
+        g.advance(120)
+        g.run("mock.fire('ENCOUNTER_START', 1, 'Boss'); mock.fire('PLAYER_REGEN_ENABLED')")
+        g.run("mock.fire('LOADING_SCREEN_ENABLED'); mock.elapse(3000); mock.fire('LOADING_SCREEN_DISABLED')")
+        g.advance(10)
+        s = g.session
+        self.assertEqual(s["combatSec"], 120)
+        self.assertEqual(s["encounters"], 1)
+        self.assertEqual(s["loading"]["count"], 2)       # Anmeldung + dieser
+        self.assertGreaterEqual(s["loading"]["maxMs"], 3000)
+
+    def test_record_perf_off_keeps_session_but_no_measure(self):
+        g = self.game(data="WFACompanionData = { format = 1, defaults = { recordPerf = false } }")
+        g.advance(400)
+        s = g.session
+        self.assertNotIn("fps", s)
+        self.assertEqual(g.ev("mock.memUpdates"), 0)
+
+    def test_spec_retried_when_late(self):
+        g = self.game(pre="mock.spec = nil")
+        self.assertEqual(g.session["spec"], "")
+        g.run("mock.spec = {index=1, name='Arcane', role='DAMAGER'}")
+        g.advance(30)
+        self.assertEqual(g.session["spec"], "Arcane")
+
+    def test_missing_apis_do_not_fail(self):
+        g = self.game(pre="C_AddOnProfiler = nil; C_SpecializationInfo = nil; GetNetStats = nil; Enum.AddOnProfilerMetric = nil")
+        g.advance(1000)
+        g.logout()
+        s = g.session
+        self.assertEqual(s["spec"], "")
+        self.assertNotIn("cpuAvg", s["addons"].get("Details", {}))
+        g.run("mock.slash('perf'); mock.slash('mem')")
+        self.assertIn("not available", g.printed())
+
+
+class TestErrors(LuaTestCase):
+    def test_chain_without_bugGrabber(self):
+        g = self.game()
+        self.assertTrue(g.ev("mock.ns.Errors.IsInstalled()"))
+        g.run("mock.raise('boom 1')")
+        self.assertEqual(py(g.ev("mock.handlerCalls")), ["boom 1"])      # Vorgaenger wurde gerufen
+        e = g.db["errors"][0]
+        self.assertEqual((e["message"], e["kind"], e["counter"], e["locals"]), ("boom 1", "error", 1, ""))
+        self.assertEqual(e["session"], 1)
+        self.assertRegex(e["time"], r"^\d{4}/\d\d/\d\d \d\d:\d\d:\d\d$")
+
+    def test_recording_failure_never_throws(self):
+        g = self.game()
+        g.run("mock.ns.db.errors = nil")                  # Aufzeichnen scheitert
+        g.run("mock.raise('still chained')")
+        self.assertEqual(py(g.ev("mock.handlerCalls")), ["still chained"])
+
+    def test_no_handler_with_bugGrabber(self):
+        pre = "table.insert(mock.addons, 1, {name='!BugGrabber', title='BugGrabber', loaded=true, enabled=2})"
+        g = self.game(pre=pre)
+        self.assertEqual(g.ev("mock.handlerSets"), 0)
+        self.assertFalse(g.ev("mock.ns.Errors.IsInstalled()"))
+        # Ereignisse werden trotzdem gezaehlt
+        g.run("mock.fire('ADDON_ACTION_BLOCKED', 'Details', 'Foo()')")
+        self.assertEqual(g.db["errors"][0]["kind"], "blocked")
+
+    def test_no_handler_with_bugGrabber_enabled_but_not_loaded_yet(self):
+        pre = "table.insert(mock.addons, 1, {name='!BugGrabber', title='BugGrabber', loaded=false, enabled=2})"
+        g = self.game(pre=pre)
+        self.assertEqual(g.ev("mock.handlerSets"), 0)
+
+    def test_duplicates_count_up(self):
+        g = self.game()
+        g.run("for i = 1, 3 do mock.raise('same') end mock.raise('other')")
+        errs = g.db["errors"]
+        self.assertEqual(len(errs), 2)
+        self.assertEqual([e["counter"] for e in errs], [3, 1])
+
+    def test_cap_200(self):
+        lines = ["WFACompanionDB = { canary = 5, errors = {"]
+        for i in range(200):
+            lines.append('{ message = "old %d", stack = "", locals = "", time = "t", counter = 1, session = 1, kind = "error" },' % i)
+        lines.append("}, }")
+        g = self.game(sv="\n".join(lines))
+        g.run("for i = 1, 5 do mock.raise('new ' .. i) end")
+        errs = g.db["errors"]
+        self.assertEqual(len(errs), 200)
+        self.assertEqual(errs[0]["message"], "old 5")
+        self.assertEqual(errs[-1]["message"], "new 5")
+
+    def test_storm_limited_to_100_new_per_session(self):
+        g = self.game()
+        g.run("for i = 1, 300 do mock.raise('storm ' .. i) end for i = 1, 50 do mock.raise('storm 1') end")
+        errs = g.db["errors"]
+        self.assertEqual(len(errs), 100)
+        self.assertEqual(errs[0]["counter"], 51)            # Duplikate zaehlen weiter
+        self.assertEqual(g.session["dropped"], 200)
+        self.assertEqual(py(g.ev("#mock.handlerCalls")), 350)  # Vorgaenger wird immer gerufen
+
+    def test_bugGrabber_checked_at_login_with_guid(self):
+        pre = "table.insert(mock.addons, 1, {name='!BugGrabber', title='BG', loaded=false, enabled=2}); mock.player.guid = nil"
+        g = self.game(pre=pre, login=False)
+        g.run("mock.fire('ADDON_LOADED', 'WFACompanion')")
+        self.assertEqual(g.ev("mock.handlerSets"), 0)
+        self.assertFalse(g.ev("mock.ns.Errors.IsInstalled()"))   # noch keine Entscheidung
+        g.run("mock.player.guid = 'Player-1-0001'; mock.fire('PLAYER_LOGIN')")
+        self.assertEqual(g.ev("mock.handlerSets"), 0)            # BugGrabber ist aktiv: kein Handler
+
+    def test_taint_events(self):
+        g = self.game()
+        g.run("""mock.fire('ADDON_ACTION_BLOCKED', 'Details', 'ClearTarget()')
+                 mock.fire('ADDON_ACTION_FORBIDDEN', true, 'UNKNOWN()')
+                 mock.fire('MACRO_ACTION_BLOCKED', 'JumpOrAscendStart()')
+                 mock.fire('LUA_WARNING', 'fiktive Warnung')""")
+        e = g.db["errors"]
+        self.assertEqual([x["kind"] for x in e], ["blocked", "forbidden", "macro", "warning"])
+        self.assertEqual(e[0]["addon"], "Details")
+        self.assertNotIn("addon", e[1])
+
+    def test_warning_cap_50(self):
+        g = self.game()
+        g.run("for i = 1, 80 do mock.fire('LUA_WARNING', 'w' .. i) end")
+        self.assertEqual(len(g.db["errors"]), 50)
+
+    def test_record_errors_off(self):
+        g = self.game(data="WFACompanionData = { format = 1, defaults = { recordErrors = false } }")
+        self.assertEqual(g.ev("mock.handlerSets"), 0)
+        g.run("mock.fire('ADDON_ACTION_BLOCKED', 'Details', 'x')")
+        self.assertEqual(g.db["errors"], {})
+
+    def test_secret_messages_not_stored(self):
+        g = self.game(pre="function issecretvalue(v) return v == 'geheim' end")
+        g.run("mock.raise('geheim')")
+        self.assertEqual(g.db["errors"][0]["message"], "?")
+
+
+class TestHint(LuaTestCase):
+    def test_hint_once_per_signature(self):
+        g1 = self.game(data=data_text())
+        g1.advance(10)
+        text = g1.printed()
+        self.assertIn("3 updates available", text)
+        self.assertIn("Details!, DBM, Plater", text)
+        self.assertIn("Problems since an update", text)
+        g1.logout()
+        # naechster Login, selbe Signatur, wenige Stunden spaeter: kein Hinweis
+        g2 = self.game(sv=g1.sv(), charsv=g1.charsv(), data=data_text(), pre="mock.now = mock.now + 3600")
+        g2.advance(10)
+        self.assertEqual(g2.printed(), "")
+        g2.logout()
+        # nach 24 Stunden wieder
+        g3 = self.game(sv=g2.sv(), charsv=g2.charsv(), data=data_text(), pre="mock.now = mock.now + 90000")
+        g3.advance(10)
+        self.assertIn("3 updates available", g3.printed())
+        g3.logout()
+        # geaenderte Signatur sofort
+        changed = data_text().replace('available = "4"', 'available = "5"')
+        g4 = self.game(sv=g3.sv(), charsv=g3.charsv(), data=changed, pre="mock.now = mock.now + 90100")
+        g4.advance(10)
+        self.assertIn("3 updates available", g4.printed())
+
+    def test_hint_german(self):
+        g = self.game(data=data_text(), pre="mock.locale = 'deDE'")
+        g.advance(10)
+        self.assertIn("3 Updates verfügbar", g.printed())
+        self.assertIn("Addon-Manager:", g.printed())
+
+    def test_stale_data_hint(self):
+        g = self.game(data=data_text(gen=START - 8 * 86400))
+        g.advance(10)
+        self.assertIn("is old", g.printed())
+        self.assertNotIn("updates available", g.printed())
+
+    def test_no_hint_when_disabled_or_nothing(self):
+        g = self.game(data=data_text().replace("loginHint = true", "loginHint = false"))
+        g.advance(10)
+        self.assertEqual(g.printed(), "")
+        g2 = self.game(data="WFACompanionData = { format = 1, generated = %d }" % START)
+        g2.advance(10)
+        self.assertEqual(g2.printed(), "")
+
+    def test_no_hint_on_reload(self):
+        g = self.game(data=data_text(), login_opts="{reload=true}")
+        g.advance(10)
+        self.assertEqual(g.printed(), "")
+
+    def test_handled_requests_removed(self):
+        sv = """WFACompanionDB = { canary = 3, requests = {
+            { id = "1-1", type = "update_all", ts = 1 }, { id = "1-2", type = "skip", key = "x", ts = 1 } } }"""
+        g = self.game(sv=sv, data=data_text(handled='{ ["1-1"] = true }'))
+        reqs = g.db["requests"]
+        self.assertEqual([r["id"] for r in reqs], ["1-2"])
+
+    def test_slash_update_creates_request_once(self):
+        g = self.game()
+        g.run("mock.slash('update'); mock.slash('update')")
+        reqs = g.db["requests"]
+        self.assertEqual(len(reqs), 1)
+        self.assertEqual(reqs[0]["type"], "update_all")
+        self.assertRegex(reqs[0]["id"], r"^%d-\d+$" % START)
+        self.assertEqual(reqs[0]["ts"], START)
+
+    def test_request_cap_20(self):
+        g = self.game()
+        g.run("for i = 1, 25 do mock.ns.AddRequest('skip', {key = 'k' .. i, folder = 'F' .. i}) end")
+        self.assertEqual(len(g.db["requests"]), 20)
+
+
+class TestRobustData(LuaTestCase):
+    def test_no_data_file(self):
+        g = self.game(no_data=True)
+        g.advance(10)
+        self.assertEqual(g.printed(), "")
+        self.assertEqual(len(g.db["sessions"]), 1)
+
+    def test_default_data_file(self):
+        g = self.game()
+        self.assertIsNone(g.ev("mock.ns.data"))
+
+    def test_garbage_data(self):
+        for text in ('WFACompanionData = 5', 'WFACompanionData = "x"', 'WFACompanionData = { format = 2 }',
+                     'WFACompanionData = { format = 1, updates = 5, held = "x", suspects = { 1, 2 }, '
+                     'hints = { {}, 4 }, handled = 7, defaults = { memoryMinutes = "viel" } }',
+                     'WFACompanionData = { format = 1, updates = { { name = {} } } }'):
+            with self.subTest(text=text):
+                g = self.game(data=text)
+                g.advance(400)
+                g.logout()
+                self.assertEqual(len(g.db["sessions"]), 1)
+                self.assertEqual(g.db["settings"]["memoryMinutes"], 15)
+
+    def test_syntax_error_in_data_file(self):
+        g = self.game(data="WFACompanionData = {{{{")
+        self.assertEqual(len(g.db["sessions"]), 1)
+        self.assertIn("Data.lua", py(g.ev("mock.loadErrors"))[0])
+
+    def test_limits_applied(self):
+        many = ",".join('{ name = "A%d", folder = "F%d", installed = "1", available = "2" }' % (i, i) for i in range(80))
+        g = self.game(data="WFACompanionData = { format = 1, updates = { %s } }" % many)
+        self.assertEqual(g.ev("#mock.ns.data.updates"), 60)
+
+    def test_settings_filled_from_data_defaults(self):
+        g = self.game(data="WFACompanionData = { format = 1, defaults = { memoryMinutes = 30, loginHint = false } }")
+        s = g.db["settings"]
+        self.assertEqual((s["memoryMinutes"], s["loginHint"], s["recordErrors"]), (30, False, True))
+
+    def test_existing_settings_not_overridden(self):
+        g = self.game(sv="WFACompanionDB = { canary = 2, settings = { memoryMinutes = 5, loginHint = false } }",
+                      data="WFACompanionData = { format = 1, defaults = { memoryMinutes = 30 } }")
+        self.assertEqual(g.db["settings"]["memoryMinutes"], 5)
+        self.assertIs(g.db["settings"]["loginHint"], False)
+
+    def test_corrupt_db_survives(self):
+        g = self.game(sv='WFACompanionDB = { canary = "x", sessions = 4, errors = "y", settings = 3, requests = false }')
+        self.assertEqual(len(g.db["sessions"]), 1)
+
+    def test_round_checks_secret_before_comparing(self):
+        g = self.game(pre="""function issecretvalue(v) return v == 777 end
+                             local mt = {} mock.cmp = 0""")
+        self.assertIsNone(g.ev("mock.ns.round(777)"))
+        self.assertEqual(g.ev("mock.ns.round(1.234)"), 1.23)
+        self.assertIsNone(g.ev("mock.ns.round(0/0)"))
+
+    def test_request_not_deduped_against_handled(self):
+        sv = 'WFACompanionDB = { canary = 3, requests = { { id = "9-1", type = "update_all", query = "", ts = 1 } } }'
+        g = self.game(sv=sv, data='WFACompanionData = { format = 1 }')
+        g.run("mock.ns.data.handled['9-1'] = true; mock.slash('update')")
+        reqs = g.db["requests"]
+        self.assertEqual(len(reqs), 2)
+        self.assertNotEqual(reqs[0]["id"], reqs[1]["id"])
+
+    def test_utf8_cut_and_pipe_escape(self):
+        g = self.game()
+        self.assertEqual(g.ev("mock.ns.cut('aä', 2)"), "a")         # ä = 2 Bytes, nicht zerschneiden
+        self.assertEqual(g.ev("mock.ns.cut('aä', 3)"), "aä")
+        self.assertEqual(g.ev("mock.ns.cut('a€b', 3)"), "a")        # € = 3 Bytes
+        self.assertEqual(g.ev("mock.ns.plain('|cffff0000Rot|r |Hx|hlink|h a|b')"), "Rot link a||b")
+        hint = "ä" * 150 + "|cff"
+        g = self.game(data='WFACompanionData = { format = 1, hints = { "%s" } }' % hint)
+        h = g.ev("mock.ns.data.hints[1]")
+        self.assertLessEqual(len(h.encode("utf-8")), 200)
+        h.encode("utf-8").decode("utf-8")
+        self.assertNotIn("|c", h)
+
+    def test_usage_and_characters_pruned(self):
+        rows = ["WFACompanionDB = { canary = 3, usage = {"]
+        for i in range(450):
+            rows.append('["A%d"] = { last = %d, sessions = 1 },' % (i, START - 1000 + i))
+        rows.append('["Alt"] = { last = %d, sessions = 9 },' % (START - 200 * 86400))
+        rows.append("}, characters = {")
+        for i in range(70):
+            rows.append('["R-C%d"] = { name = "C%d", realm = "R", last = %d },' % (i, i, START - 1000 + i))
+        rows.append("}, }")
+        g = self.game(sv="\n".join(rows))
+        usage = g.db["usage"]
+        self.assertNotIn("Alt", usage)
+        self.assertNotIn("A0", usage)
+        self.assertIn("A449", usage)
+        self.assertLessEqual(len(usage), 400)
+        chars = g.db["characters"]
+        self.assertLessEqual(len(chars), 60)
+        self.assertNotIn("R-C0", chars)
+        self.assertIn("Testrealm-Testa", chars)
+
+
+class TestUI(LuaTestCase):
+    def test_settings_category_registered_and_opens(self):
+        g = self.game()
+        self.assertEqual(g.ev("#mock.settings.categories"), 1)
+        self.assertEqual(g.ev("#mock.settings.registered"), 1)
+        g.run("mock.slash('')")
+        self.assertEqual(py(g.ev("mock.settings.opened")), [100])
+
+    def test_no_open_in_combat(self):
+        g = self.game()
+        g.run("mock.combat = true; mock.slash('')")
+        self.assertEqual(g.ev("#mock.settings.opened"), 0)
+        self.assertIn("combat", g.printed())
+
+    def test_panel_builds_once_and_refreshes(self):
+        g = self.game(data=data_text())
+        g.run("mock.cpu.Details = {[0]=1.5,[1]=2.5}; mock.cpu['DBM-Core'] = {[0]=0.2}")
+        g.run("mock.settings.categories[1].frame:Show()")
+        frames = g.ev("#mock.frames")
+        g.run("mock.settings.categories[1].frame:Hide(); mock.settings.categories[1].frame:Show()")
+        self.assertEqual(g.ev("#mock.frames"), frames)           # nichts neu gebaut
+        self.assertTrue(g.ev("mock.ns.UI ~= nil"))
+
+    def test_panel_not_built_in_combat_then_after(self):
+        g = self.game()
+        g.run("mock.combat = true; mock.settings.categories[1].frame:Show()")
+        before = g.ev("#mock.frames")
+        g.run("mock.combat = false; mock.fire('PLAYER_REGEN_ENABLED')")
+        self.assertGreater(g.ev("#mock.frames"), before)
+
+    def test_load_outdated_checkbox_sets_api_and_request(self):
+        g = self.game()
+        g.run("mock.settings.categories[1].frame:Show()")
+        # Der Schalter ist das letzte CheckButton-Fenster.
+        g.run("""local last
+                 for _, f in ipairs(mock.frames) do if f._kind == 'CheckButton' then last = f end end
+                 last:SetChecked(true); last:Click()""")
+        self.assertFalse(g.ev("mock.versionCheck"))
+        reqs = g.db["requests"]
+        self.assertEqual((reqs[0]["type"], reqs[0]["value"]), ("load_outdated", True))
+
+    def test_compartment_functions(self):
+        g = self.game(data=data_text())
+        g.run("WFACompanion_OnCompartmentClick('WFACompanion', 'LeftButton')")
+        self.assertEqual(g.ev("#mock.settings.opened"), 1)
+        g.run("WFACompanion_OnCompartmentEnter('WFACompanion', UIParent)")
+        lines = py(g.ev("GameTooltip._lines"))
+        self.assertTrue(any("Updates available: 3" in x for x in lines))
+        g.run("WFACompanion_OnCompartmentLeave()")
+        self.assertFalse(g.ev("GameTooltip:IsShown()"))
+
+    def test_perf_and_mem_commands(self):
+        g = self.game()
+        g.run("mock.cpu.Details = {[0]=3.5}; mock.cpu['DBM-Core'] = {[0]=0.5}; mock.mem.Details = 2048; mock.mem['DBM-Core'] = 9216")
+        g.run("mock.slash('perf')")
+        out = g.printed()
+        self.assertLess(out.index("Details!"), out.index("Deadly Boss Mods"))
+        g.run("mock.printed = {}; mock.slash('mem')")
+        self.assertEqual(g.ev("mock.memUpdates"), 1)
+        out = g.printed()
+        self.assertLess(out.index("Deadly Boss Mods"), out.index("Details!"))
+        self.assertIn("9.0", out)
+
+    def test_mem_command_blocked_in_combat(self):
+        g = self.game()
+        g.run("mock.combat = true; mock.slash('mem')")
+        self.assertEqual(g.ev("mock.memUpdates"), 0)
+
+    def test_help(self):
+        g = self.game()
+        g.run("mock.slash('hilfe')")
+        self.assertIn("/wfa perf", g.printed())
+
+
+class TestSerialize(LuaTestCase):
+    def test_roundtrip_in_client_format(self):
+        g = self.game()
+        g.run("mock.raise('line\\nbreak \"quoted\"')")
+        g.logout()
+        text = g.sv()
+        self.assertTrue(text.startswith("WFACompanionDB = {\n\t[\""))
+        self.assertIn("-- [1]", text)
+        g2 = self.game(sv=text, charsv=g.charsv())
+        self.assertEqual(g2.db["errors"][0]["message"], 'line\nbreak "quoted"')
+
+
+def make_sample(path):
+    """Beispiel-SavedVariables mit drei Sitzungen, Fehlern, Taint-Meldung und Anfragen."""
+    sv = charsv = ""
+    for n in range(3):
+        g = Game(sv=sv, charsv=charsv, data=data_text(gen=START),
+                 pre="mock.now = mock.now + %d; mock.player.level = %d" % (n * 90000, 58 + n),
+                 login=False)
+        g.run("mock.login({loadMs={Details=%d}, reload=%s})" % (180 + n * 40, "true" if n == 1 else "false"))
+        g.run("mock.cpu.Details = {[0]=%.2f,[4]=%.1f,[2]=0.9,[9]=%d,[10]=0}" % (0.4 + n * 0.3, 11.5 + n * 6, n))
+        g.run("mock.cpu['DBM-Core'] = {[0]=0.2,[4]=3.1,[2]=0.5,[9]=0,[10]=0}; mock.mem.Details = %d; mock.mem['DBM-Core'] = 8200" % (12000 + n * 800))
+        g.run("mock.fps = %d" % (82 - n * 9))
+        g.advance(900)
+        g.run("mock.fire('PLAYER_REGEN_DISABLED')")
+        g.advance(95)
+        g.run("mock.fire('ENCOUNTER_START', 1, 'Boss'); mock.fire('PLAYER_REGEN_ENABLED')")
+        g.advance(1200)
+        if n == 1:
+            g.run("mock.raise('Interface\\\\AddOns\\\\Details\\\\Core.lua:88: attempt to index a nil value')")
+            g.run("mock.raise('Interface\\\\AddOns\\\\Details\\\\Core.lua:88: attempt to index a nil value')")
+            g.run("mock.fire('ADDON_ACTION_BLOCKED', 'Plater', 'TargetUnit()')")
+        if n == 2:
+            g.run("mock.raise('Interface\\\\AddOns\\\\DBM-Core\\\\Timers.lua:12: bad argument #1')")
+            g.run("mock.slash('update')")
+            g.run("mock.ns.AddRequest('rollback', {key='cf-61284', folder='Details', name='Details!'})")
+        g.logout(reload=(n == 0))
+        sv, charsv = g.sv(), g.charsv()
+        last = g
+    Path(path).write_text(last.sv(), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "--sample":
+        make_sample(sys.argv[2])
+    else:
+        unittest.main()
