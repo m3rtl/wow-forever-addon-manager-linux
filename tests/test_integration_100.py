@@ -305,6 +305,54 @@ class WindowTests(OfflineCase):
         with mock.patch.object(wfa_guard, "wait_note", return_value=None):
             self.assertEqual(app.row_values(p)[wfa_gui.C_STATUS], "▲ Update")
 
+    def test_view_switch_and_shortcuts(self):
+        app = self.build()
+        app.win.show_all()
+        ctrl = wfa_gui.Gdk.ModifierType.CONTROL_MASK
+        self.assertEqual(app.view_stack.get_visible_child_name(), "addons")   # Start immer bei den Addons
+        self.assertIsNone(app.arsenal)                                         # Charakterseite noch nicht gebaut
+        titles = [app.view_stack.child_get_property(c, "title") for c in app.view_stack.get_children()]
+        self.assertEqual(titles, ["Addons", "Charaktere"])
+        with mock.patch("wfa_arsenal_ui.ArsenalView.load") as load:
+            self.assertTrue(wfa_gui.Gtk.accel_groups_activate(app.win, wfa_gui.Gdk.KEY_2, ctrl))
+            self.assertEqual(app.view_stack.get_visible_child_name(), "chars")
+            self.assertIsNotNone(app.arsenal)
+            self.assertEqual(load.call_count, 1)
+            self.assertTrue(wfa_gui.Gtk.accel_groups_activate(app.win, wfa_gui.Gdk.KEY_1, ctrl))
+            self.assertEqual(app.view_stack.get_visible_child_name(), "addons")
+
+    def test_open_arsenal_switches_instead_of_dialog(self):
+        import wfa_arsenal_ui
+        app = self.build()
+        with mock.patch("wfa_arsenal_ui.ArsenalView.load"), mock.patch.object(wfa_arsenal_ui, "ArsenalDialog") as dlg:
+            wfa_arsenal_ui.open_arsenal(app, "Testrealm-Testa")
+            dlg.assert_not_called()
+            self.assertEqual(app.view_stack.get_visible_child_name(), "chars")
+            self.assertEqual(app.arsenal.want_key, "Testrealm-Testa")
+
+    def test_open_arsenal_dialog_without_main_view(self):
+        import wfa_arsenal_ui
+        app = SimpleNamespace(mgr=SimpleNamespace(addons_dir="x"), win=None)
+        with mock.patch.object(wfa_arsenal_ui, "ArsenalDialog") as dlg:
+            wfa_arsenal_ui.open_arsenal(app, "k")
+            dlg.assert_called_once_with(app, "k")
+
+    def test_chars_page_reloads_only_when_data_changed(self):
+        app = self.build()
+        view = app.ensure_arsenal()
+        with mock.patch.object(view, "load") as load:
+            view.reload_if_changed()                      # nie geladen
+            self.assertEqual(load.call_count, 1)
+            view.sig = view.data_sig()
+            view.reload_if_changed()                      # unveraendert
+            self.assertEqual(load.call_count, 1)
+            sv = view.mgr.wtf_dir() / "Account" / "TEST" / "SavedVariables"
+            sv.mkdir(parents=True)
+            (sv / "WFACompanion.lua").write_text((ROOT / "tests" / "data" / "sample-WFACompanion.lua").read_text(encoding="utf-8"),
+                                                 encoding="utf-8")
+            view.reload_if_changed()                      # neue Spieldaten
+            self.assertEqual(load.call_count, 2)
+
     def test_settings_pages_exist(self):
         text = Path(ROOT / "wfa_gui.py").read_text(encoding="utf-8")
         self.assertIn('page("safety", _("Sicherheit"))', text)

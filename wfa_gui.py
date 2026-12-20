@@ -533,8 +533,12 @@ class App:
         w = self.win = Gtk.Window(title=TITLE)
         w.set_default_size(1100, 680)
         hb = self.header = Gtk.HeaderBar(show_close_button=True)
-        hb.set_custom_title(Gtk.Box())   # bewusst leer: kein Titel, kein Pfad
         w.set_titlebar(hb)
+        # Umschalter statt Titel: zwei Hauptansichten (Addons, Charaktere)
+        self.view_stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.NONE)
+        self.view_switcher = Gtk.StackSwitcher(stack=self.view_stack)
+        hb.set_custom_title(self.view_switcher)
+        self.arsenal = None          # ArsenalView, erst beim ersten Zeigen gebaut
         self.refresh_btn = Gtk.Button(tooltip_text=_("Auf Updates prüfen (F5)"))
         self.refresh_stack = Gtk.Stack()
         self.refresh_stack.add_named(Gtk.Image.new_from_icon_name("view-refresh-symbolic", Gtk.IconSize.BUTTON), "icon")
@@ -557,7 +561,9 @@ class App:
         for key, mod in ((Gdk.KEY_F5, 0), (Gdk.KEY_r, Gdk.ModifierType.CONTROL_MASK)):
             ag.connect(key, mod, Gtk.AccelFlags.VISIBLE, lambda *_a: (self.refresh_btn.get_sensitive() and self.rescan(), True)[1])
         ag.connect(Gdk.KEY_f, Gdk.ModifierType.CONTROL_MASK, Gtk.AccelFlags.VISIBLE,
-                   lambda *_a: (self.filter_entry.grab_focus(), True)[1])
+                   lambda *_a: (self.show_view("addons"), self.filter_entry.grab_focus(), True)[2])
+        ag.connect(Gdk.KEY_1, Gdk.ModifierType.CONTROL_MASK, Gtk.AccelFlags.VISIBLE,
+                   lambda *_a: (self.show_view("addons"), True)[1])
         menu_btn = self.menu_btn = Gtk.MenuButton()
         menu_btn.add(Gtk.Image.new_from_icon_name("open-menu-symbolic", Gtk.IconSize.BUTTON))
         menu = Gtk.Menu()
@@ -592,7 +598,7 @@ class App:
         help_items += [None, (_("Über"), self.on_about)]
         for mi in (entry(_("Neues Addon …"), self.on_new_addon, (Gdk.KEY_n, ctrl)),
                    entry(_("Addon-Pakete …"), self.on_packs),
-                   entry(_("Charaktere (Arsenal) …"), self.on_arsenal),
+                   entry(_("Charaktere"), self.on_arsenal, (Gdk.KEY_2, ctrl)),
                    entry(_("WeakAuras-Updates …"), self.on_weakauras),
                    entry(_("Abgleich zwischen Rechnern …"), self.on_sync),
                    submenu(_("Addon-Liste"), [(_("Exportieren …"), self.on_export), (_("Importieren …"), self.on_import)]),
@@ -629,7 +635,14 @@ class App:
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         for m in ("margin_start", "margin_end", "margin_top", "margin_bottom"):
             outer.set_property(m, 10)
-        root.pack_start(outer, True, True, 0)
+        self.view_stack.add_titled(outer, "addons", _("Addons"))
+        self.chars_page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, margin=10)
+        self.view_stack.add_titled(self.chars_page, "chars", _("Charaktere"))
+        for btn, tip in zip(self.view_switcher.get_children(), (_("Addons (Strg+1)"), _("Charaktere (Strg+2)"))):
+            btn.set_tooltip_text(tip)
+        self.view_stack.connect("notify::visible-child-name", lambda *_a: self.on_view_changed())
+        w.connect("notify::is-active", lambda *_a: w.is_active() and self.on_view_changed())
+        root.pack_start(self.view_stack, True, True, 0)
         w.add(root)
 
         info = Gtk.Box(spacing=8)
@@ -2563,6 +2576,27 @@ class App:
         import wfa_arsenal_ui
         wfa_arsenal_ui.open_arsenal(self)
 
+    def show_view(self, name, char_key=None):
+        """Schaltet die Hauptansicht um: „addons“ oder „chars“ (optional mit vorgewähltem Charakter)."""
+        if name == "chars":
+            self.ensure_arsenal()
+            if char_key and self.arsenal is not None:
+                self.arsenal.select(char_key)
+        self.view_stack.set_visible_child_name("chars" if name == "chars" else "addons")   # löst on_view_changed aus
+
+    def ensure_arsenal(self):
+        if self.arsenal is None:
+            from wfa_arsenal_ui import ArsenalView
+            self.arsenal = ArsenalView(self)
+            self.chars_page.pack_start(self.arsenal, True, True, 0)
+            self.arsenal.show_all()
+        return self.arsenal
+
+    def on_view_changed(self):
+        """Die Charakterseite baut sich beim ersten Zeigen und lädt nur neu, wenn es neue Spieldaten gibt."""
+        if self.view_stack.get_visible_child_name() == "chars":
+            self.ensure_arsenal().reload_if_changed()
+
     def on_patchday(self, *_a):
         import wfa_patchday_ui
         wfa_patchday_ui.open_patchday(self)
@@ -4085,7 +4119,10 @@ class App:
 
         def shoot_main():
             save(self.win, a.screenshot)
-            if a.screenshot_dialog == "new":
+            if getattr(a, "screenshot_view", None) == "chars":
+                self.show_view("chars")
+                GLib.timeout_add(200, wait_chars, time.time())
+            elif a.screenshot_dialog == "new":
                 from wfa_newaddon import NewAddonDialog
                 dlg = NewAddonDialog(self.win, self.mgr)
                 dlg.connect("response", lambda *_a: None)
@@ -4099,6 +4136,18 @@ class App:
                 GLib.timeout_add(200, wait_dialog)
             else:
                 self.quit(force=True)
+            return False
+
+        def wait_chars(start):
+            view = self.arsenal
+            if view is not None and (view.busy or view.sig is None) and time.time() - start < 60:
+                return True
+            GLib.timeout_add(delay, shoot_chars)
+            return False
+
+        def shoot_chars():
+            save(self.win, Path(a.screenshot).with_name(Path(a.screenshot).stem + "-chars.png"))
+            self.quit(force=True)
             return False
 
         def shoot_dialog(dlg):
@@ -4121,6 +4170,7 @@ def main(argv):
     ap.add_argument("--screenshot")
     ap.add_argument("--screenshot-delay", type=float, default=1.0)
     ap.add_argument("--screenshot-dialog", choices=["new"])
+    ap.add_argument("--screenshot-view", choices=["chars"])
     ap.add_argument("--tray", action="store_true")
     args, _rest = ap.parse_known_args(argv)
 

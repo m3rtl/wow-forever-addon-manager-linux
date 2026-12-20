@@ -158,6 +158,9 @@ class CompanionDialog(X._Base):
         model, it = self.char_tree.get_selection().get_selected()
         key = model[it][6] if it else None
         import wfa_arsenal_ui
+        if hasattr(self.app, "show_view"):
+            # Die Charaktere sind eine Seite des Hauptfensters: diesen Dialog schließen, damit sie sichtbar wird.
+            self.d.response(Gtk.ResponseType.CLOSE)
         wfa_arsenal_ui.open_arsenal(self.app, key)
 
     # -- Daten

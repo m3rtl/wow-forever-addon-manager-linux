@@ -1,4 +1,5 @@
-"""Dialog „Charaktere“ (Arsenal, Gtk): eigene Charaktere mit Berufen, Ausrüstung und empfohlenen Addons.
+"""Ansicht „Charaktere“ (Arsenal, Gtk): eigene Charaktere mit Berufen, Ausrüstung und empfohlenen Addons.
+Sie läuft als zweite Seite im Hauptfenster; der Dialog ist nur eine Hülle für Aufrufer ohne Hauptfenster.
 Die Arbeit steckt in wfa_arsenal; hier nur Anzeige und Bedienung."""
 from __future__ import annotations
 
@@ -317,11 +318,17 @@ def trim(text, n):
     return text if len(text) <= n else text[:n - 1] + "…"
 
 
-class ArsenalDialog(X._Base):
-    def __init__(self, app, char_key=None):
-        super().__init__(app, _("Charaktere"), 1080, 740)
+class ArsenalView(Gtk.Box):
+    """Die Charakteransicht als eigenständiges Widget (eingebettet im Hauptfenster oder im Dialog)."""
+
+    def __init__(self, app, char_key=None, margin=0):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=margin)
         _apply_css()
+        self.app, self.mgr = app, app.mgr
+        self.alive = True
+        self.busy = False
         self.want_key = char_key
+        self.sig = None          # Stand der Spieldateien beim letzten Laden, siehe data_sig
         self.chars = []
         self.cur = None
         self.recs = []
@@ -330,18 +337,59 @@ class ArsenalDialog(X._Base):
         self.gen = 0
         self.tiles = {}
         self.cancel = threading.Event()
-        self.d.connect("destroy", lambda *_a: self.cancel.set())
+
+        def gone(*_a):
+            self.alive = False
+            self.cancel.set()
+        self.connect("destroy", gone)
+        self.body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.pack_start(self.body, True, True, 0)
+        row = Gtk.Box(spacing=8)
+        self.spinner = Gtk.Spinner()
+        self.status = _cls(Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END), "wfa-dim")
+        row.pack_start(self.spinner, False, False, 0)
+        row.pack_start(self.status, True, True, 0)
+        self.pack_start(row, False, False, 0)
         self.empty = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=12, no_show_all=True)
         self.empty_text = Gtk.Label(xalign=0, yalign=0, wrap=True, max_width_chars=80)
         self.empty.pack_start(self.empty_text, False, False, 0)
         self.setup_btn = self.button(self.empty, _("Begleit-Addon einrichten …"), self.on_setup, suggested=True)
+        self.setup_btn.set_halign(Gtk.Align.START)
         self.body.pack_start(self.empty, True, True, 0)
         self.main = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL, no_show_all=True)
         self.main.pack1(self.build_list(), False, False)
         self.main.pack2(self.build_detail(), True, False)
         self.body.pack_start(self.main, True, True, 0)
         self.build_footer()
-        self.refresh()
+
+    # -- Gerüst (Hintergrundarbeit, Meldungen)
+    @property
+    def parent(self):
+        top = self.get_toplevel()
+        return top if self.alive and isinstance(top, Gtk.Window) else self.app.win
+
+    def work(self, fn, cb, text):
+        """fn im Thread, danach cb(res, err) im GTK-Thread (auch nach dem Schließen; dann self.alive prüfen)."""
+        if self.busy:
+            return
+        self.busy = True
+        self.body.set_sensitive(False)
+        self.spinner.start()
+        self.status.set_text(text)
+
+        def done(res, err):
+            self.busy = False
+            if self.alive:
+                self.spinner.stop()
+                self.status.set_text("")
+                self.body.set_sensitive(True)
+            cb(res, err)
+        G.run_in_thread(fn, done)
+
+    def fail(self, err):
+        G.message(self.parent, _("Das hat nicht geklappt"), G.err_text(err), Gtk.MessageType.ERROR)
+
+    button = X._Base.button
 
     # -- Aufbau
     def build_list(self):
@@ -442,22 +490,50 @@ class ArsenalDialog(X._Base):
         self.syncing = False
 
     # -- Daten
-    def refresh(self):
+    def data_sig(self):
+        """Stand der Spieldateien (Name, Änderungszeit, Größe); ändert sich, wenn das Spiel neue Daten schreibt."""
+        wtf = self.mgr.wtf_dir() if self.mgr.addons_dir else None
+        out = []
+        try:
+            for f in (C.sv_files(wtf) if wtf else ()):
+                st = f.stat()
+                out.append((str(f), st.st_mtime_ns, st.st_size))
+        except OSError:
+            pass
+        return tuple(out)
+
+    def load(self):
         """Liest die Spieldaten im Hintergrund und baut danach die Anzeige."""
         mgr = self.mgr
         wtf = mgr.wtf_dir() if mgr.addons_dir else None
+        sig = self.data_sig()
 
-        def load():
+        def read():
             return A.characters(wtf) if wtf else []
 
         def done(chars, err):
             if not self.alive:
                 return
+            # Auch bei einem Fehler merken, sonst öffnet jedes Zurückkehren ins Fenster denselben Fehlerdialog erneut.
+            self.sig = sig
             if err:
                 self.fail(err)
             else:
                 self.show(chars)
-        self.work(load, done, _("Lese Spieldaten …"))
+        self.work(read, done, _("Lese Spieldaten …"))
+
+    def reload_if_changed(self):
+        """Lädt neu, wenn seit dem letzten Laden neue Spieldaten da sind (oder noch nie geladen wurde)."""
+        if not self.busy and self.sig != self.data_sig():
+            self.load()
+
+    def select(self, char_key):
+        """Wählt einen Charakter (Schlüssel oder Name); ist die Liste noch nicht geladen, geschieht es danach."""
+        self.want_key = char_key
+        for i, c in enumerate(self.chars):
+            if char_key in (c.key, c.name):
+                self.tree.get_selection().select_path(Gtk.TreePath(i))
+                return
 
     def show(self, chars):
         self.chars = chars
@@ -500,6 +576,7 @@ class ArsenalDialog(X._Base):
         key = model[it][L_KEY]
         self.cur = next((c for c in self.chars if c.key == key), None)
         if self.cur is not None:
+            self.want_key = self.cur.key    # bleibt in der Sitzung gewählt, auch nach dem Neuladen
             self.filter_key = None
             self.show_char(self.cur)
 
@@ -857,6 +934,8 @@ class ArsenalDialog(X._Base):
                     self.fill_recs(self.cur)
                 G.message(self.parent, _("Fertig") if res.ok else _("Fertig, aber nicht alles hat geklappt"),
                           self.describe(res), Gtk.MessageType.INFO if res.ok else Gtk.MessageType.WARNING)
+                if hasattr(self.app, "show_view") and not self.app.busy:   # die Addon-Liste soll das Neue gleich zeigen
+                    self.app.rescan()
         self.work(job, done, _("Installiere …"))
 
     @staticmethod
@@ -868,10 +947,34 @@ class ArsenalDialog(X._Base):
         return "\n".join(lines)
 
 
+class ArsenalDialog:
+    """Hülle für Aufrufer ohne Hauptfenster-Ansicht: dieselbe Ansicht in einem Dialog."""
+
+    def __init__(self, app, char_key=None):
+        self.d = G.make_dialog(_("Charaktere"), app.win, 1080, 740)
+        self.d.add_button(_("Schließen"), Gtk.ResponseType.CLOSE)
+        self.view = ArsenalView(app, char_key)
+        self.d.get_content_area().pack_start(self.view, True, True, 0)
+        self.view.load()
+
+    @property
+    def alive(self):
+        return self.view.alive
+
+    def run(self):
+        self.d.show_all()
+        self.d.run()
+        self.d.destroy()
+
+
 def open_arsenal(app, char_key=None):
-    """Öffnet den Dialog „Charaktere“ (Arsenal); char_key wählt einen Charakter vor (Schlüssel oder Name)."""
+    """Zeigt die Charaktere (Arsenal); char_key wählt einen Charakter vor (Schlüssel oder Name).
+    Mit Hauptfenster-Ansicht (app.show_view) schaltet es nur dorthin um, sonst öffnet es einen Dialog."""
     if not app.mgr.addons_dir:
         G.message(app.win, _("Kein AddOns-Ordner eingerichtet."))
+        return None
+    if hasattr(app, "show_view"):
+        app.show_view("chars", char_key)
         return None
     dlg = ArsenalDialog(app, char_key)
     dlg.run()

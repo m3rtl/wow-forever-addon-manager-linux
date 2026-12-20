@@ -6511,8 +6511,12 @@ msgid "Setze zuerst Häkchen bei den Addons, die du möchtest."
 msgstr "First tick the addons you want."
 
 #: wfa_gui.py
-msgid "Charaktere (Arsenal) …"
-msgstr "Characters (Arsenal) …"
+msgid "Addons (Strg+1)"
+msgstr "Addons (Ctrl+1)"
+
+#: wfa_gui.py
+msgid "Charaktere (Strg+2)"
+msgstr "Characters (Ctrl+2)"
 
 #: wfa_companion_ui.py
 msgid "Im Arsenal ansehen …"

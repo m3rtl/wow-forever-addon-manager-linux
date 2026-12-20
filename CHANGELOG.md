@@ -2,6 +2,13 @@
 
 Alle nennenswerten Änderungen am WoW: Forever Addon-Manager. Die Abschnitte dienen zugleich als Text der GitHub-Releases.
 
+## 1.0.1 – 2026-12-20
+
+### Geändert
+
+- **Charaktere als zweite Hauptansicht**: Oben im Fenster gibt es jetzt den Umschalter **Addons | Charaktere** (Strg+1 und Strg+2). Die Charaktere erscheinen direkt im Hauptfenster statt in einem Extra-Dialog; ☰ → „Charaktere“ und „Im Arsenal ansehen …“ schalten dorthin um. Der Manager startet immer bei den Addons, merkt sich aber den zuletzt gewählten Charakter. Neue Spieldaten werden automatisch gelesen, sobald du die Ansicht zeigst oder zum Fenster zurückkehrst.
+- Ohne Begleit-Addon erklärt die Charakteransicht jetzt freundlich, was fehlt, und bietet das Einrichten gleich an.
+
 ## 1.0.0 – 2026-12-20
 
 ### Neu

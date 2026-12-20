@@ -62,7 +62,7 @@ class MenuTests(OfflineCase):
     def test_top_level_order(self):
         app, _m = self.build()
         top = [None if isinstance(i, Gtk.SeparatorMenuItem) else label_of(i) for i in app.main_menu.get_children()]
-        self.assertEqual(top, ["Neues Addon …", "Addon-Pakete …", "Charaktere (Arsenal) …", "WeakAuras-Updates …", "Abgleich zwischen Rechnern …", "Addon-Liste", None,
+        self.assertEqual(top, ["Neues Addon …", "Addon-Pakete …", "Charaktere", "WeakAuras-Updates …", "Abgleich zwischen Rechnern …", "Addon-Liste", None,
                                "Sichern & Wiederherstellen", "Werkzeuge", None, "Einstellungen …", "Hilfe", "Beenden"])
 
     def test_submenus(self):

@@ -57,6 +57,10 @@
       <caption>Installing a new addon</caption>
       <image>https://raw.githubusercontent.com/m3rtl/wow-forever-addon-manager-linux/master/docs/screenshots/new-addon.png</image>
     </screenshot>
+    <screenshot>
+      <caption>Characters as a second main view</caption>
+      <image>https://raw.githubusercontent.com/m3rtl/wow-forever-addon-manager-linux/master/docs/screenshots/characters.png</image>
+    </screenshot>
   </screenshots>
 
   <categories>
@@ -76,6 +80,11 @@
   </supports>
 
   <releases>
+    <release version="1.0.1" date="2026-12-20">
+      <description>
+        <p>Characters are now a second main view: a switcher at the top of the window toggles between Addons and Characters (Ctrl+1 and Ctrl+2) instead of opening a separate dialog.</p>
+      </description>
+    </release>
     <release version="1.0.0" date="2026-12-20">
       <description>
         <p>An error watchdog that offers to roll an addon back and skip the bad version, an optional waiting period for new versions, a patch overview after game updates, addon packs (starter packs and guild subscriptions), an optional companion addon that shows how the game runs, and a character view in the style of the in-game character window with professions and addon recommendations per character. New command line options: --patchday, --packs, --starter, --companion, --chars and --status --json.</p>
