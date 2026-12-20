@@ -1,0 +1,56 @@
+{
+  "format": "wfa-pack-1",
+  "id": "starter-schaden",
+  "name": "Schaden",
+  "description": "Mehr Überblick im Kampf: Zahlen, Abklingzeiten und Aufleuchten wichtiger Zauber.",
+  "author": "WoW Forever Addon Manager",
+  "updated": "2026-12-20",
+  "roles": [
+    "dps"
+  ],
+  "addons": [
+    {
+      "id": "cf:61284",
+      "name": "Details! Damage Meter",
+      "why": "Zeigt deinen Schaden im Vergleich zur Gruppe.",
+      "optional": false
+    },
+    {
+      "id": "cf:91970",
+      "name": "MaxDps Rotation Helper",
+      "why": "Schlägt den nächsten Zauber vor. Braucht zusätzlich das Modul für deine Klasse.",
+      "optional": true
+    },
+    {
+      "id": "cf:8025",
+      "name": "TellMeWhen",
+      "why": "Zeigt Abklingzeiten und Procs als Symbole.",
+      "optional": true
+    },
+    {
+      "id": "cf:398735",
+      "name": "WeaponSwingTimer SixxFix",
+      "why": "Zeigt die Zeit bis zum nächsten Nahkampfschlag.",
+      "optional": true
+    },
+    {
+      "id": "cf:649417",
+      "name": "SpellActivationOverlay",
+      "why": "Zeigt aufleuchtende Zauber groß in der Bildmitte.",
+      "optional": true
+    },
+    {
+      "id": "cf:43975",
+      "name": "NugEnergy",
+      "why": "Energie- und Wutanzeige.",
+      "optional": true
+    },
+    {
+      "id": "cf:4646",
+      "name": "Pawn",
+      "why": "Vergleicht Ausrüstung nach deinen Werten.",
+      "optional": true
+    }
+  ],
+  "weakauras": []
+}

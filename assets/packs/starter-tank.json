@@ -1,0 +1,50 @@
+{
+  "format": "wfa-pack-1",
+  "id": "starter-tank",
+  "name": "Tank",
+  "description": "Bedrohung im Blick behalten und Gruppen sicher durch Dungeons führen.",
+  "author": "WoW Forever Addon Manager",
+  "updated": "2026-12-20",
+  "roles": [
+    "tank"
+  ],
+  "addons": [
+    {
+      "id": "cf:100547",
+      "name": "Plater Nameplates",
+      "why": "Namensplaketten, die Bedrohung deutlich anzeigen.",
+      "optional": false
+    },
+    {
+      "id": "cf:355497",
+      "name": "ThreatClassic2",
+      "why": "Zeigt, wer wie viel Bedrohung hat.",
+      "optional": false
+    },
+    {
+      "id": "cf:20697",
+      "name": "GTFO",
+      "why": "Warnt vor Schaden am Boden.",
+      "optional": false
+    },
+    {
+      "id": "cf:398385",
+      "name": "TankHelper",
+      "why": "Markierungen setzen und Pull-Timer starten.",
+      "optional": true
+    },
+    {
+      "id": "cf:8025",
+      "name": "TellMeWhen",
+      "why": "Zeigt Abklingzeiten und Verstärkungen.",
+      "optional": true
+    },
+    {
+      "id": "cf:27470",
+      "name": "NugRunning",
+      "why": "Zeitanzeigen für Debuffs und Abklingzeiten.",
+      "optional": true
+    }
+  ],
+  "weakauras": []
+}

@@ -1,0 +1,62 @@
+{
+  "format": "wfa-pack-1",
+  "id": "starter-beruf-handel",
+  "name": "Berufe und Handel",
+  "description": "Berufe leveln, Material sammeln und im Auktionshaus Geld verdienen.",
+  "author": "WoW Forever Addon Manager",
+  "updated": "2026-12-20",
+  "roles": [
+    "prof"
+  ],
+  "addons": [
+    {
+      "id": "cf:6124",
+      "name": "Auctionator",
+      "why": "Macht das Auktionshaus einfacher und zeigt Preise.",
+      "optional": false
+    },
+    {
+      "id": "cf:26120",
+      "name": "GatherMate2",
+      "why": "Merkt sich Fundorte von Kräutern und Erzen.",
+      "optional": false
+    },
+    {
+      "id": "cf:350035",
+      "name": "GatherMate2 Data",
+      "why": "Fundort-Daten für GatherMate2, damit die Karte gleich gefüllt ist.",
+      "optional": false
+    },
+    {
+      "id": "cf:1705762",
+      "name": "SkillUp Forever",
+      "why": "Hilft beim Aufsteigen in Berufen.",
+      "optional": true
+    },
+    {
+      "id": "cf:1711528",
+      "name": "Mastercraft Forever",
+      "why": "Leitfaden zum Leveln der Berufe von 1 bis 300.",
+      "optional": true
+    },
+    {
+      "id": "cf:498475",
+      "name": "Profession Shopping List",
+      "why": "Einkaufsliste für Rezepte und Material.",
+      "optional": true
+    },
+    {
+      "id": "cf:20338",
+      "name": "Molinari",
+      "why": "Zerlegt Kräuter und Erze mit einem Klick.",
+      "optional": true
+    },
+    {
+      "id": "cf:14599",
+      "name": "Routes",
+      "why": "Plant Sammelrouten auf der Karte.",
+      "optional": true
+    }
+  ],
+  "weakauras": []
+}

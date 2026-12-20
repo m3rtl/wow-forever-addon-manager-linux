@@ -1,0 +1,65 @@
+{
+  "format": "wfa-pack-1",
+  "id": "starter-gruppe-raid",
+  "name": "Gruppe und Raid",
+  "description": "Alles Wichtige für Dungeons und Raids: Bosswarnungen, Schadensanzeige und Beuteverteilung.",
+  "author": "WoW Forever Addon Manager",
+  "updated": "2026-12-20",
+  "roles": [
+    "raid",
+    "dps",
+    "tank",
+    "heal"
+  ],
+  "addons": [
+    {
+      "id": "cf:3358",
+      "name": "DBM - Deadly Boss Mods",
+      "why": "Warnt vor Boss-Fähigkeiten und zeigt Timer.",
+      "optional": false
+    },
+    {
+      "id": "cf:16442",
+      "name": "DBM - Forever and Vanilla",
+      "why": "Zusatzpaket, das DBM für WoW: Forever braucht.",
+      "optional": false
+    },
+    {
+      "id": "cf:61284",
+      "name": "Details! Damage Meter",
+      "why": "Zeigt Schaden, Heilung und weitere Zahlen deiner Gruppe.",
+      "optional": false
+    },
+    {
+      "id": "cf:20697",
+      "name": "GTFO",
+      "why": "Warnt, wenn du in Feuer oder anderem Schaden am Boden stehst.",
+      "optional": false
+    },
+    {
+      "id": "cf:39928",
+      "name": "RCLootCouncil",
+      "why": "Beuteverteilung im Raid per Abstimmung.",
+      "optional": true
+    },
+    {
+      "id": "cf:79879",
+      "name": "Method Raid Tools",
+      "why": "Raidnotizen und Aufstellungen für die Gruppenleitung.",
+      "optional": true
+    },
+    {
+      "id": "cf:2154",
+      "name": "Decursive",
+      "why": "Entfernt Flüche und Gifte mit einem Klick.",
+      "optional": true
+    },
+    {
+      "id": "cf:1707971",
+      "name": "DungeonJournal",
+      "why": "Dungeon-Journal mit Informationen zu Bossen und Quests.",
+      "optional": true
+    }
+  ],
+  "weakauras": []
+}
