@@ -159,7 +159,14 @@ check, radio { background-image: linear-gradient(#2c3760, #1b2340); border: 1px 
 check:checked, radio:checked { background-image: linear-gradient(#efd78b, #b98a1d); border-color: #f4e2a5; }
 menu, .menu, popover, popover.background { background-color: @wfa_panel; border: 1px solid @wfa_bronze; color: @wfa_text; }
 menuitem:hover, modelbutton:hover { background-color: #8a6a1c; color: #fff8e0; }
-stackswitcher button:checked { background-image: linear-gradient(#efd78b, #b98a1d); color: #2a1d02; }
+stackswitcher, stackswitcher.linked { background: none; background-image: none; border: none; box-shadow: none; padding: 0; margin: 0; }
+stackswitcher button { background-image: linear-gradient(#2c3760, #1b2340); border: 1px solid @wfa_bronze; border-radius: 0;
+  box-shadow: none; margin: 0; padding: 3px 14px; color: @wfa_text; }
+stackswitcher button + button { border-left-width: 0; }
+stackswitcher button:first-child { border-top-left-radius: 5px; border-bottom-left-radius: 5px; }
+stackswitcher button:last-child { border-top-right-radius: 5px; border-bottom-right-radius: 5px; }
+stackswitcher button:hover { background-image: linear-gradient(#3a4777, #26325c); color: #ffffff; }
+stackswitcher button:checked { background-image: linear-gradient(#efd78b, #b98a1d); color: #2a1d02; font-weight: bold; border-color: #f4e2a5; }
 notebook header { background-color: #1a2240; }
 stacksidebar, stacksidebar list { background-color: @wfa_panel; }
 stacksidebar scrolledwindow { border: 1px solid @wfa_bronze; }
