@@ -1,16 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#26335c"/><stop offset="1" stop-color="#121a33"/></linearGradient>
-    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f1d98a"/><stop offset="1" stop-color="#c9a227"/></linearGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c5f74"/><stop offset="1" stop-color="#0b1c23"/></linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f2dcc0"/><stop offset="1" stop-color="#b98a5e"/></linearGradient>
   </defs>
   <rect width="128" height="128" rx="26" fill="url(#bg)"/>
-  <rect x="4" y="4" width="120" height="120" rx="23" fill="none" stroke="#c9a227" stroke-width="2.5"/>
+  <rect x="4" y="4" width="120" height="120" rx="23" fill="none" stroke="#9c7a5c" stroke-width="2.5"/>
   <g fill="url(#gold)">
     <rect x="30" y="36" width="60" height="60" rx="6"/>
     <circle cx="60" cy="34" r="10"/>
     <circle cx="92" cy="66" r="10"/>
   </g>
-  <circle cx="28" cy="66" r="10" fill="#18213f"/>
-  <circle cx="92" cy="94" r="21" fill="#3ecf8e" stroke="#18213f" stroke-width="4"/>
+  <circle cx="28" cy="66" r="10" fill="#10323e"/>
+  <circle cx="92" cy="94" r="21" fill="#46bcd6" stroke="#10323e" stroke-width="4"/>
   <path d="M92 103V84M83 92l9-9 9 9" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

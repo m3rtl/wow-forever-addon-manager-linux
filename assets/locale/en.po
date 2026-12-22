@@ -1028,10 +1028,6 @@ msgid "Neu starten"
 msgstr "Restart"
 
 #: wfa_gui.py
-msgid "Addon-Manager für Linux"
-msgstr "Addon manager for Linux"
-
-#: wfa_gui.py
 msgid "Standard (wie Einstellung)"
 msgstr "Default (as in settings)"
 
@@ -2068,10 +2064,6 @@ msgstr "Delete saved key"
 #: wfa_gui.py
 msgid "Beta-Versionen anzeigen"
 msgstr "Show beta versions"
-
-#: wfa_gui.py
-msgid "Klassisches Theme (dunkel, Gold-Akzente)"
-msgstr "Classic theme (dark, gold accents)"
 
 #: wfa_gui.py
 msgid "Direkt-Download für Addons ohne API-Freigabe"
@@ -6571,10 +6563,6 @@ msgid "Kupfer"
 msgstr "Copper"
 
 #: wfa_arsenal_ui.py
-msgid "Symbole von Wowhead laden? Dann sieht das Charakterfenster aus wie im Spiel. Gesendet werden nur die Nummern der Gegenstände. Nichts davon ist im Manager enthalten."
-msgstr "Load icons from Wowhead? Then the character window looks like the one in the game. Only the item numbers are sent. None of it is included in the manager."
-
-#: wfa_arsenal_ui.py
 msgid "Laden"
 msgstr "Load"
 
@@ -6587,24 +6575,12 @@ msgid "Alle zeigen"
 msgstr "Show all"
 
 #: wfa_arsenal_ui.py
-msgid "Symbole von Wowhead laden"
-msgstr "Load icons from Wowhead"
-
-#: wfa_arsenal_ui.py
-msgid "Lädt kleine Bilder aus dem Internet und merkt sie sich auf diesem Rechner."
-msgstr "Downloads small images from the internet and keeps them on this computer."
-
-#: wfa_arsenal_ui.py
 msgid "leer"
 msgstr "empty"
 
 #: wfa_arsenal_ui.py
 msgid "Gegenstandsstufe {n}"
 msgstr "Item level {n}"
-
-#: wfa_arsenal_ui.py
-msgid "Gegenstandsstufe {ilvl}"
-msgstr "Item level {ilvl}"
 
 #: wfa_arsenal_ui.py
 msgid "max. {ilvl}"
@@ -6741,16 +6717,8 @@ msgid "Statistik"
 msgstr "Statistics"
 
 #: wfa_arsenal_ui.py
-msgid "Heldenbild wählen …"
-msgstr "Choose hero picture …"
-
-#: wfa_arsenal_ui.py
 msgid "Aus WoW-Screenshot übernehmen"
 msgstr "Use WoW screenshot"
-
-#: wfa_arsenal_ui.py
-msgid "Bild entfernen"
-msgstr "Remove picture"
 
 #: wfa_arsenal_ui.py
 msgid "Bild wird vorbereitet …"
@@ -6891,3 +6859,107 @@ msgstr "This file cannot be opened as a picture. Use a JPG, PNG or TGA under 25 
 #: wfa_arsenal_ui.py
 msgid "Kein neueres Bild gefunden – im Spiel /wfa bild eingeben."
 msgstr "No newer picture found. Type /wfa bild in the game."
+
+#: wfa_arsenal.py
+msgid "Taschen"
+msgstr "Bags"
+
+#: wfa_arsenal.py
+msgid "Bank"
+msgstr "Bank"
+
+#: wfa_arsenal.py
+msgid "{name}: {used}/{slots} Plätze, {n} verschiedene Gegenstände (Stand {date})"
+msgstr "{name}: {used}/{slots} slots, {n} different items (as of {date})"
+
+#: wfa_arsenal_ui.py
+msgid "Kontobank"
+msgstr "Account bank"
+
+#: wfa_arsenal_ui.py
+msgid "Symbole und Tooltips von Wowhead laden? Dann siehst du beim Überfahren der Ausrüstung alle Werte wie im Spiel. Gesendet werden nur die Nummern der Gegenstände."
+msgstr "Load icons and tooltips from Wowhead? Hovering over your gear then shows all values as in the game. Only the item numbers are sent."
+
+#: wfa_arsenal_ui.py
+msgid "Inventar"
+msgstr "Inventory"
+
+#: wfa_arsenal_ui.py
+msgid "Gegenstand suchen …"
+msgstr "Search items …"
+
+#: wfa_arsenal_ui.py
+msgid "Bild und Symbole"
+msgstr "Picture and icons"
+
+#: wfa_arsenal_ui.py
+msgid "Charakterbild aus dem Online-Arsenal"
+msgstr "Character picture from the online armory"
+
+#: wfa_arsenal_ui.py
+msgid "Lädt das Bild von Blizzards öffentlicher Arsenal-Seite. Gesendet werden nur Region und Charaktername."
+msgstr "Loads the picture from Blizzard's public armory page. Only region and character name are sent."
+
+#: wfa_arsenal_ui.py
+msgid "Symbole und Tooltips von Wowhead"
+msgstr "Icons and tooltips from Wowhead"
+
+#: wfa_arsenal_ui.py
+msgid "Lädt Symbole und Gegenstandswerte aus dem Internet und merkt sie sich auf diesem Rechner."
+msgstr "Loads icons and item values from the internet and keeps them on this computer."
+
+#: wfa_arsenal_ui.py
+msgid "Eigenes Bild wählen …"
+msgstr "Choose your own picture …"
+
+#: wfa_arsenal_ui.py
+msgid "Eigenes Bild entfernen"
+msgstr "Remove your own picture"
+
+#: wfa_arsenal_ui.py
+msgid "Werte werden geladen …"
+msgstr "Loading values …"
+
+#: wfa_arsenal_ui.py
+msgid "Anzahl: {n}"
+msgstr "Count: {n}"
+
+#: wfa_arsenal_ui.py
+msgid "Erfolgspunkte"
+msgstr "Achievement points"
+
+#: wfa_arsenal_ui.py
+msgid "Die Taschen kennt das Begleit-Addon ab Version 1.3.0. Der Manager richtet sie von selbst ein; spiele danach einmal mit diesem Charakter und melde dich ab."
+msgstr "The companion add-on knows your bags from version 1.3.0 on. The manager installs it by itself; afterwards play once with this character and log out."
+
+#: wfa_arsenal_ui.py
+msgid "Öffne im Spiel einmal die Bank dieses Charakters und melde dich danach ab. Der Inhalt bleibt hier stehen, bis du sie wieder öffnest."
+msgstr "Open this character's bank once in the game and log out afterwards. The contents stay here until you open it again."
+
+#: wfa_arsenal_ui.py
+msgid "Öffne im Spiel einmal die Bank. Hast du eine Kontobank, erscheint ihr Inhalt danach hier."
+msgstr "Open the bank once in the game. If you have an account bank, its contents appear here afterwards."
+
+#: wfa_arsenal_ui.py
+msgid "{used} von {slots} Plätzen belegt"
+msgstr "{used} of {slots} slots used"
+
+#: wfa_arsenal_ui.py
+msgid "Stand {when}"
+msgstr "as of {when}"
+
+#: wfa_arsenal_ui.py
+msgid "Gold gesamt"
+msgstr "Total gold"
+
+#: wfa_arsenal_ui.py
+msgid "Gold je Charakter"
+msgstr "Gold per character"
+
+#: wfa_gui.py
+msgid "Forever-Theme (dunkel); aus: Farben des Systems"
+msgstr "Forever theme (dark); off: system colours"
+
+#: wfa_http.py
+msgid "Antwort zu groß"
+msgstr "Response too large"

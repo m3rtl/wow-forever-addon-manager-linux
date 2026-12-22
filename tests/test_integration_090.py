@@ -1,9 +1,11 @@
 """Einbindung WeakAuras (--weakauras) und WoWInterface-Zuordnung in der Konsole (offline, gemockt)."""
 import contextlib
 import io
+import re
 import threading
 import time
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
@@ -63,6 +65,9 @@ class WeakAurasCliTests(OfflineCase):
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
         self.assertIn("--weakauras", mod.CLI_FLAGS)
+        # Jede Option der Kommandozeile muss hier stehen, sonst öffnet sie ein Fenster statt Text auszugeben.
+        src = (Path(mod.__file__).parent / "wfa_cli.py").read_text(encoding="utf-8")
+        self.assertEqual(set(re.findall(r'ap\.add_argument\("(--[a-z-]+)"', src)) - mod.CLI_FLAGS, set())
         self.assertTrue(mod._wants_cli(["--weakauras"]))
 
 

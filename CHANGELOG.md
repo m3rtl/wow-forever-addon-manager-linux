@@ -2,6 +2,26 @@
 
 Alle nennenswerten Änderungen am WoW: Forever Addon-Manager. Die Abschnitte dienen zugleich als Text der GitHub-Releases.
 
+## 1.0.4 – 2026-12-22
+
+### Neu
+
+- **Neues Aussehen**: Das ganze Programm hat ein neues Theme in den Farben von WoW: Forever (dunkle Lagune, Sand und Bronze). Banner, Ornamente und Goldrahmen sind weg, dafür ist mehr Platz für den Inhalt. Wer lieber die Farben des Systems möchte, schaltet das Theme in den Einstellungen ab.
+- **Charakterbild aus dem Arsenal**: Die Charakterseite zeigt deinen Charakter mit seiner echten Ausrüstung vor der Landschaft seines Volkes, so wie in Blizzards Online-Arsenal. Das geht ohne Anmeldung und ab Stufe 10; nach einer Spielsitzung holt der Manager das Bild neu. Gesendet werden nur Region und Charaktername. Abschalten lässt es sich unter „Bild und Symbole“. Ein eigenes Bild hat weiter Vorrang.
+- **Tooltips wie im Spiel**: Beim Überfahren der Ausrüstung erscheinen alle Werte, Verzauberung, Zufallswerte („des Tigers“), Setteile mit Setboni und der Verkaufspreis. Die Angaben kommen von Wowhead, das jetzt auch die Gegenstände aus WoW: Forever kennt. Auch deren Symbole erscheinen damit endlich.
+- **Inventar**: Neuer Reiter mit Taschen, Bank und Kontobank, mit Anzahl, Tooltip und Suche. Den Inhalt sammelt das Begleit-Addon 1.3.0, das der Manager automatisch aktualisiert. Die Bank erscheint, sobald du sie im Spiel einmal geöffnet hast; danach bleibt der letzte Stand sichtbar.
+- **Gold**: Der Goldstand steht groß im Kopf der Charakterseite. „Alle Charaktere“ zeigt das gesamte Gold samt Kontobank und die Verteilung je Charakter.
+
+### Geändert
+
+- Der Hinweisbalken „Spiel-Daten: letzte Sitzung …“ nach jedem Spielen ist weg. Die Angaben stehen weiter unter ☰ → „Spiel & Leistung“. Balken erscheinen nur noch, wenn es etwas zu tun gibt.
+- `--chars NAME` nennt zusätzlich den Füllstand von Taschen und Bank.
+- README neu gegliedert.
+
+### Behoben
+
+- `--chars`, `--status`, `--json`, `--patchday`, `--packs`, `--starter`, `--companion` und `--no-wait` öffneten auf dem Desktop das Programmfenster, statt ihr Ergebnis im Terminal auszugeben.
+
 ## 1.0.3 – 2026-12-20
 
 ### Neu

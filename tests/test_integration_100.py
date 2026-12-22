@@ -67,7 +67,7 @@ class SourceTests(unittest.TestCase):
     def test_hint_order(self):
         if wfa_gui is None:
             self.skipTest("GTK nicht verfuegbar")
-        self.assertEqual(wfa_gui.HINT_ORDER, ("guard", "patch", "subs", "requests", "starter", "companion"))
+        self.assertEqual(wfa_gui.HINT_ORDER, ("guard", "patch", "subs", "requests", "starter"))
 
 
 @unittest.skipIf(wfa_gui is None, "GTK nicht verfuegbar")
@@ -264,7 +264,7 @@ class WindowTests(OfflineCase):
     def test_one_message_with_priority(self):
         app = self.build()
         self.assertIsNone(self.shown(app))
-        app.set_hint("companion", "Spiel-Daten: x", app.on_companion)
+        app.set_hint("requests", "1 Wunsch", app.on_companion)
         app.set_hint("subs", "Abos", lambda: None)
         self.assertEqual(self.shown(app), "Abos")
         app.set_guard_hint("Fehler nach Update", "k:Alpha")
@@ -273,7 +273,12 @@ class WindowTests(OfflineCase):
         app.set_guard_hint(None, None)
         self.assertEqual(self.shown(app), "Abos")
         app.set_hint("subs", None)
-        self.assertEqual(self.shown(app), "Spiel-Daten: x")
+        self.assertEqual(self.shown(app), "1 Wunsch")
+
+    def test_no_bar_for_mere_session_data(self):
+        app = self.build()
+        app.apply_post_check({"requests": 0, "summary": "Spiel-Daten: letzte Sitzung"})
+        self.assertIsNone(self.shown(app))
 
     def test_guard_hint_opens_errors_for_key(self):
         app = self.build()

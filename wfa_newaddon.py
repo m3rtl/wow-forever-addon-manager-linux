@@ -126,8 +126,6 @@ class NewAddonDialog(Gtk.Dialog):
         box.set_spacing(8)
         for m in ("margin_start", "margin_end", "margin_top", "margin_bottom"):
             box.set_property(m, 12)
-        if G.THEME["on"]:
-            box.pack_start(G.divider(False), False, False, 0)
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
         box.pack_start(Gtk.StackSwitcher(stack=self.stack, halign=Gtk.Align.CENTER), False, False, 0)
         box.pack_start(self.stack, True, True, 0)

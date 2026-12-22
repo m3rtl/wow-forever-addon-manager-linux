@@ -18,7 +18,7 @@ except ImportError:  # ohne lupa nicht pruefbar
 ROOT = Path(__file__).resolve().parent.parent
 ADDON_DIR = ROOT / "assets" / "companion" / "WFACompanion"
 LUA_DIR = Path(__file__).resolve().parent / "lua"
-FILES = ["Locale.lua", "Data.lua", "Core.lua", "Errors.lua", "Perf.lua", "Arsenal.lua", "Stats.lua", "UI.lua"]
+FILES = ["Locale.lua", "Data.lua", "Core.lua", "Errors.lua", "Perf.lua", "Arsenal.lua", "Inventory.lua", "Stats.lua", "UI.lua"]
 
 DATA = """WFACompanionData = {
   format = 1, generated = %(gen)d, manager = "1.0.0", lang = "de",
@@ -148,7 +148,7 @@ class TestLoading(LuaTestCase):
         toc = (ADDON_DIR / "WFACompanion.toc").read_text(encoding="utf-8")
         files = [ln.strip() for ln in toc.splitlines() if ln.strip().endswith(".lua")]
         self.assertEqual(files, FILES)
-        for field in ("## Interface: 16001", "## Version: 1.2.0", "## SavedVariables: WFACompanionDB",
+        for field in ("## Interface: 16001", "## Version: 1.3.0", "## SavedVariables: WFACompanionDB",
                       "## SavedVariablesPerCharacter: WFACompanionCharDB", "## X-WFA-Companion: 1",
                       "## AddonCompartmentFunc: WFACompanion_OnCompartmentClick"):
             self.assertIn(field, toc)
@@ -695,6 +695,76 @@ class TestUI(LuaTestCase):
         g = self.game()
         g.run("mock.slash('hilfe')")
         self.assertIn("/wfa perf", g.printed())
+
+
+class TestInventory(LuaTestCase):
+    KEY = "Testrealm-Testa"
+
+    def char(self, g):
+        return g.db["characters"][self.KEY]
+
+    def test_bags_after_login_and_change(self):
+        g = self.game()
+        g.advance(10)
+        b = self.char(g)["bags"]
+        self.assertEqual((b["slots"], b["used"]), (16, 3))
+        self.assertEqual(b["items"][1], {"id": 2589, "name": "Leinenstoff", "count": 27, "quality": 1, "icon": 132889})
+        self.assertNotIn("bank", self.char(g))
+        g.run("mock.bags[0].items[1] = nil; mock.fire('BAG_UPDATE_DELAYED')")
+        g.advance(6)
+        self.assertEqual(len(self.char(g)["bags"]["items"]), 1)
+
+    def test_bank_only_while_open_and_kept_after(self):
+        g = self.game(pre="mock.bankTabs = {[0] = {6, 7}, [2] = {15}}; mock.bankMoney = 5000000; "
+                          "mock.bags[6] = {size = 24, items = {[2] = {id = 1, name = 'Erz', count = 5, quality = 1, icon = 9}}}; "
+                          "mock.bags[7] = {size = 24, items = {}}; "
+                          "mock.bags[15] = {size = 98, items = {[1] = {id = 3, name = 'Trank', count = 2, quality = 2, icon = 8}}}")
+        g.advance(10)
+        self.assertNotIn("bank", self.char(g))
+        g.run("mock.openBank()")
+        g.advance(3)
+        bank = self.char(g)["bank"]
+        self.assertEqual((bank["slots"], bank["used"], bank["items"][0]["name"]), (48, 1, "Erz"))
+        acc = g.db["accountBank"]
+        self.assertEqual((acc["money"], acc["slots"], acc["items"][0]["count"]), (5000000, 98, 2))
+        g.run("mock.fire('PLAYERBANKSLOTS_CHANGED'); mock.closeBank(); mock.fire('BAG_UPDATE_DELAYED')")
+        g.advance(10)
+        self.assertEqual(self.char(g)["bank"]["items"][0]["name"], "Erz")     # letzter Stand bleibt
+        self.assertEqual(g.db["accountBank"]["money"], 5000000)
+
+    def test_link_extras(self):
+        g = self.game()
+        f = "mock.ns.Arsenal.LinkExtras('|Hitem:10264:8486:::::::60:102::1:2:12727:13:|h[x]|h')"
+        self.assertEqual(tuple(g.ev(f)), (8486, "12727:13"))
+        self.assertIsNone(g.ev("(mock.ns.Arsenal.LinkExtras('|Hitem:1001::::::::60:::::|h[x]|h'))"))
+        self.assertIsNone(g.ev("(mock.ns.Arsenal.LinkExtras('kaputt'))"))
+
+    def test_logout_reads_pending_bags(self):
+        g = self.game()
+        g.advance(10)
+        g.run("mock.bags[0].items[9] = {id = 77, name = 'Fund', count = 1, quality = 3, icon = 1}; mock.fire('BAG_UPDATE_DELAYED')")
+        g.logout()
+        self.assertIn(77, [i["id"] for i in self.char(g)["bags"]["items"]])
+
+    def test_missing_or_throwing_apis(self):
+        for pre in ("C_Container = nil; C_Bank = nil", "Enum.BagIndex = nil; Enum.BankType = nil",
+                    "C_Container.GetContainerItemInfo = function() error('x') end; C_Bank.FetchPurchasedBankTabIDs = function() error('x') end"):
+            g = self.game(pre=pre)
+            g.advance(10)
+            g.run("mock.openBank()")
+            g.advance(5)
+            g.logout()
+            self.assertNotIn("bank", self.char(g))
+
+    def test_not_read_in_combat(self):
+        g = self.game()
+        g.advance(10)
+        g.run("mock.combat = true; mock.bags[0].items = {}; mock.fire('BAG_UPDATE_DELAYED')")
+        g.advance(10)
+        self.assertEqual(self.char(g)["bags"]["used"], 3)
+        g.run("mock.combat = false; mock.fire('PLAYER_REGEN_ENABLED')")
+        g.advance(10)
+        self.assertEqual(self.char(g)["bags"]["used"], 0)
 
 
 class TestArsenal(LuaTestCase):

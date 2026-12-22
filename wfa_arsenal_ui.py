@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import datetime
 import math
+import re
 import threading
 import time
 from pathlib import Path
@@ -23,12 +24,13 @@ try:
 except Exception:  # noqa: BLE001 - fehlt die Anbindung, zeigen die Felder Ersatz statt nichts
     HAVE_CAIRO = False
 
+import wfa_armory as R  # noqa: E402
 import wfa_arsenal as A  # noqa: E402
 import wfa_companion as C  # noqa: E402
 import wfa_expert as X  # noqa: E402
 import wfa_gui as G  # noqa: E402
 import wfa_icons as I  # noqa: E402
-from wfa_i18n import _, ngettext  # noqa: E402
+from wfa_i18n import N_, _, current, ngettext  # noqa: E402
 
 # Spalten der Empfehlungsliste
 R_CHECK, R_SENS, R_NAME, R_WHY, R_ID, R_STATE = range(6)
@@ -39,53 +41,60 @@ SLOT_PX = 44
 LEFT_SLOTS = (1, 2, 3, 15, 5, 4, 19, 9)
 RIGHT_SLOTS = (10, 6, 7, 8, 11, 12, 13, 14)
 BOTTOM_SLOTS = (16, 17, 18)
-PROF_BAR = (0.11, 0.42, 0.68)
-GOLD = (0.9, 0.78, 0.4)
+PROF_BAR = (0.094, 0.478, 0.584)
+GOLD = (0.275, 0.737, 0.839)      # Diagramme: Lagune
+BRONZE = (0.55, 0.45, 0.35)       # Rahmen gezeichneter Felder
+INK = (0.043, 0.071, 0.082)       # Grund gezeichneter Felder
+STORES = (("bags", N_("Taschen")), ("bank", N_("Bank")), ("account", N_("Kontobank")))
 
 CSS = """
-.wfa-doll { background-color: #14161c; background-image: none; border: 1px solid #5a4a22; border-radius: 6px; }
-.wfa-doll label { color: #d9d4c3; }
-.wfa-doll .wfa-doll-dim { color: #8d8a80; font-size: 85%; }
-.wfa-doll .wfa-doll-name { color: #ffffff; font-size: 22px; font-weight: bold; text-shadow: 0 1px 3px #000000; }
-.wfa-doll .wfa-doll-ilvl { color: #ffd100; font-size: 23px; font-weight: bold; text-shadow: 0 1px 3px #000000; }
-.wfa-doll.wfa-hero { background-color: transparent; background-image: none; border: none; }
+.wfa-stage label { color: #ebe4d8; text-shadow: 0 1px 2px #000000; }
+.wfa-stage .wfa-doll-dim { color: #a9b8bb; font-size: 88%; }
+.wfa-charhead { background-color: #162126; border-radius: 8px 8px 0 0; padding: 10px 16px; }
+.wfa-charhead label { color: #ebe4d8; }
+.wfa-charhead .wfa-hname { font-family: Cinzel, "Liberation Serif", serif; font-weight: 700; font-size: 24px; }
+.wfa-charhead .wfa-hdim { color: #93a4a8; font-size: 88%; }
+.wfa-charhead .wfa-hnum { font-size: 20px; font-weight: bold; }
 .wfa-bar-text { color: #ffffff; font-weight: bold; text-shadow: 0 1px 2px #000000; }
-.wfa-card { border: 1px solid alpha(currentColor, 0.25); border-radius: 6px; padding: 8px; }
-.wfa-note { background-color: alpha(#c9a227, 0.18); border: 1px solid alpha(#c9a227, 0.6); border-radius: 4px; padding: 4px 8px; }
-.wfa-frame { border: 1px solid alpha(currentColor, 0.3); border-radius: 6px; padding: 3px; }
+.wfa-card { background-color: alpha(currentColor, 0.05); border-radius: 8px; padding: 10px; }
+.wfa-note { background-color: #17323c; border-left: 3px solid #46bcd6; padding: 6px 10px; }
+.wfa-note label { color: #ebe4d8; }
+.wfa-frame { border: 1px solid alpha(currentColor, 0.18); border-radius: 6px; padding: 3px; }
 .wfa-frame scrolledwindow { border: none; }
 list.wfa-clist, list.wfa-clist row { background-color: transparent; background-image: none; border: none; box-shadow: none; }
-list.wfa-clist row { padding: 3px 4px; outline-style: none; }
+list.wfa-clist row { padding: 0 6px 4px 0; outline-style: none; }
 list.wfa-clist row:selected, list.wfa-clist row:hover { background-color: transparent; }
-.wfa-ccard { background-color: #161922; border: 1px solid #070810; border-radius: 6px; padding: 7px 9px 7px 7px; }
-.wfa-ccard label { color: #d9d4c3; }
-.wfa-ccard .wfa-cname { font-weight: bold; font-size: 110%; text-shadow: 0 1px 2px #000000; }
-.wfa-ccard .wfa-csub { color: #cfcbbb; font-size: 90%; }
-.wfa-ccard .wfa-cloc { color: #8d8a80; font-size: 82%; }
-list.wfa-clist row:hover .wfa-ccard { border-color: alpha(#e6c66a, 0.45); }
-list.wfa-clist row:selected .wfa-ccard { border-color: #f0d37a; box-shadow: 0 0 9px alpha(#f0d37a, 0.75), inset 0 0 0 1px alpha(#f0d37a, 0.55); }
-.wfa-cc-account { background-image: linear-gradient(to right, alpha(#c9a227, 0.35), alpha(#c9a227, 0.05) 80%); border-left: 5px solid #c9a227; }
-.wfa-panel { background-color: #14161c; border: 1px solid #5a4a22; border-radius: 6px; padding: 9px 11px; }
-.wfa-panel label { color: #d9d4c3; }
-.wfa-panel .wfa-pdim { color: #8d8a80; font-size: 88%; }
-.wfa-panel .wfa-ptitle { color: #e6c66a; font-weight: bold; font-size: 105%; }
-.wfa-panel .wfa-pnum { color: #ffffff; font-size: 24px; font-weight: bold; }
-.wfa-panel .wfa-psub { color: #d9d4c3; font-size: 95%; }
-.wfa-panel-hi { background-image: linear-gradient(#2a2412, #181a1f); border: 1px solid #c9a227; }
-.wfa-chip { background-color: alpha(#c9a227, 0.22); border-radius: 9px; padding: 0 7px; }
-.wfa-chip label { color: #f0d37a; font-size: 85%; }
-.wfa-heading { font-weight: bold; font-size: 105%; margin-top: 4px; }
+.wfa-ccard { background-color: transparent; border-left: 3px solid transparent; border-radius: 0 8px 8px 0; padding: 7px 9px; }
+.wfa-ccard label { color: #ebe4d8; }
+.wfa-ccard .wfa-cname { font-weight: bold; font-size: 108%; }
+.wfa-ccard .wfa-csub { color: #c3cbca; font-size: 90%; }
+.wfa-ccard .wfa-cloc { color: #93a4a8; font-size: 84%; }
+.wfa-ccard { background-color: #162126; }
+list.wfa-clist row:hover .wfa-ccard { background-color: #1e2c32; }
+list.wfa-clist row:selected .wfa-ccard { background-color: #1b4452; }
+.wfa-panel { background-color: #162126; border-radius: 8px; padding: 11px 13px; }
+.wfa-panel label { color: #ebe4d8; }
+.wfa-panel .wfa-pdim { color: #93a4a8; font-size: 90%; }
+.wfa-panel .wfa-ptitle { color: #ebe4d8; font-weight: bold; font-size: 110%; }
+.wfa-panel .wfa-pnum { color: #ffffff; font-size: 22px; font-weight: bold; }
+.wfa-panel .wfa-psub { color: #ebe4d8; font-size: 95%; }
+.wfa-panel-hi { background-color: #17323c; }
+.wfa-chip { background-color: alpha(#e8a04c, 0.2); border-radius: 9px; padding: 0 7px; }
+.wfa-chip label { color: #f0b875; font-size: 85%; }
+.wfa-heading { font-weight: bold; font-size: 110%; margin-top: 6px; }
+tooltip.background.wfa-itemtip, .wfa-itemtip { background-color: #0b1215; }
+.wfa-itemtip box, .wfa-itemtip label { padding: 0; margin-top: 0; margin-bottom: 0; min-height: 0; }
+.wfa-itemtip label { color: #ffffff; text-shadow: none; }
+.wfa-bagflow flowboxchild { padding: 2px; min-width: 0; min-height: 0; }
 """
 
 
 def _class_css():
-    """Je Klasse eine Karte mit Farbverlauf und Leiste in der Klassenfarbe sowie ein Namens-Farbton."""
+    """Je Klasse eine schmale Leiste in der Klassenfarbe sowie der Farbton fuer den Namen."""
     out = []
     for cf, hexc in A.CLASS_COLORS.items():
-        r, g, b = (int(round(v * 255)) for v in _rgb(hexc))
-        out.append(".wfa-cc-%s { background-image: linear-gradient(to right, rgba(%d,%d,%d,0.38), rgba(%d,%d,%d,0.06) 82%%); "
-                   "border-left: 5px solid %s; }" % (cf, r, g, b, r, g, b, hexc))
-        out.append(".wfa-ccard .wfa-cn-%s { color: %s; }" % (cf, hexc))
+        out.append(".wfa-cc-%s { border-left-color: %s; }" % (cf, hexc))
+        out.append(".wfa-ccard .wfa-cn-%s, .wfa-charhead .wfa-cn-%s { color: %s; }" % (cf, cf, hexc))
     return "\n".join(out)
 
 
@@ -336,7 +345,7 @@ def slot_painter(slot, item):
     color = _rgb(A.QUALITY_COLORS.get(item.quality) if item else None, (0.35, 0.33, 0.3))
 
     def paint(cr, w, h, pix):
-        cr.set_source_rgb(0.08, 0.09, 0.11)
+        cr.set_source_rgb(*INK)
         cr.rectangle(0, 0, w, h)
         cr.fill()
         if item is None:
@@ -358,12 +367,102 @@ def slot_painter(slot, item):
     return paint
 
 
+def bag_painter(item):
+    """Feld in Tasche oder Bank: Symbol, Rahmen in Qualitätsfarbe, Anzahl unten rechts."""
+    base = slot_painter(0, item)
+
+    def paint(cr, w, h, pix):
+        base(cr, w, h, pix)
+        if item.quality <= 1:           # Gewöhnliches zurückhaltend, damit Seltenes auffällt
+            cr.set_source_rgb(0.29, 0.36, 0.39)
+            cr.set_line_width(2)
+            cr.rectangle(1, 1, w - 2, h - 2)
+            cr.stroke()
+        if item.count > 1:
+            text = str(item.count) if item.count < 10000 else "%dk" % (item.count // 1000)
+            cr.select_font_face("Sans", 0, 1)
+            cr.set_font_size(12)
+            ext = cr.text_extents(text)
+            x, y = w - ext.width - ext.x_bearing - 5, h - 6
+            cr.set_source_rgb(0, 0, 0)
+            for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1), (1, 1)):
+                cr.move_to(x + dx, y + dy)
+                cr.show_text(text)
+            cr.set_source_rgb(1, 1, 1)
+            cr.move_to(x, y)
+            cr.show_text(text)
+            cr.new_path()
+    paint.fallback = base.fallback
+    return paint
+
+
+TIP_COLORS = {"q": "#ffd100", "q0": "#9d9d9d", "q1": "#ffffff", "q2": "#1eff00", "q3": "#3d94ff", "q4": "#c069ff", "q5": "#ff8000",
+              "q6": "#e6cc80", "q7": "#00ccff", "q8": "#00ccff"}
+COINS = {"moneygold": "#ffd700", "moneysilver": "#c8ccd2", "moneycopper": "#d98a4b"}
+WORN = "#ffff98"
+
+
+def tip_rows(lines, name="", quality=1, worn=()):
+    """Tooltip-Zeilen von Wowhead -> [(Markup links, Markup rechts, eingerückt)]. Der Name kommt aus dem Spiel (Wowhead
+    kennt manche Namen nur auf Englisch); Setteile und Setboni richten sich nach der angelegten Ausrüstung."""
+    worn = set(worn)
+    parts = {x[2] for ln in lines for x in ln.get("l", ()) if ln.get("indent") and x[2]}
+    have = len(parts & worn)
+    out = []
+    for n, ln in enumerate(lines):
+        if n == 0 and name:
+            out.append(('<span foreground="%s" weight="bold" size="larger">%s</span>' % (
+                TIP_COLORS.get("q%d" % quality, "#ffffff"), X.esc(name)), "", False))
+            continue
+        plain = "".join(x[0] for x in ln.get("l", ()))
+        m = re.match(r"\s*\((\d+)\)", plain) if parts else None
+        active = bool(m) and have >= int(m.group(1))
+        side = []
+        for k in ("l", "r"):
+            buf = []
+            for text, cls, item in ln.get(k, ()):
+                if parts and not ln.get("indent"):
+                    text = re.sub(r"\(0/(\d+)\)", lambda g: "(%d/%s)" % (have, g.group(1)), text)
+                color = TIP_COLORS.get(cls, "#ffffff")
+                if cls in COINS:
+                    buf.append('%s<span foreground="%s">●</span>' % (X.esc(text), COINS[cls]))
+                    continue
+                if ln.get("indent") and item:
+                    color = WORN if item in worn else TIP_COLORS["q0"]
+                elif m:
+                    color = TIP_COLORS["q2"] if active else TIP_COLORS["q0"]
+                buf.append('<span foreground="%s">%s</span>' % (color, X.esc(text)))
+            side.append("".join(buf))
+        out.append((side[0], side[1], bool(ln.get("indent"))))
+    return out
+
+
+def tip_widget(rows, note=""):
+    box = _cls(Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1, margin=4), "wfa-itemtip")
+    for left, right, indent in rows:
+        row = Gtk.Box(spacing=24)
+        a = Gtk.Label(xalign=0, wrap=True, max_width_chars=46, margin_start=12 if indent else 0)
+        a.set_markup(left)
+        row.pack_start(a, True, True, 0)
+        if right:
+            b = Gtk.Label(xalign=1)
+            b.set_markup(right)
+            row.pack_end(b, False, False, 0)
+        box.pack_start(row, False, False, 0)
+    if note:
+        lab = Gtk.Label(xalign=0, wrap=True, max_width_chars=46, margin_top=4)
+        lab.set_markup('<span foreground="#93a4a8" size="smaller">%s</span>' % X.esc(note))
+        box.pack_start(lab, False, False, 0)
+    box.show_all()
+    return box
+
+
 def crest_painter(class_file, label):
     color = _rgb(A.CLASS_COLORS.get(class_file), (0.7, 0.65, 0.4))
 
     def paint(cr, w, h, pix):
         c = w / 2
-        cr.set_source_rgb(0.08, 0.09, 0.11)
+        cr.set_source_rgb(*INK)
         cr.arc(c, c, c - 2, 0, 2 * math.pi)
         cr.fill()
         if pix is not None:
@@ -391,18 +490,18 @@ def crest_painter(class_file, label):
 
 def prof_painter(name):
     def paint(cr, w, h, pix):
-        cr.set_source_rgb(0.08, 0.09, 0.11)
+        cr.set_source_rgb(*INK)
         cr.rectangle(0, 0, w, h)
         cr.fill()
         if pix is not None:
             _put_pixbuf(cr, pix, 2, 2, w - 4, h - 4)
         else:
             _letter(cr, (name or "?")[:1].upper(), w, h, (0.85, 0.72, 0.3), h * 0.5)
-        cr.set_source_rgb(0.79, 0.64, 0.15)
+        cr.set_source_rgb(*BRONZE)
         cr.set_line_width(2)
         cr.rectangle(1, 1, w - 2, h - 2)
         cr.stroke()
-    paint.fallback = ((0.79, 0.64, 0.15), (name or "?")[:1].upper())
+    paint.fallback = (BRONZE, (name or "?")[:1].upper())
     return paint
 
 
@@ -524,7 +623,7 @@ def kind_painter(kind):
             cr.fill()
             cr.rectangle(cx - r * 0.4, cy + r * 0.3, r * 0.8, r * 0.6)
             cr.fill()
-            cr.set_source_rgb(0.08, 0.09, 0.11)
+            cr.set_source_rgb(*INK)
             for dx in (-0.3, 0.3):
                 cr.arc(cx + r * dx, cy - r * 0.25, r * 0.2, 0, 2 * math.pi)
                 cr.fill()
@@ -549,18 +648,18 @@ def account_painter(w_unused=None):
 
     def draw(cr, w, h, pix):
         c = w / 2
-        cr.set_source_rgb(0.08, 0.09, 0.11)
+        cr.set_source_rgb(*INK)
         cr.arc(c, c, c - 2, 0, 2 * math.pi)
         cr.fill()
         cr.save()
         cr.translate(w * 0.11, h * 0.11)
         paint(cr, w * 0.78, h * 0.78, pix)
         cr.restore()
-        cr.set_source_rgb(0.79, 0.64, 0.15)
+        cr.set_source_rgb(*BRONZE)
         cr.set_line_width(3)
         cr.arc(c, c, c - 3, 0, 2 * math.pi)
         cr.stroke()
-    draw.fallback = ((0.79, 0.64, 0.15), "∑")
+    draw.fallback = (BRONZE, "∑")
     return draw
 
 
@@ -574,6 +673,24 @@ def circle_crop(pix, size):
     return sq.scale_simple(size, size, GdkPixbuf.InterpType.BILINEAR)
 
 
+def alpha_box(pix, limit=40):
+    """Ausschnitt mit dem sichtbaren Teil eines freigestellten Bildes; gesucht wird auf einer kleinen Kopie."""
+    w, h = pix.get_width(), pix.get_height()
+    if not pix.get_has_alpha() or w < 8 or h < 8:
+        return pix
+    k = max(1, max(w, h) // 200)
+    small = pix.scale_simple(max(1, w // k), max(1, h // k), GdkPixbuf.InterpType.BILINEAR)
+    sw, sh, stride, data = small.get_width(), small.get_height(), small.get_rowstride(), small.get_pixels()
+    rows = [y for y in range(sh) if any(a > limit for a in data[y * stride + 3:y * stride + sw * 4:4])]
+    cols = [x for x in range(sw) if any(data[y * stride + x * 4 + 3] > limit for y in rows)]
+    if not rows or not cols:
+        return pix
+    fx, fy = w / sw, h / sh
+    x0, y0 = max(0, int((cols[0] - 1) * fx)), max(0, int((rows[0] - 1) * fy))
+    x1, y1 = min(w, int((cols[-1] + 2) * fx)), min(h, int((rows[-1] + 2) * fy))
+    return pix.new_subpixbuf(x0, y0, x1 - x0, y1 - y0)
+
+
 def _round_rect(cr, x, y, w, h, r):
     cr.new_sub_path()
     cr.arc(x + w - r, y + r, r, -math.pi / 2, 0)
@@ -584,15 +701,19 @@ def _round_rect(cr, x, y, w, h, r):
 
 
 class _Hero(Gtk.Box):
-    """Rahmen mit Heldenbild als Hintergrund (Zuschnitt „cover“, Mitte, abgedunkelt) oder einem gezeichneten
-    Verlauf in Klassenfarbe. Das auf die Fenstergröße skalierte Bild wird nur bei neuer Größe neu berechnet."""
+    """Bühne hinter den Ausrüstungsplätzen. Drei Fälle: eigenes Heldenbild (Zuschnitt „cover“), Charakter aus dem Arsenal
+    vor der Landschaft seines Volkes, oder ein gezeichneter Verlauf in Klassenfarbe. Die auf die Fenstergröße
+    skalierte Fläche wird nur bei neuer Größe neu berechnet."""
 
     def __init__(self, **kw):
         super().__init__(**kw)
-        self.pix = None
+        self.pix = None             # eigenes Heldenbild
+        self.figure = None          # freigestellter Charakter
+        self.back = None            # Landschaft dazu
         self.color = (0.6, 0.55, 0.4)
         self.letter = "?"
-        self.inner = None           # Widget, dessen Spalten abgedunkelt werden (Ausrüstungsplätze)
+        self.inner = None
+        self.foot = 70              # Pixel unten für die Waffenplätze
         self.cache = (None, None)   # ((Breite, Höhe), Oberfläche)
         self.timer = 0
         self.ready = False
@@ -603,23 +724,62 @@ class _Hero(Gtk.Box):
         self.cache = (None, None)
         self.queue_draw()
 
+    def set_scene(self, figure, back):
+        self.figure, self.back = figure, back
+        self.cache = (None, None)
+        self.queue_draw()
+
     def set_class(self, class_file, letter):
         self.color = _rgb(A.CLASS_COLORS.get(class_file), (0.6, 0.55, 0.4))
         self.letter = (letter or "?")[:1].upper()
+        self.cache = (None, None)
         self.queue_draw()
 
+    def paint_gradient(self, cr, w, h):
+        r, g, b = self.color
+        grad = cairo.LinearGradient(0, 0, 0, h)
+        grad.add_color_stop_rgb(0, 0.06 + r * 0.16, 0.09 + g * 0.16, 0.11 + b * 0.16)
+        grad.add_color_stop_rgb(1, *INK)
+        cr.set_source(grad)
+        cr.paint()
+
     def build_cover(self, w, h):
-        pw, ph = self.pix.get_width(), self.pix.get_height()
-        k = max(w / pw, h / ph)
-        nw, nh = max(w, int(pw * k + 0.5)), max(h, int(ph * k + 0.5))
-        big = self.pix.scale_simple(nw, nh, GdkPixbuf.InterpType.BILINEAR)
-        crop = big.new_subpixbuf((nw - w) // 2, int((nh - h) * 0.35), w, h)
         surf = cairo.ImageSurface(cairo.FORMAT_RGB24, w, h)
         cr = cairo.Context(surf)
-        Gdk.cairo_set_source_pixbuf(cr, crop, 0, 0)
-        cr.paint()
+        base = self.pix or self.back
+        if base is None:
+            self.paint_gradient(cr, w, h)
+        else:
+            pw, ph = base.get_width(), base.get_height()
+            k = max(w / pw, h / ph)
+            nw, nh = max(w, int(pw * k + 0.5)), max(h, int(ph * k + 0.5))
+            big = base.scale_simple(nw, nh, GdkPixbuf.InterpType.BILINEAR)
+            crop = big.new_subpixbuf((nw - w) // 2, int((nh - h) * (0.35 if self.pix else 0.45)), w, h)
+            Gdk.cairo_set_source_pixbuf(cr, crop, 0, 0)
+            cr.paint()
+        if self.pix is None and self.figure is not None:
+            self.paint_figure(cr, w, h)
         self.cache = ((w, h), surf)
         return surf
+
+    def paint_figure(self, cr, w, h):
+        fw, fh = self.figure.get_width(), self.figure.get_height()
+        room = max(60, h - self.foot - 18)
+        k = min(room / fh, max(120, w - 470) / fw)
+        nw, nh = max(1, int(fw * k)), max(1, int(fh * k))
+        x, ground = (w - nw) / 2, h - self.foot
+        cr.save()                                       # weicher Schatten unter den Füßen
+        cr.translate(w / 2, ground - 4)
+        cr.scale(max(40, nw * 0.42), 15)
+        shade = cairo.RadialGradient(0, 0, 0, 0, 0, 1)
+        shade.add_color_stop_rgba(0, 0, 0, 0, 0.6)
+        shade.add_color_stop_rgba(1, 0, 0, 0, 0.0)
+        cr.set_source(shade)
+        cr.arc(0, 0, 1, 0, 2 * math.pi)
+        cr.fill()
+        cr.restore()
+        Gdk.cairo_set_source_pixbuf(cr, self.figure.scale_simple(nw, nh, GdkPixbuf.InterpType.BILINEAR), x, ground - nh)
+        cr.paint()
 
     def cover(self, w, h, now=False):
         """Zugeschnittene Fläche; bei neuer Größe (Fenster wird gezogen) erst nach kurzer Ruhe neu berechnet,
@@ -647,48 +807,28 @@ class _Hero(Gtk.Box):
         _round_rect(cr, 0.5, 0.5, w - 1, h - 1, 6)
         cr.clip_preserve()
         r, g, b = self.color
-        if self.pix is not None:
+        if self.pix is not None or self.figure is not None:
             cr.set_source_surface(self.cover(w, h), 0, 0)
             cr.paint()
         else:
-            grad = cairo.LinearGradient(0, 0, 0, h)
-            grad.add_color_stop_rgb(0, 0.07 + r * 0.22, 0.07 + g * 0.22, 0.09 + b * 0.22)
-            grad.add_color_stop_rgb(1, 0.05, 0.055, 0.07)
-            cr.set_source(grad)
-            cr.paint()
-            glow = cairo.RadialGradient(w / 2, h * 0.38, 0, w / 2, h * 0.38, min(w, h) * 0.55)    # Leuchten in Klassenfarbe
-            glow.add_color_stop_rgba(0, r, g, b, 0.26)
-            glow.add_color_stop_rgba(1, r, g, b, 0.0)
-            cr.set_source(glow)
-            cr.paint()
+            self.paint_gradient(cr, w, h)
             cr.set_source_rgba(r, g, b, 0.10)      # Wappen-Wasserzeichen: Ring und Anfangsbuchstabe
             cr.set_line_width(max(3.0, min(w, h) * 0.02))
-            cr.arc(w / 2, h * 0.38, min(w, h) * 0.34, 0, 2 * math.pi)
+            cr.arc(w / 2, h * 0.42, min(w, h) * 0.3, 0, 2 * math.pi)
             cr.stroke()
-            _letter(cr, self.letter, w, h * 0.76, (r * 0.5, g * 0.5, b * 0.5), min(w, h) * 0.5)
-        # Abdunkeln: außen (Ausrüstungsplätze) stark, in der Mitte leicht, unten für den Text
-        x0, x1 = 0.0, float(w)
-        if self.inner is not None and self.inner.get_allocated_width() > 1:
-            al = self.inner.get_allocation()
-            x0, x1 = float(al.x), float(al.x + al.width)
-        span = max(1.0, x1 - x0)
+        # Abdunkeln: außen für die Namen der Ausrüstung, unten für die Waffen; die Mitte bleibt frei
+        edge = min(0.42, 300.0 / w)
         side = cairo.LinearGradient(0, 0, w, 0)
-        for pos, a in ((0, 0.82), (x0 / w, 0.82), ((x0 + span * 0.3) / w, 0.74), ((x0 + span * 0.42) / w, 0.12),
-                       ((x0 + span * 0.58) / w, 0.12), ((x0 + span * 0.7) / w, 0.74), (x1 / w, 0.82), (1, 0.82)):
-            side.add_color_stop_rgba(min(1.0, max(0.0, pos)), 0.05, 0.055, 0.07, a)
+        for pos, a in ((0, 0.86), (edge * 0.55, 0.62), (edge, 0.0), (1 - edge, 0.0), (1 - edge * 0.55, 0.62), (1, 0.86)):
+            side.add_color_stop_rgba(pos, INK[0], INK[1], INK[2], a)
         cr.set_source(side)
         cr.paint()
-        if self.pix is not None:
-            bot = cairo.LinearGradient(0, h * 0.45, 0, h)
-            bot.add_color_stop_rgba(0, 0.05, 0.055, 0.07, 0.0)
-            bot.add_color_stop_rgba(1, 0.05, 0.055, 0.07, 0.78)
-            cr.set_source(bot)
-            cr.paint()
+        bot = cairo.LinearGradient(0, h - self.foot * 1.7, 0, h)
+        bot.add_color_stop_rgba(0, INK[0], INK[1], INK[2], 0.0)
+        bot.add_color_stop_rgba(1, INK[0], INK[1], INK[2], 0.9)
+        cr.set_source(bot)
+        cr.paint()
         cr.restore()
-        _round_rect(cr, 0.5, 0.5, w - 1, h - 1, 6)
-        cr.set_source_rgb(0.35, 0.29, 0.13)
-        cr.set_line_width(1)
-        cr.stroke()
         return False
 
 
@@ -790,6 +930,9 @@ class _PlainHero(Gtk.Box):
     def set_pixbuf(self, pix):
         pass
 
+    def set_scene(self, figure, back):
+        pass
+
     def set_class(self, class_file, letter):
         pass
 
@@ -836,6 +979,13 @@ class ArsenalView(Gtk.Box):
         self.heroes = {}         # Charakterschlüssel -> (Stand der Datei, Pixbuf), höchstens drei gemerkt
         self.hver = {}           # Charakterschlüssel -> Zähler; veraltete Worker-Ergebnisse werden verworfen
         self.portrait_hint = ""
+        self.banks = []          # Kontobanken (meist eine)
+        self.looks = {}          # Charakterschlüssel -> Stand aus dem Online-Arsenal
+        self.scenes = {}         # Charakterschlüssel -> (Stand, Figur, Landschaft), höchstens drei gemerkt
+        self.tips = {}           # (Nummer, Verzauberung, Bonus) -> Tooltip von Wowhead oder None (nicht zu holen)
+        self.tip_wait = set()
+        self.look_run = 0
+        self.inv_for = None      # Charakter, für den der Reiter Inventar gefüllt ist
         self.cancel = threading.Event()
 
         def gone(*_a):
@@ -849,6 +999,10 @@ class ArsenalView(Gtk.Box):
         self.status = _cls(Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END), "wfa-dim")
         row.pack_start(self.spinner, False, False, 0)
         row.pack_start(self.status, True, True, 0)
+        row.show_all()
+        row.set_no_show_all(True)
+        row.hide()
+        self.status_row = row           # nur während der Arbeit sichtbar
         self.pack_start(row, False, False, 0)
         self.empty = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=12, no_show_all=True)
         self.empty_text = Gtk.Label(xalign=0, yalign=0, wrap=True, max_width_chars=80)
@@ -877,12 +1031,14 @@ class ArsenalView(Gtk.Box):
         self.body.set_sensitive(False)
         self.spinner.start()
         self.status.set_text(text)
+        self.status_row.show()
 
         def done(res, err):
             self.busy = False
             if self.alive:
                 self.spinner.stop()
                 self.status.set_text("")
+                self.status_row.hide()
                 self.body.set_sensitive(True)
             cb(res, err)
         G.run_in_thread(fn, done)
@@ -930,8 +1086,8 @@ class ArsenalView(Gtk.Box):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self.banner = _cls(Gtk.Box(spacing=8, no_show_all=True), "wfa-note")
         lab = Gtk.Label(xalign=0, wrap=True, max_width_chars=70, label=_(
-            "Symbole von Wowhead laden? Dann sieht das Charakterfenster aus wie im Spiel. Gesendet werden nur die "
-            "Nummern der Gegenstände. Nichts davon ist im Manager enthalten."))
+            "Symbole und Tooltips von Wowhead laden? Dann siehst du beim Überfahren der Ausrüstung alle Werte wie im "
+            "Spiel. Gesendet werden nur die Nummern der Gegenstände."))
         self.banner.pack_start(lab, True, True, 0)
         self.button(self.banner, _("Laden"), lambda: self.set_icons(True), suggested=True)
         self.button(self.banner, _("Nein danke"), lambda: self.set_icons(False))
@@ -943,10 +1099,11 @@ class ArsenalView(Gtk.Box):
         self.tabs = _cls(Gtk.StackSwitcher(stack=self.stack, halign=Gtk.Align.CENTER), "wfa-tabs")
         one.pack_start(self.tabs, False, False, 0)
         self.stack.add_titled(self.build_doll(), "char", _("Charakter"))
+        self.stack.add_titled(self.build_inventory(), "bags", _("Inventar"))
         self.stack.add_titled(self.build_stats(), "stats", _("Statistik"))
         self.stack.add_titled(self.build_profs(), "profs", _("Berufe"))
         self.stack.add_titled(self.build_addons(), "addons", _("Addons"))
-        self.stack.connect("notify::visible-child-name", lambda *_a: self.update_footer())
+        self.stack.connect("notify::visible-child-name", lambda *_a: self.on_tab())
         one.pack_start(self.stack, True, True, 0)
         self.detail.add_named(one, "one")
         self.detail.add_named(self.build_account(), "account")
@@ -954,28 +1111,38 @@ class ArsenalView(Gtk.Box):
         return box
 
     def build_doll(self):
-        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.head = _cls(Gtk.Box(spacing=28), "wfa-charhead")
+        page.pack_start(self.head, False, False, 0)
         sw = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.AUTOMATIC, vexpand=True, hexpand=True)
         sw.set_shadow_type(Gtk.ShadowType.NONE)
-        self.doll = Gtk.Grid(column_spacing=14, row_spacing=5, margin=10, halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
+        self.doll = Gtk.Grid(column_spacing=12, row_spacing=5, margin=12)
         self.hero = Hero(orientation=Gtk.Orientation.VERTICAL)
         self.hero.inner = self.doll
-        _cls(self.hero, "wfa-doll", "wfa-hero")
+        _cls(self.hero, "wfa-stage")
         self.hero.pack_start(self.doll, True, True, 0)
         sw.add(self.hero)
         page.pack_start(sw, True, True, 0)
-        bar = Gtk.Box(spacing=8)
-        self.portrait_btns = []
-        for text, fn, need in ((_("Heldenbild wählen …"), self.on_pick_portrait, "set_portrait"),
-                               (_("Aus WoW-Screenshot übernehmen"), self.on_import_portrait, "import_portrait"),
-                               (_("Bild entfernen"), self.on_clear_portrait, "clear_portrait")):
-            if hasattr(A, need):
-                self.portrait_btns.append(self.button(bar, text, fn))
-        self.portrait_note = _dim()
-        self.portrait_note.set_valign(Gtk.Align.CENTER)
-        self.portrait_note.set_yalign(0.5)
-        bar.pack_start(self.portrait_note, True, True, 4)
-        page.pack_start(bar, False, False, 0)
+        return page
+
+    def build_inventory(self):
+        """Reiter Inventar: Taschen, Bank und Kontobank als Felder wie im Spiel, darüber die Suche."""
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.store_stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.NONE, hexpand=True, vexpand=True)
+        row = Gtk.Box(spacing=8)
+        row.pack_start(Gtk.StackSwitcher(stack=self.store_stack), False, False, 0)
+        self.bag_search = Gtk.SearchEntry(placeholder_text=_("Gegenstand suchen …"), width_chars=24, valign=Gtk.Align.CENTER)
+        self.bag_search.connect("search-changed", lambda *_a: self.filter_bags())
+        row.pack_end(self.bag_search, False, False, 0)
+        page.pack_start(row, False, False, 0)
+        self.store_boxes, self.flows = {}, {}
+        for key, title in STORES:
+            sw = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True, hexpand=True)
+            sw.set_shadow_type(Gtk.ShadowType.NONE)
+            box = self.store_boxes[key] = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=4)
+            sw.add(box)
+            self.store_stack.add_titled(sw, key, _(title))
+        page.pack_start(self.store_stack, True, True, 0)
         return page
 
     def build_profs(self):
@@ -1023,10 +1190,34 @@ class ArsenalView(Gtk.Box):
         """Feste Fußleiste: die Knöpfe sind immer sichtbar, auch bei kleinem Fenster."""
         self.footer = Gtk.Box(spacing=8, no_show_all=True)
         self.armory_btn = self.button(self.footer, _("Im Arsenal öffnen"), self.on_armory)
-        self.icons_check = Gtk.CheckButton(label=_("Symbole von Wowhead laden"))
-        self.icons_check.set_tooltip_text(_("Lädt kleine Bilder aus dem Internet und merkt sie sich auf diesem Rechner."))
+        self.look_btn = Gtk.MenuButton(label=_("Bild und Symbole"), direction=Gtk.ArrowType.UP)
+        pop = Gtk.Popover()
+        col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin=12)
+        self.look_check = Gtk.CheckButton(label=_("Charakterbild aus dem Online-Arsenal"))
+        self.look_check.set_tooltip_text(_("Lädt das Bild von Blizzards öffentlicher Arsenal-Seite. Gesendet werden nur "
+                                           "Region und Charaktername."))
+        self.look_check.connect("toggled", lambda b: self.set_armory(b.get_active()) if not self.syncing else None)
+        self.icons_check = Gtk.CheckButton(label=_("Symbole und Tooltips von Wowhead"))
+        self.icons_check.set_tooltip_text(_("Lädt Symbole und Gegenstandswerte aus dem Internet und merkt sie sich auf diesem Rechner."))
         self.icons_check.connect("toggled", lambda b: self.set_icons(b.get_active()) if not self.syncing else None)
-        self.footer.pack_start(self.icons_check, False, False, 12)
+        col.pack_start(self.look_check, False, False, 0)
+        col.pack_start(self.icons_check, False, False, 0)
+        col.pack_start(Gtk.Separator(), False, False, 4)
+        for text, fn in ((_("Eigenes Bild wählen …"), self.on_pick_portrait),
+                         (_("Aus WoW-Screenshot übernehmen"), self.on_import_portrait),
+                         (_("Eigenes Bild entfernen"), self.on_clear_portrait)):
+            b = self.button(col, text, lambda fn=fn: (pop.popdown(), fn()))
+            _cls(b, "wfa-flat")
+            if fn == self.on_clear_portrait:
+                self.clear_btn = b
+        col.show_all()
+        pop.add(col)
+        self.look_btn.set_popover(pop)
+        self.footer.pack_start(self.look_btn, False, False, 0)
+        self.portrait_note = _dim()
+        self.portrait_note.set_valign(Gtk.Align.CENTER)
+        self.portrait_note.set_yalign(0.5)
+        self.footer.pack_start(self.portrait_note, True, True, 4)
         self.install_btn = Gtk.Button(label=_("Ausgewählte installieren"))
         self.install_btn.get_style_context().add_class("suggested-action")
         self.install_btn.connect("clicked", lambda *_a: self.on_install())
@@ -1035,10 +1226,17 @@ class ArsenalView(Gtk.Box):
         self.syncing = False
 
     def update_footer(self):
-        """Der Installieren-Knopf gehört nur zum Reiter Addons, der Arsenal-Link nur zu einem Charakter."""
+        """Der Installieren-Knopf gehört nur zum Reiter Addons, Arsenal-Link und Bild nur zu einem Charakter."""
         one = not self.account
         self.armory_btn.set_visible(one and bool(getattr(self, "url", None)))
+        self.look_btn.set_visible(one)
+        self.clear_btn.set_sensitive(one and self.cur is not None and self.cur.key in self.portraits)
         self.install_btn.set_visible(one and self.stack.get_visible_child_name() == "addons")
+
+    def on_tab(self):
+        self.update_footer()
+        if self.stack.get_visible_child_name() == "bags" and self.cur is not None and self.inv_for != self.cur.key:
+            self.fill_inventory(self.cur)
 
     # -- Daten
     def data_sig(self):
@@ -1060,8 +1258,12 @@ class ArsenalView(Gtk.Box):
         sig = self.data_sig()
 
         def read():
-            chars = A.characters(wtf) if wtf else []
-            return chars, self.scan_portraits(chars, wtf)
+            db = C.read_db(wtf) if wtf else None
+            chars = A.characters(db if db is not None else wtf) if wtf else []
+            banks = A.account_banks(db) if db is not None else []
+            paths, crests = self.scan_portraits(chars, wtf)
+            looks = self.scan_looks(chars, crests)
+            return chars, (paths, crests), banks, looks
 
         def done(res, err):
             if not self.alive:
@@ -1072,10 +1274,12 @@ class ArsenalView(Gtk.Box):
                 self.fail(err)
             else:
                 self.portraits, self.crests = res[1]
+                self.banks, self.looks = res[2], res[3]
                 for k in list(self.heroes):
                     if self.hero_pix(k) is None:      # Bild hat sich geändert: laufende Worker verwerfen
                         self.hver[k] = self.hver.get(k, 0) + 1
                 self.show(res[0])
+                self.refresh_looks()
         self.work(read, done, _("Lese Spieldaten …"))
 
     def reload_if_changed(self):
@@ -1114,6 +1318,120 @@ class ArsenalView(Gtk.Box):
                 continue
         return paths, crests
 
+    # -- Online-Arsenal (Charakterbild)
+    def scan_looks(self, chars, crests):
+        """Im Worker, ohne Netz: gemerkte Arsenal-Bilder; ergänzt runde Bildchen für Charaktere ohne eigenes Bild."""
+        if not A.armory_images(self.mgr):
+            return {}
+        looks, reg = {}, A.region(self.mgr)
+        for c in chars:
+            look = R.cached(self.cache_dir(), A.armory_url(c, reg))
+            if look is not None:
+                looks[c.key] = look
+                self.look_crest(c.key, look, crests)
+        return looks
+
+    @staticmethod
+    def look_crest(key, look, crests):
+        if key in crests or look.avatar is None:
+            return
+        try:
+            crests[key] = GdkPixbuf.Pixbuf.new_from_file_at_size(str(look.avatar), 128, 128)
+        except GLib.Error:
+            pass
+
+    def refresh_looks(self, force=False):
+        """Holt fällige Charakterbilder nacheinander im Hintergrund; der gezeigte Charakter kommt zuerst."""
+        if not A.armory_images(self.mgr):
+            return
+        self.look_run += 1
+        run_id, cache, reg = self.look_run, self.cache_dir(), A.region(self.mgr)
+        order = sorted(self.chars, key=lambda c: c is not self.cur)
+        todo = [(c.key, A.armory_url(c, reg), c.last) for c in order]
+        todo = [t for t in todo if t[1] and (force or R.due(self.looks.get(t[0]), t[2]))]
+        if not todo:
+            return
+
+        def run():
+            for key, url, last in todo:
+                if self.cancel.is_set() or run_id != self.look_run:
+                    return
+                try:
+                    look = R.fetch(cache, url, last, force)
+                except Exception:  # noqa: BLE001 - das Bild ist Beiwerk, nie ein Grund für einen Absturz
+                    look = None
+                if look is not None:
+                    crests = {}
+                    self.look_crest(key, look, crests)
+                    GLib.idle_add(self.apply_look, run_id, key, look, crests.get(key))
+        threading.Thread(target=run, daemon=True).start()
+
+    def apply_look(self, run_id, key, look, crest):
+        if not self.alive or run_id != self.look_run:
+            return False
+        self.looks[key] = look
+        if crest is not None and key not in self.portraits:
+            self.crests[key] = crest
+            self.apply_crests()
+        if self.cur is not None and self.cur.key == key:
+            self.load_hero(self.cur)
+            self.start_icons(self.cur)       # Verzauberungen und Zufallswerte können neu sein
+        return False
+
+    def load_scene(self, c):
+        """Figur und Landschaft im Hintergrund laden und zuschneiden, danach zeigen."""
+        look = self.looks.get(c.key)
+        if look is None or look.figure is None:
+            self.hero.set_scene(None, None)
+            self.refresh_center()
+            return
+        sig = (self.psig(look.figure), str(look.backdrop))
+        got = self.scenes.get(c.key)
+        if got is not None and got[0] == sig:
+            self.hero.set_scene(got[1], got[2])
+            self.refresh_center()
+            return
+        self.hero.set_scene(None, None)
+        gen = self.gen
+
+        def run():
+            fig = back = None
+            try:
+                fig = alpha_box(GdkPixbuf.Pixbuf.new_from_file(str(look.figure)))
+                if look.backdrop is not None:
+                    back = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(look.backdrop), 1600, 1240, True)
+            except (GLib.Error, OSError, ValueError):
+                pass
+            GLib.idle_add(self.apply_scene, gen, c.key, sig, fig, back)
+        threading.Thread(target=run, daemon=True).start()
+
+    def apply_scene(self, gen, key, sig, fig, back):
+        if not self.alive or fig is None:
+            return False
+        while len(self.scenes) >= 3:
+            self.scenes.pop(next(iter(self.scenes)))
+        self.scenes[key] = (sig, fig, back)
+        if gen == self.gen and self.cur is not None and self.cur.key == key and key not in self.portraits:
+            self.hero.set_scene(fig, back)
+            self.refresh_center()
+        return False
+
+    def set_armory(self, on):
+        try:
+            A.save_settings(self.mgr, armory=bool(on))
+        except OSError:
+            pass
+        self.look_run += 1
+        if not on:
+            for k in self.looks:
+                if k not in self.portraits:
+                    self.crests.pop(k, None)
+            self.looks = {}
+            self.apply_crests()
+        if self.cur is not None:
+            self.show_char(self.cur)
+        self.refresh_looks()
+
     @staticmethod
     def psig(path):
         """Stand einer Bilddatei (Pfad, Änderungszeit, Größe); ändert sich, wenn ein neues Bild übernommen wurde."""
@@ -1136,6 +1454,7 @@ class ArsenalView(Gtk.Box):
         path = self.portraits.get(c.key)
         if path is None:
             self.hero.set_pixbuf(None)
+            self.load_scene(c)
             return
         cached = self.hero_pix(c.key)
         if cached is not None:
@@ -1170,13 +1489,11 @@ class ArsenalView(Gtk.Box):
                 t.set_pixbuf(self.crests.get(c.key))
 
     def refresh_center(self):
-        """Mit Heldenbild rückt der Textblock nach unten und das große Wappen entfällt."""
+        """Das große gezeichnete Wappen steht nur da, solange es kein Bild gibt."""
         crest = self.tiles.get(("crest",))
-        have = self.cur is not None and self.hero_pix(self.cur.key) is not None
         if crest is not None:
-            crest.set_visible(not have)
-        if self.center is not None:
-            self.center.set_valign(Gtk.Align.END if have else Gtk.Align.CENTER)
+            crest.set_visible(self.hero_pix(self.cur.key) is None and getattr(self.hero, "figure", None) is None
+                              if self.cur is not None else True)
 
     def after_portrait_change(self, key):
         """Nach Wählen/Übernehmen/Entfernen: Bild neu bestimmen und Karte, Wappen und Hintergrund auffrischen."""
@@ -1198,6 +1515,8 @@ class ArsenalView(Gtk.Box):
             if not err:
                 self.portraits.update(res[0])
                 self.crests.update(res[1])
+            if key in self.looks:
+                self.look_crest(key, self.looks[key], self.crests)
             self.apply_crests()
             if self.cur is not None and self.cur.key == key:
                 self.show_char(self.cur)
@@ -1301,6 +1620,8 @@ class ArsenalView(Gtk.Box):
             self.crests.pop(c.key, None)
             self.heroes.pop(c.key, None)
             self.hver[c.key] = self.hver.get(c.key, 0) + 1
+            if c.key in self.looks:
+                self.look_crest(c.key, self.looks[c.key], self.crests)
             self.apply_crests()
             self.show_char(c)
         self.work(lambda: A.clear_portrait(cache, c.key), done, _("Bild wird entfernt …"))
@@ -1320,7 +1641,7 @@ class ArsenalView(Gtk.Box):
             self.listbox.select_row(self.rows[ACCOUNT_KEY])
 
     def show_tab(self, name):
-        if name in ("char", "stats", "profs", "addons"):
+        if name in ("char", "bags", "stats", "profs", "addons"):
             self.stack.set_visible_child_name(name)
 
     def show(self, chars):
@@ -1411,7 +1732,11 @@ class ArsenalView(Gtk.Box):
         self.url = A.armory_url(c, A.region(self.mgr))
         self.recs = A.recommend(c, A.installed_keys(self.mgr))
         self.hero.set_class(c.class_file, c.class_label or c.name)
+        self.fill_head(c)
         self.fill_doll(c)
+        self.inv_for = None
+        if self.stack.get_visible_child_name() == "bags":
+            self.fill_inventory(c)
         self.fill_professions(c)
         self.fill_recs(c)
         self.fill_stats(c)
@@ -1440,18 +1765,14 @@ class ArsenalView(Gtk.Box):
             tile.set_tooltip_text(slot_name + " – " + _("leer"))
             txt.pack_start(name, False, False, 0)
         else:
-            q = A.QUALITY_COLORS.get(item.quality, "#ffffff")
-            name = Gtk.Label(xalign=xa, ellipsize=Pango.EllipsizeMode.END, width_chars=14, max_width_chars=14)
+            q = TIP_COLORS.get("q%d" % item.quality, "#ffffff")       # heller als der Rahmen, damit Blau lesbar bleibt
+            name = Gtk.Label(xalign=xa, ellipsize=Pango.EllipsizeMode.END, max_width_chars=24)
             name.set_markup('<span foreground="%s">%s</span>' % (q, X.esc(item.name or "?")))
             txt.pack_start(name, False, False, 0)
             sub = Gtk.Label(xalign=xa, ellipsize=Pango.EllipsizeMode.END, max_width_chars=20)
             _cls(sub, "wfa-doll-dim")
             sub.set_text(_("Gegenstandsstufe {n}").format(n=item.ilvl) if item.ilvl else slot_name)
             txt.pack_start(sub, False, False, 0)
-            tile.set_tooltip_markup('<span foreground="%s"><b>%s</b></span>\n%s\n%s\n%s' % (
-                q, X.esc(item.name or "?"),
-                X.esc(_("Gegenstandsstufe {n}").format(n=item.ilvl)) if item.ilvl else "",
-                X.esc(_(A.QUALITY_NAMES.get(item.quality, ""))), X.esc(slot_name)))
         row = Gtk.Box(spacing=8)
         if right:
             row.pack_start(txt, True, True, 0)
@@ -1459,7 +1780,175 @@ class ArsenalView(Gtk.Box):
         else:
             row.pack_start(tile, False, False, 0)
             row.pack_start(txt, True, True, 0)
+        if item is not None:
+            self.add_tip(row, item)
         return row
+
+    # -- Tooltips der Gegenstände
+    def extras(self, item):
+        """Verzauberung und Bonusnummern: vom Begleit-Addon (ab 1.3.0), sonst aus dem Online-Arsenal."""
+        if item.icon or item.ench or item.bonus or self.cur is None or self.cur.key not in self.looks:
+            return item.ench, item.bonus
+        g = self.looks[self.cur.key].gear.get(str(item.item_id)) or {}
+        ench, bonus = g.get("ench"), g.get("bonus")
+        return ench if isinstance(ench, int) else 0, bonus if isinstance(bonus, str) else ""
+
+    def add_tip(self, widget, item):
+        widget.set_has_tooltip(True)
+        widget.connect("query-tooltip", self.on_item_tip, item)
+
+    def item_tip(self, item):
+        """Tooltip aus Speicher oder Cache; fehlt er, wird er geholt (Rückgabe dann None)."""
+        key = (item.item_id, *self.extras(item))
+        if key not in self.tips:
+            got = I.cached_tooltip(self.cache_dir(), *key, current())
+            if got is None:
+                return key, None
+            self.tips[key] = got
+        return key, self.tips[key]
+
+    def on_item_tip(self, widget, _x, _y, _kb, tooltip, item):
+        key, tip = self.item_tip(item)
+        note = ""
+        if tip is None and self.icons_on() and item.item_id and key not in self.tips:
+            note = _("Werte werden geladen …")
+            if key not in self.tip_wait:
+                self.tip_wait.add(key)
+                self.fetch_tip(widget, key)
+        tooltip.set_custom(tip_widget(self.tip_lines(item, tip), note))
+        return True
+
+    def tip_lines(self, item, tip):
+        if tip is not None:
+            worn = [g.item_id for g in self.cur.gear] if self.cur is not None else ()
+            rows = tip_rows(tip["lines"], item.name, item.quality, worn)
+        else:
+            rows = [('<span foreground="%s" weight="bold" size="larger">%s</span>' % (
+                TIP_COLORS.get("q%d" % item.quality, "#ffffff"), X.esc(item.name or "?")), "", False)]
+            if item.ilvl:
+                rows.append(('<span foreground="#ffd100">%s</span>' % X.esc(_("Gegenstandsstufe {n}").format(n=item.ilvl)), "", False))
+            rows.append((X.esc(_(A.QUALITY_NAMES.get(item.quality, ""))) if item.quality in A.QUALITY_NAMES else "",
+                         X.esc(_(item.slot_name)) if isinstance(item, A.GearItem) else "", False))
+        if getattr(item, "count", 1) > 1:
+            rows.append((X.esc(_("Anzahl: {n}").format(n=fmt_num(item.count))), "", False))
+        return rows
+
+    def fetch_tip(self, widget, key):
+        cache, lang = self.cache_dir(), current()
+
+        def run():
+            try:
+                got = I.tooltip(cache, *key, lang, True)
+            except Exception:  # noqa: BLE001 - ohne Werte bleibt der einfache Tooltip
+                got = None
+            GLib.idle_add(done, got)
+
+        def done(got):
+            self.tip_wait.discard(key)
+            self.tips[key] = got            # None: in dieser Sitzung nicht noch einmal versuchen
+            if self.alive and widget.get_mapped():
+                widget.trigger_tooltip_query()
+            return False
+        threading.Thread(target=run, daemon=True).start()
+
+    # -- Kopfzeile des Charakters
+    def fill_head(self, c):
+        self.clear(self.head)
+        left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1, valign=Gtk.Align.CENTER)
+        name = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END, label=c.display_name)
+        _cls(name, "wfa-hname", *(("wfa-cn-" + c.class_file,) if c.class_file in A.CLASS_COLORS else ()))
+        left.pack_start(name, False, False, 0)
+        bits = [b for b in (c.race, c.class_label) if b]
+        line = _("Stufe {level}").format(level=c.level) + (" " + " ".join(bits) if bits else "")
+        role = _(A.ROLE_TEXT[c.role]) if c.role in A.ROLE_TEXT else ""
+        if c.spec_label:
+            line += " – " + c.spec_label + (" (%s)" % role if role else "")
+        if c.guild:
+            line += "  <%s>" % c.guild
+        left.pack_start(Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END, label=line), False, False, 0)
+        seen = " · ".join(t for t in (c.zone, _("Zuletzt gespielt: {when}").format(when=fmt_day(c.last)) if c.last else "") if t)
+        if seen:
+            left.pack_start(_cls(Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END, label=seen), "wfa-hdim"), False, False, 0)
+        self.head.pack_start(left, True, True, 0)
+        facts = []
+        if c.achievement_points:
+            facts.append((_("Erfolgspunkte"), X.esc(fmt_num(c.achievement_points)), ""))
+        if c.ilvl:
+            facts.append((_("Gegenstandsstufe"), f"{c.ilvl:.0f}", _("max. {ilvl}").format(ilvl=f"{c.ilvl_max:.0f}")
+                          if c.ilvl_max and round(c.ilvl_max) != round(c.ilvl) else ""))
+        if c.money:
+            big, small = money_big(c.money)
+            facts.append((_("Gold"), big, small))
+        for title, big, small in facts:
+            col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0, valign=Gtk.Align.CENTER)
+            col.pack_start(_cls(Gtk.Label(xalign=1, label=title), "wfa-hdim"), False, False, 0)
+            num = _cls(Gtk.Label(xalign=1), "wfa-hnum")
+            num.set_markup(big)
+            col.pack_start(num, False, False, 0)
+            if small:
+                sub = _cls(Gtk.Label(xalign=1), "wfa-hdim")
+                sub.set_markup(small)
+                col.pack_start(sub, False, False, 0)
+            self.head.pack_start(col, False, False, 0)
+        self.head.show_all()
+
+    # -- Inventar
+    def fill_inventory(self, c):
+        self.inv_for = c.key
+        for k in [k for k in self.tiles if k[0] == "bag"]:
+            del self.tiles[k]
+        self.flows = {}
+        jobs = []
+        reg = A.region(self.mgr)
+        data = {"bags": [c.bags] if c.bags else [], "bank": [c.bank] if c.bank else [], "account": self.banks}
+        empty = {"bags": _("Die Taschen kennt das Begleit-Addon ab Version 1.3.0. Der Manager richtet sie von selbst ein; spiele "
+                           "danach einmal mit diesem Charakter und melde dich ab."),
+                 "bank": _("Öffne im Spiel einmal die Bank dieses Charakters und melde dich danach ab. Der Inhalt bleibt "
+                           "hier stehen, bis du sie wieder öffnest."),
+                 "account": _("Öffne im Spiel einmal die Bank. Hast du eine Kontobank, erscheint ihr Inhalt danach hier.")}
+        for key, _title in STORES:
+            box = self.store_boxes[key]
+            self.clear(box)
+            for n, st in enumerate(data[key]):
+                text = _("{used} von {slots} Plätzen belegt").format(used=st.used, slots=st.slots)
+                when = _("Stand {when}").format(when=fmt_day(st.at))
+                head = Gtk.Box(spacing=16)
+                head.pack_start(_cls(Gtk.Label(xalign=0, label=text + " · " + when), "wfa-dim"), False, False, 0)
+                if st.money:
+                    lab = Gtk.Label(xalign=1)
+                    lab.set_markup(money_markup(st.money))
+                    head.pack_end(lab, False, False, 0)
+                box.pack_start(head, False, False, 0)
+                flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, column_spacing=3, row_spacing=3,
+                                   valign=Gtk.Align.START, halign=Gtk.Align.START, max_children_per_line=40, min_children_per_line=8)
+                for i, it in enumerate(st.items):
+                    tile = Tile(SLOT_PX, bag_painter(it))
+                    tile.item = it
+                    tk = ("bag", key, n, i)
+                    self.tiles[tk] = tile
+                    self.add_tip(tile, it)
+                    flow.add(tile)
+                    if it.icon:
+                        jobs.append((tk, "file", (it.icon, reg)))
+                    else:
+                        jobs.append((tk, "item", it.item_id))
+                _cls(flow, "wfa-bagflow")
+                flow.set_filter_func(self.bag_match)
+                self.flows.setdefault(key, []).append(flow)
+                box.pack_start(flow, False, False, 0)
+            if not data[key]:
+                box.pack_start(_dim(empty[key]), False, False, 0)
+            box.show_all()
+        self.run_icons(jobs)
+
+    def bag_match(self, child):
+        want = self.bag_search.get_text().strip().lower()
+        return not want or want in child.get_child().item.name.lower()
+
+    def filter_bags(self):
+        for flows in self.flows.values():
+            for f in flows:
+                f.invalidate_filter()
 
     def fill_doll(self, c):
         for w in self.doll.get_children():
@@ -1469,7 +1958,7 @@ class ArsenalView(Gtk.Box):
             self.doll.attach(self.slot_row(slot, by_slot.get(slot), False), 0, r, 1, 1)
         for r, slot in enumerate(RIGHT_SLOTS):
             self.doll.attach(self.slot_row(slot, by_slot.get(slot), True), 2, r, 1, 1)
-        bottom = Gtk.Box(spacing=18, halign=Gtk.Align.CENTER, margin_top=6)
+        bottom = Gtk.Box(spacing=18, halign=Gtk.Align.CENTER, valign=Gtk.Align.END, vexpand=True, margin_top=6)
         for slot in BOTTOM_SLOTS:
             bottom.pack_start(self.slot_row(slot, by_slot.get(slot), False), False, False, 0)
         self.doll.attach(bottom, 0, len(LEFT_SLOTS), 3, 1)
@@ -1481,68 +1970,26 @@ class ArsenalView(Gtk.Box):
             crest.set_pixbuf(self.crests[c.key])
 
     def build_center(self, c):
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5, valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER)
-        box.set_size_request(270, -1)
-        crest = Tile(120, crest_painter(c.class_file, c.class_label or c.name))
+        """Mitte der Bühne: Platz für die Figur; ohne Bild das gezeichnete Wappen und ein Hinweis, was fehlt."""
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5, valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER, hexpand=True)
+        box.set_size_request(200, -1)
+        crest = Tile(140, crest_painter(c.class_file, c.class_label or c.name))
         crest.set_halign(Gtk.Align.CENTER)
         crest.key = ("crest",)
         crest.set_tooltip_text(c.class_label)
         self.tiles[crest.key] = crest
         box.pack_start(crest, False, False, 0)
-        name = self._label(max_width_chars=26)
-        name.set_text(c.display_name)
-        _cls(name, "wfa-doll-name")
-        box.pack_start(name, False, False, 0)
-        color = A.CLASS_COLORS.get(c.class_file, "#d9d4c3")
-        bits = [b for b in (c.race, c.class_label) if b]
-        line = _("Stufe {level}").format(level=c.level) + (" " + " ".join(bits) if bits else "")
-        role = _(A.ROLE_TEXT[c.role]) if c.role in A.ROLE_TEXT else ""
-        if c.spec_label:
-            line += " – " + c.spec_label + (" (%s)" % role if role else "")
-        elif role:
-            line += " (%s)" % role
-        box.pack_start(self._label('<span foreground="%s">%s</span>' % (color, X.esc(line)), max_width_chars=34), False, False, 0)
-        if c.guild:
-            g = "&lt;%s&gt;" % X.esc(c.guild)
-            box.pack_start(self._label('<span foreground="#40ff40">%s</span>' % g, max_width_chars=34), False, False, 0)
-        if c.ilvl:
-            il = self._label(max_width_chars=40)
-            il.set_text(_("Gegenstandsstufe {ilvl}").format(ilvl=f"{c.ilvl:.0f}"))
-            _cls(il, "wfa-doll-ilvl")
-            il.set_margin_top(6)
-            box.pack_start(il, False, False, 0)
-            if c.ilvl_max:
-                mx = self._label(max_width_chars=30)
-                mx.set_text(_("max. {ilvl}").format(ilvl=f"{c.ilvl_max:.0f}"))
-                _cls(mx, "wfa-doll-dim")
-                box.pack_start(mx, False, False, 0)
-        if c.money:
-            box.pack_start(self._label(money_markup(c.money), max_width_chars=34), False, False, 0)
-        for text in (c.zone, _("Zuletzt gespielt: {when}").format(when=G.fmt_time(c.last)) if c.last else ""):
-            if text:
-                lab = self._label(max_width_chars=34)
-                lab.set_text(text)
-                _cls(lab, "wfa-doll-dim")
-                box.pack_start(lab, False, False, 0)
-        if c.achievement_points:
-            row = Gtk.Box(spacing=6, halign=Gtk.Align.CENTER)
-            sh = Tile(18, shield_painter)
-            sh.set_valign(Gtk.Align.CENTER)
-            row.pack_start(sh, False, False, 0)
-            lab = Gtk.Label(label=_("Erfolgspunkte: {n}").format(n=c.achievement_points))
-            row.pack_start(lab, False, False, 0)
-            box.pack_start(row, False, False, 0)
+        text = ""
         if not (c.professions or c.gear or c.full_name):
+            text = _("Berufe und Ausrüstung kennt das Begleit-Addon erst in der neuen Version. Aktualisiere es "
+                     "unter „Spiel & Leistung“ und spiele danach einmal mit diesem Charakter.")
+        elif not c.gear:
+            text = _("Keine Ausrüstung bekannt.")
+        if text:
             n = self._label(max_width_chars=34)
-            n.set_text(_("Berufe und Ausrüstung kennt das Begleit-Addon erst in der neuen Version. Aktualisiere es "
-                         "unter „Spiel & Leistung“ und spiele danach einmal mit diesem Charakter."))
+            n.set_text(text)
             _cls(n, "wfa-doll-dim")
             box.pack_start(n, False, False, 6)
-        elif not c.gear:
-            n = self._label(max_width_chars=34)
-            n.set_text(_("Keine Ausrüstung bekannt."))
-            _cls(n, "wfa-doll-dim")
-            box.pack_start(n, False, False, 0)
         return box
 
     def prof_card(self, i, p):
@@ -1563,9 +2010,9 @@ class ArsenalView(Gtk.Box):
         def draw(_w, cr, frac=frac):
             w, h = _w.get_allocated_width(), _w.get_allocated_height()
             _round_rect(cr, 0.5, 0.5, w - 1, h - 1, 5)
-            cr.set_source_rgb(0.08, 0.09, 0.11)
+            cr.set_source_rgb(*INK)
             cr.fill_preserve()
-            cr.set_source_rgb(0.79, 0.64, 0.15)
+            cr.set_source_rgb(*BRONZE)
             cr.set_line_width(1)
             cr.stroke()
             if frac > 0:
@@ -1793,7 +2240,10 @@ class ArsenalView(Gtk.Box):
         info = A.account_summary(chars) if hasattr(A, "account_summary") else {}
         tot = lambda f: sum(int(getattr(getattr(c, "stats", None), f, 0) or 0) for c in chars)   # noqa: E731
         e = self.num
-        t = [self.tile("chars", _("Charaktere"), e(len(chars))),
+        bank_gold = sum(b.money for b in self.banks)
+        gold = sum(c.money for c in chars) + bank_gold
+        t = [self.tile("money", _("Gold gesamt"), *self.money_tile(gold)),
+             self.tile("chars", _("Charaktere"), e(len(chars))),
              self.tile("time", _("Gesamtspielzeit"), e(fmt_duration(info.get("played_total", 0))) if info.get("played_total") else e("–")),
              self.tile("sessions", _("Sitzungen"), e(fmt_num(info.get("sessions", tot("sessions"))))),
              self.tile("level", _("Stufenaufstiege"), e(fmt_num(info.get("levels", tot("levels"))))),
@@ -1802,24 +2252,34 @@ class ArsenalView(Gtk.Box):
              self.tile("money", _("Gold verdient"), *self.money_tile(tot("money_gained"))),
              self.tile("loot", _("Epische Beute"), e(fmt_num(tot("epic_loot"))))]
         box.pack_start(self.flow(t), False, False, 0)
-        box.pack_start(_cls(Gtk.Label(xalign=0, label=_("Spielzeit je Charakter")), "wfa-heading"), False, False, 0)
-        panel = _cls(Gtk.Grid(column_spacing=10, row_spacing=7), "wfa-panel")
+        purse = [(c, c.money, money_markup(c.money)) for c in chars if c.money]
+        if bank_gold:
+            purse.append((None, bank_gold, money_markup(bank_gold)))
+        if purse:
+            self.bar_panel(box, _("Gold je Charakter"), purse)
         times = [(c, int(getattr(c, "played_total", 0) or getattr(getattr(c, "stats", None), "seconds", 0) or 0)) for c in chars]
-        times.sort(key=lambda x: -x[1])
-        peak = max([v for _c, v in times] + [1])
-        for r, (c, v) in enumerate(times):
-            col = _rgb(A.CLASS_COLORS.get(c.class_file), (0.8, 0.75, 0.5))
-            hexc = A.CLASS_COLORS.get(c.class_file, "#d9d4c3")
-            name = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END, width_chars=16, max_width_chars=16)
-            name.set_markup('<span foreground="%s" weight="bold">%s</span> <span foreground="#8d8a80">%s</span>' % (
-                hexc, X.esc(c.name), X.esc(_("Stufe {level}").format(level=c.level))))
-            panel.attach(name, 0, r, 1, 1)
-            panel.attach(HBar(v / peak, col), 1, r, 1, 1)
-            panel.attach(_cls(Gtk.Label(xalign=1, label=fmt_duration(v) if v else "–", width_chars=11), "wfa-psub"), 2, r, 1, 1)
-        box.pack_start(panel, False, False, 0)
+        self.bar_panel(box, _("Spielzeit je Charakter"), [(c, v, X.esc(fmt_duration(v)) if v else "–") for c, v in times])
         days = A.playtime_by_day(chars) if hasattr(A, "playtime_by_day") else []
         self.chart_section(box, _("Spielzeit je Tag, alle Charaktere"), days, GOLD)
         box.show_all()
+
+    def bar_panel(self, box, title, rows):
+        """Balken je Charakter, größter Wert zuerst. rows: (Charakter oder None für die Kontobank, Wert, Markup)."""
+        box.pack_start(_cls(Gtk.Label(xalign=0, label=title), "wfa-heading"), False, False, 0)
+        panel = _cls(Gtk.Grid(column_spacing=12, row_spacing=7), "wfa-panel")
+        peak = max([v for _c, v, _t in rows] + [1])
+        for r, (c, v, text) in enumerate(sorted(rows, key=lambda x: -x[1])):
+            hexc = A.CLASS_COLORS.get(c.class_file, "#ebe4d8") if c is not None else "#d3a878"
+            name = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END, width_chars=16, max_width_chars=16)
+            name.set_markup('<span foreground="%s" weight="bold">%s</span> <span foreground="#93a4a8">%s</span>' % (
+                hexc, X.esc(c.name if c is not None else _("Kontobank")),
+                X.esc(_("Stufe {level}").format(level=c.level)) if c is not None else ""))
+            panel.attach(name, 0, r, 1, 1)
+            panel.attach(HBar(v / peak, _rgb(hexc)), 1, r, 1, 1)
+            lab = _cls(Gtk.Label(xalign=1), "wfa-psub")
+            lab.set_markup(text)
+            panel.attach(lab, 2, r, 1, 1)
+        box.pack_start(panel, False, False, 0)
 
     # -- Filter (Reiter Addons)
     def row_visible(self, model, it, _data=None):
@@ -1852,6 +2312,7 @@ class ArsenalView(Gtk.Box):
         choice = A.icons_choice(self.mgr)
         self.syncing = True
         self.icons_check.set_active(choice is True)
+        self.look_check.set_active(A.armory_images(self.mgr))
         self.syncing = False
         if choice is None:
             _reveal(self.banner)
@@ -1867,9 +2328,6 @@ class ArsenalView(Gtk.Box):
             self.show_char(self.cur)
 
     def start_icons(self, c):
-        if not self.icons_on():
-            return
-        cache, gen = self.mgr.paths.cache, self.gen
         # Das Klassenwappen bleibt gezeichnet: Wowheads „classicon_*“ zeigt nicht das Klassensymbol aus dem Spiel.
         jobs = []
         for i, p in enumerate(c.professions):
@@ -1878,7 +2336,15 @@ class ArsenalView(Gtk.Box):
                 jobs.append((("prof", i), "icon", n))
         for g in c.gear:
             if g.item_id:
-                jobs.append((("slot", g.slot), "item", g.item_id))
+                jobs.append((("slot", g.slot), "gear", (g.item_id, *self.extras(g), current())))
+
+        self.run_icons(jobs)
+
+    def run_icons(self, jobs):
+        """Symbole (bei Ausrüstung auch die Tooltips) im Hintergrund laden; nur mit Zustimmung."""
+        if not self.icons_on() or not jobs:
+            return
+        cache, gen = self.mgr.paths.cache, self.gen
 
         def each(key, path):
             GLib.idle_add(self.apply_icon, gen, key, str(path))

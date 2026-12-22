@@ -38,14 +38,13 @@ REPO_URL = "https://github.com/m3rtl/wow-forever-addon-manager-linux"
 RED, ORANGE, GREY, GREEN = "#e74c3c", "#e67e22", "#8a8a8a", "#2e9e5b"
 STATUS_COLOR = {}
 SKIP, ABORT = 1, 2  # Antworten des Warte-Dialogs
-BANNER_TITLE = "WoW: Forever"
-BANNER_SUB = N_("Addon-Manager für Linux")
+BRAND = "WoW: Forever"
 FONT_STACK = 'Cinzel, "Cormorant Garamond", "Liberation Serif", serif'
 THEME = {"on": False, "provider": None, "widgets": []}
 
 
 # Reihenfolge der Meldungen in der Hinweiszeile: die erste vorhandene gewinnt
-HINT_ORDER = ("guard", "patch", "subs", "requests", "starter", "companion")
+HINT_ORDER = ("guard", "patch", "subs", "requests", "starter")
 STARTER_MIN_ADDONS = 5     # darunter weisen wir einmalig auf die Starterpakete hin
 
 
@@ -57,7 +56,7 @@ def is_companion_pkg(p):
 
 def set_status_colors(dark):
     global RED, ORANGE, GREY, GREEN
-    RED, ORANGE, GREY, GREEN = ("#ff8a78", "#f2a65a", "#a9abb8", "#5fd699") if dark else \
+    RED, ORANGE, GREY, GREEN = ("#ff8d7a", "#f0ad5e", "#93a4a8", "#6fcf97") if dark else \
         ("#e74c3c", "#e67e22", "#8a8a8a", "#2e9e5b")
     STATUS_COLOR.clear()
     STATUS_COLOR.update({core.UPDATE: ORANGE, core.ERROR: RED, core.NO_FOREVER: RED, core.NOKEY: GREY,
@@ -102,86 +101,106 @@ def filter_match(p, text="", mode="all", disabled=False, problem=False):
 
 # ---------------------------------------------------------------- Theme
 CSS = """
-@define-color wfa_bg #141a2b;
-@define-color wfa_panel #1b2338;
-@define-color wfa_input #0f1424;
-@define-color wfa_text #e8e2d0;
-@define-color wfa_muted #a9a58f;
-@define-color wfa_bronze #8c6a2f;
-@define-color wfa_gold #c9a227;
-@define-color wfa_gold_hi #e6c66a;
+/* Farben aus dem Forever-Wappen: Lagune (Akzent), Zinn und Bronze (Rahmen, Titel), Sand (Text) */
+@define-color wfa_bg #10181c;
+@define-color wfa_panel #162126;
+@define-color wfa_raised #1e2c32;
+@define-color wfa_input #0b1215;
+@define-color wfa_line #2a3b42;
+@define-color wfa_text #ebe4d8;
+@define-color wfa_muted #93a4a8;
+@define-color wfa_accent #46bcd6;
+@define-color wfa_accent_deep #187a95;
+@define-color wfa_bronze #d3a878;
+@define-color wfa_select #1b4452;
 window, dialog, .background { background-color: @wfa_bg; color: @wfa_text; }
-headerbar, .titlebar { background-image: linear-gradient(#27315a, #1a2240); border: none;
-  border-bottom: 1px solid @wfa_bronze; box-shadow: none; color: @wfa_gold_hi; }
-headerbar .title { font-family: FONTS; font-weight: bold; color: @wfa_gold_hi; }
+headerbar, .titlebar { background-image: none; background-color: @wfa_input; border: none; border-bottom: 1px solid @wfa_line;
+  box-shadow: none; color: @wfa_text; padding: 0 8px; min-height: 48px; }
+headerbar .title { font-weight: bold; color: @wfa_text; }
 headerbar .subtitle { color: @wfa_muted; }
-.wfa-banner { background-image: linear-gradient(#222c52, #161d36); border-bottom: 2px solid @wfa_gold; }
-.wfa-title { font-family: FONTS; font-weight: 700; font-size: 22px; color: @wfa_gold_hi; text-shadow: 0 1px 2px #000; }
-.wfa-sub { font-family: FONTS; font-size: 11px; letter-spacing: 3px; color: @wfa_muted; }
-.wfa-summary { font-weight: bold; color: @wfa_gold_hi; }
-.wfa-dim { color: @wfa_muted; font-size: 90%; }
-.wfa-table { border: 1px solid @wfa_bronze; border-radius: 0; }
+.wfa-brand { font-family: FONTS; font-weight: 700; font-size: 16px; color: @wfa_bronze; }
+.wfa-title { font-family: FONTS; font-weight: 700; font-size: 21px; color: @wfa_bronze; }
+.wfa-summary { font-weight: bold; font-size: 125%; color: @wfa_text; }
+.wfa-dim { color: @wfa_muted; font-size: 92%; }
+.wfa-table { border: 1px solid @wfa_line; border-radius: 0; }
 .wfa-empty { color: @wfa_muted; }
-infobar { background-image: linear-gradient(#3a3a1c, #2a2a14); border: none; border-bottom: 1px solid @wfa_gold; }
+infobar { background-image: none; border: none; }
+infobar > revealer > box { background-image: none; background-color: #17323c; border: none; border-left: 3px solid @wfa_accent; padding: 4px 8px; }
+infobar.warning > revealer > box { background-color: #38291a; border-left-color: #e8a04c; }
 infobar label { color: @wfa_text; }
-button.wfa-flat { background-image: none; background-color: transparent; border-color: transparent; color: @wfa_muted; }
-button.wfa-flat:hover { background-color: rgba(230, 198, 106, 0.15); border-color: @wfa_bronze; color: @wfa_gold_hi; }
-.wfa-line { min-height: 1px; background-image: linear-gradient(to right, rgba(201,162,39,0), #c9a227); }
-.wfa-line-r { min-height: 1px; background-image: linear-gradient(to left, rgba(201,162,39,0), #c9a227); }
 label { text-shadow: none; }
-button { background-image: linear-gradient(#2c3760, #1b2340); border: 1px solid @wfa_bronze; border-radius: 4px;
-  color: @wfa_text; box-shadow: none; text-shadow: none; }
-button:hover { background-image: linear-gradient(#3a4777, #26325c); border-color: @wfa_gold_hi; color: #ffffff; }
-button:active, button:checked { background-image: linear-gradient(#1b2340, #2c3760); border-color: @wfa_gold_hi; color: @wfa_gold_hi; }
-button:disabled { opacity: 0.5; }
-button.suggested-action { background-image: linear-gradient(#efd78b, #b98a1d); border-color: #f4e2a5; color: #2a1d02; font-weight: bold; }
-button.suggested-action:hover { background-image: linear-gradient(#f8e4a0, #cfa52a); color: #1c1300; }
-button.destructive-action { background-image: linear-gradient(#8f3030, #5c1a1a); border-color: #c97a5a; color: #ffffff; }
-button.link, button.link:visited, button.link label, *:link, *:visited { background-image: none; border-color: transparent; color: @wfa_gold_hi; }
-button.titlebutton { background-image: none; background-color: transparent; border-color: transparent; color: @wfa_gold_hi; }
-button.titlebutton:hover { background-color: rgba(230, 198, 106, 0.2); }
-entry, spinbutton { background-color: @wfa_input; background-image: none; color: @wfa_text; border: 1px solid @wfa_bronze;
-  box-shadow: none; caret-color: @wfa_gold_hi; }
-entry:focus { border-color: @wfa_gold_hi; }
+button { background-image: none; background-color: @wfa_raised; border: 1px solid @wfa_line; border-radius: 6px;
+  color: @wfa_text; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; padding: 5px 12px; }
+button.image-button, headerbar button.toggle, spinbutton button { padding-left: 8px; padding-right: 8px; }
+button:hover { background-color: #293b43; border-color: #3d545d; color: #ffffff; }
+button:active, button:checked { background-color: @wfa_select; border-color: @wfa_accent_deep; color: #ffffff; }
+button:focus { outline-color: @wfa_accent; }
+button:disabled { opacity: 0.45; }
+button.suggested-action { background-color: @wfa_accent_deep; border-color: @wfa_accent_deep; color: #ffffff; font-weight: bold; }
+button.suggested-action:hover { background-color: #1e8dab; border-color: #1e8dab; }
+button.suggested-action:active { background-color: #13657c; }
+button.destructive-action { background-color: #7c2f2a; border-color: #7c2f2a; color: #ffffff; }
+button.destructive-action:hover { background-color: #964039; }
+button.wfa-flat, headerbar button.wfa-flat { background-color: transparent; border-color: transparent; color: @wfa_muted; }
+button.wfa-flat:hover, headerbar button.wfa-flat:hover { background-color: @wfa_raised; color: @wfa_text; }
+button.link, button.link:visited, button.link label, *:link, *:visited { background-color: transparent; border-color: transparent; color: @wfa_accent; }
+button.titlebutton { background-color: transparent; border-color: transparent; color: @wfa_muted; }
+button.titlebutton:hover { background-color: @wfa_raised; color: @wfa_text; }
+entry, spinbutton { background-color: @wfa_input; background-image: none; color: @wfa_text; border: 1px solid @wfa_line;
+  border-radius: 6px; box-shadow: none; caret-color: @wfa_accent; }
+entry:focus, spinbutton:focus { border-color: @wfa_accent; box-shadow: none; }
+entry image { color: @wfa_muted; }
+spinbutton entry, spinbutton button { border: none; background-color: transparent; }
 textview, textview text, .view, iconview { background-color: @wfa_input; color: @wfa_text; }
-selection, textview text selection, entry selection { background-color: #8a6a1c; color: #fff8e0; }
-treeview.view { background-color: @wfa_panel; color: @wfa_text; }
-treeview.view:hover { background-color: #2b3659; }
-treeview.view:selected, treeview.view:selected:focus { background-color: #8a6a1c; color: #fff8e0; }
-treeview.view check, treeview.view radio { color: #2a1d02; }
-treeview header button { background-image: linear-gradient(#2c3760, #1e2748); color: @wfa_gold_hi; font-weight: bold;
-  border: none; border-bottom: 1px solid @wfa_bronze; border-right: 1px solid #3a4468; border-radius: 0; }
-scrolledwindow.frame, scrolledwindow { border-color: @wfa_bronze; }
-scrollbar slider { background-color: @wfa_bronze; border-radius: 6px; }
-scrollbar slider:hover { background-color: @wfa_gold; }
-scrollbar trough { background-color: rgba(0, 0, 0, 0.25); }
-check, radio { background-image: linear-gradient(#2c3760, #1b2340); border: 1px solid @wfa_bronze; color: #2a1d02; box-shadow: none; }
-check:checked, radio:checked { background-image: linear-gradient(#efd78b, #b98a1d); border-color: #f4e2a5; }
-menu, .menu, popover, popover.background { background-color: @wfa_panel; border: 1px solid @wfa_bronze; color: @wfa_text; }
-menuitem:hover, modelbutton:hover { background-color: #8a6a1c; color: #fff8e0; }
-stackswitcher, stackswitcher.linked { background: none; background-image: none; border: none; box-shadow: none; padding: 0; margin: 0; }
-stackswitcher button { background-image: linear-gradient(#2c3760, #1b2340); border: 1px solid @wfa_bronze; border-radius: 0;
-  box-shadow: none; margin: 0; padding: 3px 14px; color: @wfa_text; }
-stackswitcher button + button { border-left-width: 0; }
-stackswitcher button:first-child { border-top-left-radius: 5px; border-bottom-left-radius: 5px; }
-stackswitcher button:last-child { border-top-right-radius: 5px; border-bottom-right-radius: 5px; }
-stackswitcher button:hover { background-image: linear-gradient(#3a4777, #26325c); color: #ffffff; }
-stackswitcher button:checked { background-image: linear-gradient(#efd78b, #b98a1d); color: #2a1d02; font-weight: bold; border-color: #f4e2a5; }
-notebook header { background-color: #1a2240; }
-stacksidebar, stacksidebar list { background-color: @wfa_panel; }
-stacksidebar scrolledwindow { border: 1px solid @wfa_bronze; }
+selection, textview text selection, entry selection { background-color: @wfa_accent_deep; color: #ffffff; }
+treeview.view { background-color: @wfa_panel; color: @wfa_text; border-color: #1f2d33; }
+treeview.view:backdrop { color: @wfa_text; }
+paned > separator, paned > separator.wide { background-image: none; background-color: @wfa_bg; border-color: @wfa_line; }
+treeview.view:hover { background-color: @wfa_raised; }
+treeview.view:selected, treeview.view:selected:focus { background-color: @wfa_select; color: #ffffff; }
+treeview.view check, treeview.view radio { color: #ffffff; }
+treeview header button { background-color: @wfa_bg; color: @wfa_muted; font-weight: normal; padding: 6px;
+  border: none; border-bottom: 1px solid @wfa_line; border-radius: 0; }
+treeview header button:hover { background-color: @wfa_panel; color: @wfa_text; border-color: @wfa_line; }
+scrolledwindow.frame, scrolledwindow { border-color: @wfa_line; }
+scrollbar, scrollbar trough { background-color: transparent; border: none; }
+scrollbar slider { background-color: #3a4f57; border-radius: 6px; border: 2px solid transparent; }
+scrollbar slider:hover { background-color: #55707a; }
+check, radio { background-image: none; background-color: @wfa_input; border: 1px solid #4a626b; color: #ffffff; box-shadow: none; }
+check { border-radius: 4px; }
+check:hover, radio:hover { border-color: @wfa_accent; }
+check:checked, radio:checked { background-color: @wfa_accent_deep; border-color: @wfa_accent; }
+switch { background-image: none; background-color: @wfa_input; border: 1px solid @wfa_line; color: @wfa_muted; }
+switch:checked { background-color: @wfa_accent_deep; }
+menu, .menu, popover, popover.background { background-color: @wfa_raised; border: 1px solid @wfa_line; color: @wfa_text; }
+menuitem { padding: 6px 10px; }
+menuitem:hover, modelbutton:hover { background-color: @wfa_select; color: #ffffff; }
+menuitem accelerator { color: @wfa_muted; }
+stackswitcher, stackswitcher.linked { background: none; border: none; box-shadow: none; padding: 0; margin: 0; }
+stackswitcher button { background-color: transparent; border: none; border-bottom: 2px solid transparent; border-radius: 0;
+  margin: 0; padding: 7px 16px; color: @wfa_muted; }
+stackswitcher button:hover { background-color: transparent; color: @wfa_text; border-bottom-color: #3d545d; }
+stackswitcher button:checked { background-color: transparent; color: @wfa_text; font-weight: bold; border-bottom-color: @wfa_accent; }
+headerbar stackswitcher button { min-height: 32px; font-size: 108%; }
+notebook header { background-color: @wfa_bg; border-color: @wfa_line; }
+notebook, notebook > stack { background-color: @wfa_panel; }
+notebook tab:checked { color: @wfa_text; box-shadow: inset 0 -2px @wfa_accent; }
+stacksidebar, stacksidebar list { background-color: @wfa_bg; }
+stacksidebar scrolledwindow { border: none; border-right: 1px solid @wfa_line; }
 stacksidebar separator { background-color: transparent; min-height: 0; }
 stacksidebar row { padding: 8px 12px; }
-stacksidebar row label { color: @wfa_text; }
-stacksidebar row, stacksidebar row:focus { background-image: none; background-color: transparent; box-shadow: none; outline-color: @wfa_bronze; }
-stacksidebar row:hover { background-color: #2b3659; }
-stacksidebar row:selected, stacksidebar row:selected:focus { background-image: none; background-color: #8a6a1c; }
-stacksidebar row:selected label { color: #fff8e0; font-weight: bold; }
-tooltip, tooltip.background { background-color: @wfa_panel; color: @wfa_text; border: 1px solid @wfa_bronze; }
-separator { background-color: @wfa_bronze; }
-expander title { color: @wfa_gold_hi; }
-progressbar progress { background-image: linear-gradient(#efd78b, #b98a1d); }
-progressbar trough { background-color: @wfa_input; border: 1px solid @wfa_bronze; }
+stacksidebar row label { color: @wfa_muted; }
+stacksidebar row, stacksidebar row:focus { background-image: none; background-color: transparent; box-shadow: none; outline-color: @wfa_line; }
+stacksidebar row:hover { background-color: @wfa_panel; }
+stacksidebar row:selected, stacksidebar row:selected:focus { background-image: none; background-color: @wfa_select; }
+stacksidebar row:selected label { color: #ffffff; font-weight: bold; }
+list, list row { background-color: transparent; }
+frame > border { border-color: @wfa_line; }
+tooltip, tooltip.background { background-color: #0b1215; color: @wfa_text; border: 1px solid #4a626b; border-radius: 6px; }
+separator { background-color: @wfa_line; }
+expander title { color: @wfa_text; }
+progressbar progress { background-image: none; background-color: @wfa_accent; border: none; }
+progressbar trough { background-color: @wfa_input; border: 1px solid @wfa_line; }
 progressbar text { color: @wfa_muted; }
 """.replace("FONTS", FONT_STACK)
 
@@ -219,13 +238,13 @@ def apply_base_css():
     except GLib.Error as e:
         print(f"CSS nicht ladbar: {e}", file=sys.stderr)
         return
-    # eine Stufe ueber dem klassischen Theme, sonst gewinnt dessen "button { border: … }"
+    # eine Stufe ueber dem eigenen Theme, sonst gewinnt dessen "button { border: … }"
     Gtk.StyleContext.add_provider_for_screen(scr, prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
     BASE["provider"] = prov
 
 
 def apply_theme(on):
-    """Eigenes Fantasy-Theme nur fuer die Fenster dieses Programms (Provider auf Screen-Ebene des Prozesses)."""
+    """Eigenes dunkles Theme nur fuer die Fenster dieses Programms (Provider auf Screen-Ebene des Prozesses)."""
     scr = Gdk.Screen.get_default()
     on = bool(on) and scr is not None
     if on and THEME["provider"] is None:
@@ -247,48 +266,25 @@ def apply_theme(on):
         w.set_visible(on)
 
 
-def _svg(name, w, h, flip=False):
+def _svg(name, w, h):
     try:
         pb = GdkPixbuf.Pixbuf.new_from_file_at_size(str(core.asset_path(name)), w, h)
-        return Gtk.Image.new_from_pixbuf(pb.flip(True) if flip else pb)
+        return Gtk.Image.new_from_pixbuf(pb)
     except Exception:  # noqa: BLE001
         return Gtk.Box()
 
 
-def divider(register=True):
-    """Ornament-Trenner: Goldlinien mit Edelstein in der Mitte."""
-    box = Gtk.Box(spacing=0, margin_top=2, margin_bottom=2)
-    left = Gtk.Box(hexpand=True, valign=Gtk.Align.CENTER)
-    right = Gtk.Box(hexpand=True, valign=Gtk.Align.CENTER)
-    left.get_style_context().add_class("wfa-line")
-    right.get_style_context().add_class("wfa-line-r")
-    box.pack_start(left, True, True, 0)
-    box.pack_start(_svg("ornament-gem.svg", 176, 19), False, False, 0)
-    box.pack_start(right, True, True, 0)
+def make_brand():
+    """Wappen und Schriftzug links in der Kopfzeile; nur mit eigenem Theme sichtbar."""
+    box = Gtk.Box(spacing=8, margin_start=4, margin_end=8, valign=Gtk.Align.CENTER)
+    box.pack_start(_svg("icon.svg", 26, 26), False, False, 0)
+    lab = Gtk.Label(label=BRAND)
+    lab.get_style_context().add_class("wfa-brand")
+    box.pack_start(lab, False, False, 0)
     box.show_all()
     box.set_no_show_all(True)
     box.set_visible(THEME["on"])
-    if register:
-        THEME["widgets"].append(box)
-    return box
-
-
-def make_banner():
-    box = Gtk.Box(spacing=8)
-    box.get_style_context().add_class("wfa-banner")
-    box.pack_start(_svg("ornament-corner.svg", 66, 44), False, False, 0)
-    mid = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0, valign=Gtk.Align.CENTER, margin_top=4, margin_bottom=4)
-    t = Gtk.Label(label=BANNER_TITLE)
-    t.get_style_context().add_class("wfa-title")
-    st = Gtk.Label(label=_(BANNER_SUB).upper())
-    st.get_style_context().add_class("wfa-sub")
-    mid.pack_start(t, False, False, 0)
-    mid.pack_start(st, False, False, 0)
-    box.pack_start(mid, True, True, 0)
-    box.pack_end(_svg("ornament-corner.svg", 66, 44, flip=True), False, False, 0)
-    box.show_all()
-    box.set_no_show_all(True)
-    box.set_visible(THEME["on"])
+    box.connect("destroy", lambda w: THEME["widgets"].remove(w) if w in THEME["widgets"] else None)
     THEME["widgets"].append(box)
     return box
 
@@ -311,8 +307,6 @@ def make_dialog(title, parent, width=-1, height=-1):
     box.set_spacing(8)
     for m in ("margin_start", "margin_end", "margin_top", "margin_bottom"):
         box.set_property(m, 12)
-    if THEME["on"]:
-        box.pack_start(divider(False), False, False, 0)
     return d
 
 
@@ -538,7 +532,7 @@ class App:
     # ------------------------------------------------------------ Aufbau
     def build_window(self):
         w = self.win = Gtk.Window(title=TITLE)
-        w.set_default_size(1100, 680)
+        w.set_default_size(1180, 760)
         hb = self.header = Gtk.HeaderBar(show_close_button=True)
         w.set_titlebar(hb)
         # Umschalter statt Titel: zwei Hauptansichten (Addons, Charaktere)
@@ -553,6 +547,7 @@ class App:
         self.refresh_stack.add_named(self.refresh_spinner, "spin")
         self.refresh_btn.add(self.refresh_stack)
         self.refresh_btn.connect("clicked", lambda *_a: self.rescan())
+        hb.pack_start(make_brand())
         hb.pack_start(self.refresh_btn)
         # Installations-Umschalter: nur bei >= 2 Installationen sichtbar (update_subtitle)
         self.inst_btn = Gtk.MenuButton(tooltip_text=_("Installation wechseln"), no_show_all=True)
@@ -634,16 +629,15 @@ class App:
         GLib.idle_add(lambda: (self.install_missing_bar(), False)[1])
 
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        root.pack_start(make_banner(), False, False, 0)
         self.infobar_holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         root.pack_start(self.infobar_holder, False, False, 0)
         self.hint_holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         root.pack_start(self.hint_holder, False, False, 0)
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         for m in ("margin_start", "margin_end", "margin_top", "margin_bottom"):
-            outer.set_property(m, 10)
+            outer.set_property(m, 14)
         self.view_stack.add_titled(outer, "addons", _("Addons"))
-        self.chars_page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, margin=10)
+        self.chars_page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, margin=14)
         self.view_stack.add_titled(self.chars_page, "chars", _("Charaktere"))
         for btn, tip in zip(self.view_switcher.get_children(), (_("Addons (Strg+1)"), _("Charaktere (Strg+2)"))):
             btn.set_tooltip_text(tip)
@@ -663,11 +657,8 @@ class App:
         info.pack_start(col, True, True, 0)
         self.key_btn = Gtk.Button(label=_("Key eintragen …"), valign=Gtk.Align.CENTER)
         self.key_btn.connect("clicked", self.on_settings)
-        info.pack_end(self.key_btn, False, False, 0)
-        outer.pack_start(info, False, False, 0)
-
-        frow = Gtk.Box(spacing=8)
-        self.filter_entry = Gtk.SearchEntry(placeholder_text=_("Addons filtern …"), hexpand=True)
+        frow = Gtk.Box(spacing=8, valign=Gtk.Align.CENTER)
+        self.filter_entry = Gtk.SearchEntry(placeholder_text=_("Addons filtern …"), width_chars=26)
         self.filter_entry.connect("search-changed", self.on_filter_changed)
         self.filter_entry.connect("stop-search", self.on_filter_stop)
         self.filter_combo = Gtk.ComboBoxText()
@@ -677,7 +668,9 @@ class App:
         self.filter_combo.connect("changed", self.on_filter_changed)
         frow.pack_start(self.filter_entry, True, True, 0)
         frow.pack_start(self.filter_combo, False, False, 0)
-        outer.pack_start(frow, False, False, 0)
+        info.pack_end(frow, False, False, 0)
+        info.pack_end(self.key_btn, False, False, 0)
+        outer.pack_start(info, False, False, 0)
 
         # ListStore = Daten; darueber der Filter, darueber die Sortierung (Spaltenkoepfe)
         self.store = Gtk.ListStore(*COL_TYPES)
@@ -691,7 +684,8 @@ class App:
         cols = ((_("Addon"), C_NAME, True, 0.0), (_("Installiert"), C_LOCAL, False, 0.0), (_("Verfügbar"), C_REMOTE, False, 0.0),
                 (_("Quelle"), C_SOURCE, False, 0.0), ("Forever", C_FOREVER, False, 0.5), (_("Status"), C_STATUS, False, 0.0))
         for title, col_id, expand, xal in cols:
-            r = Gtk.CellRendererText(ellipsize=Pango.EllipsizeMode.END if expand else Pango.EllipsizeMode.NONE, xalign=xal)
+            r = Gtk.CellRendererText(ellipsize=Pango.EllipsizeMode.END if expand else Pango.EllipsizeMode.NONE, xalign=xal,
+                                     ypad=6, xpad=6)
             if col_id == C_STATUS:
                 tc = Gtk.TreeViewColumn(title, r, text=col_id, foreground=C_SCOLOR, foreground_set=C_SSET,
                                         weight=C_WEIGHT, style=C_STYLE)
@@ -725,7 +719,6 @@ class App:
         self.table_stack.add_named(self.nomatch_label, "nomatch")
         outer.pack_start(self.table_stack, True, True, 0)
 
-        outer.pack_start(divider(), False, False, 0)
         bar = Gtk.Box(spacing=6)
         self.update_btn = Gtk.Button(label=_("Aktualisieren"))
         self.update_btn.get_style_context().add_class("suggested-action")
@@ -1200,7 +1193,7 @@ class App:
         return [checked, name, core.display_version(p.local_version) or "?",
                 remote, SOURCE_SHORT.get(p.source, p.source),
                 _(FOREVER_SHOW.get(p.forever, p.forever)), stext, p.key, weight, scolor, fcolor or GREY, True, sset,
-                fcolor is not None, style, p.ignored, GREY]
+                fcolor is not None, style, p.ignored, GREY if p.ignored else None]
 
     def wait_text(self, p):
         """„automatisch ab …“ fuer ein Update, das noch die Wartezeit abwartet; sonst ''."""
@@ -2678,7 +2671,7 @@ class App:
         ein Fehler stoert weder die Liste noch die anderen Schritte. Liefert, was die Oberflaeche anzeigen soll."""
         m = self.mgr
         ex = {"wait_hours": 0, "suspects": None, "patch": None, "changes": [], "applied": False,
-              "requests": 0, "summary": None}
+              "requests": 0}
         companion_on = False
 
         def step(fn):
@@ -2717,7 +2710,6 @@ class App:
             wtf = m.wtf_dir()
             db = wfa_companion.read_db(wtf) if wtf else None
             ex["requests"] = len(wfa_companion.pending_requests(m, db))
-            ex["summary"] = wfa_companion.summary(db)
             ex["roles"] = self.pack_roles_from(db)
             hints = [t for t in [ex["patch"]] + ex["changes"] if t]
             try:
@@ -2769,7 +2761,6 @@ class App:
         n = ex.get("requests", 0)
         self.set_hint("requests", ngettext("{n} Wunsch aus dem Spiel wartet.", "{n} Wünsche aus dem Spiel warten.", n).format(n=n)
                       if n else None, self.on_companion)
-        self.set_hint("companion", ex.get("summary"), self.on_companion)
         if ex.get("applied") and not self._pack_rescan:
             self._pack_rescan = True      # nur einmal nachladen, damit eine fehlschlagende Installation keine Schleife bildet
             self.rescan(quiet=True)
@@ -3254,7 +3245,7 @@ class App:
         lang_row.pack_start(lang_hint, False, False, 0)
         gbox.pack_start(lang_row, False, False, 0)
         section(gbox, _("Darstellung"))
-        classic = check(gbox, _("Klassisches Theme (dunkel, Gold-Akzente)"), m.cfg["classic_theme"])
+        classic = check(gbox, _("Forever-Theme (dunkel); aus: Farben des Systems"), m.cfg["classic_theme"])
         section(gbox, _("Programm-Updates"))
         su_check = check(gbox, _("Beim Start nach Programm-Updates suchen"), m.cfg["self_update_check"])
         su_auto = check(gbox, _("Programm-Updates automatisch installieren"), m.cfg["self_auto_update"])

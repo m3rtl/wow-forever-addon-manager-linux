@@ -300,5 +300,20 @@ class TestCli(Base):
         self.assertTrue(any(c.portrait_shot for c in chars))
 
 
+
+class StorageTests(unittest.TestCase):
+    def test_bags_bank_and_account(self):
+        raw = {"at": 1.0e9, "slots": 16, "used": 3, "money": 5, "items": [
+            {"id": 1, "name": "Stoff", "count": 20, "quality": 1}, {"id": 2, "name": "Schwert", "quality": 4, "bonus": "12:3", "ench": 9},
+            {"id": "x"}, {"name": "ohne Nummer"}, 7]}
+        db = A.C.CompanionDB(characters={"R-A": {"name": "A", "bags": raw, "bank": "kaputt", "gear": [
+            {"slot": 1, "id": 5, "bonus": "1;rm", "icon": 7}]}}, account_banks=[raw, {}])
+        c = A.characters(db)[0]
+        self.assertEqual([(i.item_id, i.count, i.bonus) for i in c.bags.items], [(2, 1, "12:3"), (1, 20, "")])
+        self.assertIsNone(c.bank)
+        self.assertEqual((c.gear[0].bonus, c.gear[0].icon), ("", 7))
+        self.assertEqual([b.money for b in A.account_banks(db)], [5])
+
+
 if __name__ == "__main__":
     unittest.main()

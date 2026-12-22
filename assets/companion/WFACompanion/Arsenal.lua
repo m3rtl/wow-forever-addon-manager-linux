@@ -9,7 +9,7 @@ local MAX_GEAR = 19
 local MAX_PROFS = 8
 
 -- Verzoegerung je Gruppe: Geld aendert sich staendig, alles andere selten.
-local DELAY = { all = 4, prof = 3, gear = 3, guild = 3, basic = 3, money = 20 }
+local DELAY = { all = 4, prof = 3, gear = 3, guild = 3, basic = 3, money = 20, bags = 4, bank = 1 }
 A.pending = {}   -- Gruppe -> true, solange etwas nachzuholen ist
 local scheduled = {}
 local gearRetries = 0
@@ -187,6 +187,24 @@ local function itemLevelAndQuality(link, id)
     return ilvl, quality
 end
 
+-- Verzauberung und Bonusnummern aus einem Gegenstandslink; damit zeigt der Manager die echten Werte
+-- (z. B. „des Tigers“). Aufbau: item:id:enchant:gem1-4:suffix:unique:level:spec:mask:context:numBonus:b1:b2...
+function A.LinkExtras(link)
+    local body = link:match("item:([%-%d:]+)")
+    if not body then return nil end
+    local f = {}
+    for v in (body .. ":"):gmatch("([^:]*):") do f[#f + 1] = v end
+    local ench = tonumber(f[2])
+    if ench == 0 then ench = nil end
+    local n = math.min(tonumber(f[13]) or 0, 16)
+    local out = {}
+    for i = 1, n do
+        local b = tonumber(f[13 + i])
+        if b then out[#out + 1] = tostring(b) end
+    end
+    return ench, #out > 0 and table.concat(out, ":") or nil
+end
+
 local function readGear(c)
     if not GetInventoryItemLink then return end
     local first = type(INVSLOT_FIRST_EQUIPPED) == "number" and INVSLOT_FIRST_EQUIPPED or 1
@@ -200,11 +218,14 @@ local function readGear(c)
             local name = link:match("%[(.-)%]")
             if id then
                 local ilvl, quality = itemLevelAndQuality(link, id)
+                local ench, bonus = A.LinkExtras(link)
                 if not ilvl then missing = true end
                 tinsert(out, {
                     slot = slot, id = id,
                     name = text(name, 80) or "",
                     ilvl = ilvl, quality = quality,
+                    ench = ench, bonus = bonus,
+                    icon = number(call(GetInventoryItemTexture, "player", slot)),
                 })
             end
         end
@@ -238,6 +259,7 @@ local function entry()
 end
 
 A.Entry = entry
+A.Readers = {}   -- weitere Gruppen (Inventory.lua): Gruppe -> function(Charaktereintrag)
 
 local function collect(group)
     local c = entry()
@@ -255,6 +277,9 @@ local function collect(group)
             gearRetries = gearRetries + 1
             A.Mark("gear", 10)
         end
+    end
+    for name, fn in pairs(A.Readers) do
+        if all or group == name then pcall(fn, c) end
     end
     c.arsenalAt = ns.now()
 end

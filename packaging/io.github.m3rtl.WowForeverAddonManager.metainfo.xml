@@ -80,6 +80,11 @@
   </supports>
 
   <releases>
+    <release version="1.0.4" date="2026-12-22">
+      <description>
+        <p>New look, character pictures from the online armory, full item tooltips on equipped gear, and a new inventory tab with bags, bank, account bank and gold. The bar about the last play session is gone.</p>
+      </description>
+    </release>
     <release version="1.0.3" date="2026-12-20">
       <description>
         <p>Character selection as class-coloured cards like the in-game character screen, an account overview, a statistics tab with session highlights and playtime per day, and a hero picture taken in game with /wfa bild. Theme fixes on the characters page.</p>

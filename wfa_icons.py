@@ -1,9 +1,8 @@
-"""Symbole fuer das Charakterfenster (GUI-frei): Namen, Download und Cache.
+"""Symbole und Gegenstands-Tooltips fuer das Charakterfenster (GUI-frei): Namen, Download und Cache.
 Nichts davon wird mitgeliefert. Geladen wird nur nach ausdruecklicher Zustimmung (Parameter `enabled`); ohne
-Zustimmung gibt es keinen einzigen Netzaufruf. Bilder kommen vom Wowhead-Bilderserver, die Symbolnamen der
-Gegenstaende von Wowhead (gesendet wird nur die Gegenstandsnummer).
-UNVERIFIZIERT: Format der Wowhead-Antwort (`icon`) und alle Symbolnamen in den Tabellen unten sind aus Sekundaerquellen
-angenommen und nie gegen den echten Dienst geprueft; Fehler fuehren still zu den gezeichneten Platzhaltern."""
+Zustimmung gibt es keinen einzigen Netzaufruf. Symbolnamen und Tooltips kommen von Wowhead (Datenbestand „forever“;
+gesendet werden Gegenstands-, Verzauberungs- und Bonusnummer), Bilder vom Wowhead-Bilderserver oder, wenn das Spiel die
+Bildnummer geliefert hat, von Blizzards Bilderserver. Fehler fuehren still zu den gezeichneten Platzhaltern."""
 from __future__ import annotations
 
 import json
@@ -11,13 +10,19 @@ import os
 import re
 import tempfile
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
+from html.parser import HTMLParser
 from pathlib import Path
 
 import wfa_http
 from wfa_base import ApiError
 
-ITEM_URL = "https://nether.wowhead.com/tooltip/item/{id}"
+ITEM_URL = "https://nether.wowhead.com/forever/{lang}tooltip/item/{id}"
+FILE_URL = "https://render.worldofwarcraft.com/forever-{region}/icons/56/{id}.jpg"
+TIP_FORMAT = 1
+TIP_MAX_AGE = 30 * 86400      # danach wird ein Tooltip beim naechsten Bedarf neu geholt
+MAX_LINES = 80
 IMAGE_URL = "https://wow.zamimg.com/images/wow/icons/medium/{name}.jpg"
 MAX_BYTES = 64 * 1024
 MAX_PARALLEL = 4
@@ -90,7 +95,7 @@ def _kind(head: bytes) -> str | None:
     return None
 
 
-def fetch(cache, name, enabled=False) -> Path | None:
+def fetch(cache, name, enabled=False, url=None) -> Path | None:
     """Datei zum Symbolnamen; Treffer im Cache ohne Netz, sonst Download (nur mit Zustimmung). Fehler -> None."""
     n = safe_name(name)
     if not n or not enabled:
@@ -104,7 +109,7 @@ def fetch(cache, name, enabled=False) -> Path | None:
         d.mkdir(parents=True, exist_ok=True)
         fd, tmp = tempfile.mkstemp(dir=d, prefix=".dl-", suffix=".tmp")
         os.close(fd)
-        wfa_http.download_file(IMAGE_URL.format(name=n), tmp, limit=MAX_BYTES, timeout=15)
+        wfa_http.download_file(url or IMAGE_URL.format(name=n), tmp, limit=MAX_BYTES, timeout=15)
         with open(tmp, "rb") as f:
             ext = _kind(f.read(8))
         if not ext:
@@ -121,6 +126,146 @@ def fetch(cache, name, enabled=False) -> Path | None:
                 os.unlink(tmp)
             except OSError:
                 pass
+
+
+def fetch_file(cache, file_id, region="eu", enabled=False) -> Path | None:
+    """Symbol zur Bildnummer aus dem Spiel (Blizzards Bilderserver, 56 Pixel)."""
+    if not isinstance(file_id, int) or file_id <= 0:
+        return None
+    return fetch(cache, "file_%d" % file_id, enabled, FILE_URL.format(region=region if region in ("eu", "us", "kr", "tw") else "eu", id=file_id))
+
+
+# ---------------------------------------------------------------- Tooltips
+
+_TIP_CLASS = re.compile(r"^(q\d{0,2}|money(gold|silver|copper))$")
+_BREAKS = {"br", "div", "table", "tr"}
+
+
+class _TipParser(HTMLParser):
+    """Wowheads Tooltip-HTML -> Zeilen {"l": [[Text, Klasse, Gegenstand]], "r": [...]}. Es bleiben nur Text und
+    Farbklassen uebrig; das HTML selbst wird nirgends angezeigt."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.lines, self.line = [], {"l": [], "r": []}
+        self.stack = []             # (Tag, Klasse, Gegenstand, Einrueckung)
+        self.side = "l"
+
+    def flush(self):
+        row = {}
+        for k in ("l", "r"):
+            segs = [s for s in self.line[k] if s[0]]
+            if segs:
+                segs[0][0] = segs[0][0].lstrip()
+                segs[-1][0] = segs[-1][0].rstrip()
+            row[k] = [s for s in segs if s[0]]
+        if (row["l"] or row["r"]) and len(self.lines) < MAX_LINES:
+            if any(s[3] for s in self.stack):
+                row["indent"] = 1
+            self.lines.append(row)
+        self.line, self.side = {"l": [], "r": []}, "l"
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag in _BREAKS:
+            self.flush()
+        if tag in ("br", "img", "input", "hr"):
+            return
+        names = (a.get("class") or "").split()
+        cls = next((n for n in names if _TIP_CLASS.match(n)), "")
+        m = re.search(r"/item=(\d+)", a.get("href") or "") if tag == "a" else None
+        self.stack.append((tag, cls, int(m.group(1)) if m else 0, "indent" in names))
+        if tag == "th":
+            self.side = "r"
+
+    def handle_startendtag(self, tag, attrs):
+        if tag == "br":
+            self.flush()
+
+    def handle_endtag(self, tag):
+        if tag in _BREAKS:
+            self.flush()
+        for i in range(len(self.stack) - 1, -1, -1):
+            if self.stack[i][0] == tag:
+                del self.stack[i:]
+                break
+        if tag == "th":
+            self.side = "l"
+
+    def handle_data(self, data):
+        text = re.sub(r"\s+", " ", data)
+        if not text.strip() and not self.line[self.side]:
+            return
+        cls = next((c for _t, c, _i, _n in reversed(self.stack) if c), "")
+        item = next((i for _t, _c, i, _n in reversed(self.stack) if i), 0)
+        self.line[self.side].append([text[:600], cls, item])
+
+
+def parse_tooltip(html) -> list:
+    p = _TipParser()
+    try:
+        p.feed(str(html or "")[:200000])
+        p.close()
+    except (ValueError, AssertionError):
+        return []
+    p.flush()
+    return p.lines
+
+
+def _tip_path(cache, item_id, ench, bonus, lang) -> Path:
+    tail = "-" + bonus.replace(":", "_") if bonus else ""
+    return icon_dir(cache) / "tips" / f"{lang}-{item_id}-{ench or 0}{tail}.json"
+
+
+def cached_tooltip(cache, item_id, ench=0, bonus="", lang="de") -> dict | None:
+    """Gemerkter Tooltip {"name", "quality", "icon", "lines", "at"}, ohne Netz."""
+    try:
+        d = json.loads(_tip_path(cache, item_id, ench, bonus, lang).read_text("utf-8"))
+    except (OSError, ValueError):
+        return None
+    ok = isinstance(d, dict) and d.get("format") == TIP_FORMAT and isinstance(d.get("lines"), list) and d["lines"]
+    return d if ok else None
+
+
+def tooltip(cache, item_id, ench=0, bonus="", lang="de", enabled=False) -> dict | None:
+    """Tooltip eines Gegenstands von Wowhead mit Verzauberung und Zufallswerten. Fehler -> gemerkter Stand oder None."""
+    if not isinstance(item_id, int) or item_id <= 0 or not enabled:
+        return None
+    if not re.fullmatch(r"(\d+(:\d+)*)?", bonus or ""):
+        bonus = ""
+    lang = lang if lang in ("de", "en") else "en"
+    old = cached_tooltip(cache, item_id, ench, bonus, lang)
+    if old and time.time() - float(old.get("at") or 0) < TIP_MAX_AGE:
+        return old
+    url = ITEM_URL.format(lang="" if lang == "en" else lang + "/", id=item_id)
+    query = [f"bonus={bonus}"] if bonus else []
+    if ench:
+        query.append(f"ench={int(ench)}")
+    try:
+        data = wfa_http.http_json(url + ("?" + "&".join(query) if query else ""))
+    except (ApiError, OSError, ValueError):
+        return old
+    lines = parse_tooltip(data.get("tooltip")) if isinstance(data, dict) else []
+    if not lines:
+        return old
+    icon = safe_name(str(data.get("icon") or "").lower())
+    q = data.get("quality")
+    out = {"format": TIP_FORMAT, "at": int(time.time()), "name": str(data.get("name") or "")[:120], "icon": icon or "",
+           "quality": q if isinstance(q, int) and 0 <= q <= 8 else 1, "lines": lines}
+    path = _tip_path(cache, item_id, ench, bonus, lang)
+    tmp = None
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tip-", suffix=".tmp")
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(out, f, ensure_ascii=False)
+        os.replace(tmp, path)
+    except OSError:
+        if tmp and os.path.exists(tmp):
+            os.unlink(tmp)
+    if icon:
+        _remember_icon(cache, item_id, icon)
+    return out
 
 
 def _map_path(cache) -> Path:
@@ -147,15 +292,22 @@ def item_icon_name(cache, item_id, enabled=False) -> str | None:
     if got:
         return got
     try:
-        data = wfa_http.http_json(ITEM_URL.format(id=iid))
+        data = wfa_http.http_json(ITEM_URL.format(lang="", id=iid))
     except (ApiError, OSError, ValueError):
         return None
     name = safe_name(str(data.get("icon") or "").lower()) if isinstance(data, dict) else None
     if not name:
         return None
+    _remember_icon(cache, iid, name)
+    return name
+
+
+def _remember_icon(cache, iid, name):
     try:
         with _MAP_LOCK:
             m = _read_map(cache)
+            if m.get(str(iid)) == name:
+                return
             m[str(iid)] = name
             _map_path(cache).parent.mkdir(parents=True, exist_ok=True)
             fd, tmp = tempfile.mkstemp(dir=_map_path(cache).parent, prefix=".items-", suffix=".tmp")
@@ -164,7 +316,6 @@ def item_icon_name(cache, item_id, enabled=False) -> str | None:
             os.replace(tmp, _map_path(cache))
     except OSError:
         pass
-    return name
 
 
 def item_icon(cache, item_id, enabled=False) -> Path | None:
@@ -173,7 +324,8 @@ def item_icon(cache, item_id, enabled=False) -> Path | None:
 
 
 def load_many(cache, jobs, on_each, enabled=False, workers=MAX_PARALLEL, cancel=None) -> int:
-    """jobs: Liste (schluessel, art, wert) mit art „item“ (Gegenstandsnummer) oder „icon“ (Symbolname). Ruft
+    """jobs: Liste (schluessel, art, wert) mit art „item“ (Gegenstandsnummer), „icon“ (Symbolname), „file“
+    (Bildnummer, Region) oder „gear“ (Nummer, Verzauberung, Bonus, Sprache: holt auch den Tooltip). Ruft
     on_each(schluessel, Pfad) fuer jeden Erfolg aus den Arbeitsthreads auf. Ohne Zustimmung passiert nichts.
     -> Anzahl der Erfolge."""
     if not enabled or not jobs:
@@ -184,7 +336,14 @@ def load_many(cache, jobs, on_each, enabled=False, workers=MAX_PARALLEL, cancel=
         key, kind, val = job
         if cancel is not None and cancel.is_set():
             return
-        path = item_icon(cache, val, True) if kind == "item" else fetch(cache, val, True)
+        if kind == "gear":
+            iid, ench, bonus, lang = val
+            tip = tooltip(cache, iid, ench, bonus, lang, True)
+            path = (fetch(cache, tip["icon"], True) if tip and tip.get("icon") else None) or item_icon(cache, iid, True)
+        elif kind == "file":
+            path = fetch_file(cache, val[0], val[1], True)
+        else:
+            path = item_icon(cache, val, True) if kind == "item" else fetch(cache, val, True)
         if path:
             ok[0] += 1
             on_each(key, path)

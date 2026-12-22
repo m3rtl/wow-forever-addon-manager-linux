@@ -89,7 +89,7 @@ class ArsenalViewTests(OfflineCase):
     def test_tabs_and_footer(self):
         _app, view = self.build()
         titles = [view.stack.child_get_property(c, "title") for c in view.stack.get_children()]
-        self.assertEqual(titles, ["Charakter", "Statistik", "Berufe", "Addons"])
+        self.assertEqual(titles, ["Charakter", "Inventar", "Statistik", "Berufe", "Addons"])
         view.show_tab("stats")
         self.assertFalse(view.install_btn.get_visible())          # Installieren gehört nur zum Reiter Addons
         view.show_tab("addons")
@@ -176,6 +176,58 @@ class ArsenalViewTests(OfflineCase):
         view.load_hero(view.cur)
         pump(lambda: view.hero_pix("R-Anna") is not None)
         self.assertIsNot(view.hero_pix("R-Anna"), old)
+
+    def test_inventory_search_and_missing_bank(self):
+        chars = make_chars()
+        chars[0].bags = A.Storage(at=1.0e9, slots=16, used=2, items=[A.BagItem(1, "Leinenstoff", 27, 1), A.BagItem(2, "Schwert", 1, 3)])
+        chars[0].money = 12345
+        _app, view = self.build(chars)
+        view.show_tab("bags")
+        flow = view.flows["bags"][0]
+        self.assertEqual(len(flow.get_children()), 2)
+        self.assertNotIn("bank", view.flows)
+        shown = [c.get_child().item.name for c in flow.get_children() if c.get_child_visible()]
+        self.assertEqual(shown, ["Leinenstoff", "Schwert"])
+        view.bag_search.set_text("schw")
+        view.filter_bags()
+        self.assertEqual([c.get_child().item.name for c in flow.get_children() if view.bag_match(c)], ["Schwert"])
+        view.select("Bert")                                    # Reiter bleibt offen und zeigt den neuen Charakter
+        self.assertEqual((view.inv_for, view.flows), ("R-Bert", {}))
+
+    def test_figure_scene_and_alpha_box(self):
+        pb = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, True, 8, 800, 600)
+        pb.fill(0)
+        pb.new_subpixbuf(300, 100, 200, 400).fill(0xff0000ff)
+        box = U.alpha_box(pb)
+        self.assertLess(abs(box.get_width() - 200), 20)
+        self.assertLess(abs(box.get_height() - 400), 20)
+        pb.fill(0)
+        self.assertEqual(U.alpha_box(pb).get_width(), 800)     # leeres Bild bleibt, wie es ist
+        _app, view = self.build()
+        view.hero.set_scene(box, None)
+        view.refresh_center()
+        self.assertFalse(view.tiles[("crest",)].get_visible())
+        self.assertIsNotNone(view.hero.cover(700, 500, now=True))
+
+    def test_tip_rows(self):
+        lines = [{"l": [["[Sword]", "q3", 0]], "r": []}, {"l": [["Set", "q", 0], [" (0/2)", "q", 0]], "r": []},
+                 {"l": [["Gürtel", "q0", 5]], "r": [], "indent": 1}, {"l": [["Hut", "q0", 6]], "r": [], "indent": 1},
+                 {"l": [["(1) Set: +8", "q0", 0]], "r": []}, {"l": [["(2) Set: +9", "q0", 0]], "r": []}]
+        rows = U.tip_rows(lines, "Schwert <x>", 3, [5])
+        self.assertIn("Schwert &lt;x&gt;", rows[0][0])         # Name aus dem Spiel, maskiert
+        self.assertIn("(1/2)", rows[1][0])
+        self.assertIn(U.WORN, rows[2][0])
+        self.assertNotIn(U.WORN, rows[3][0])
+        self.assertIn(U.TIP_COLORS["q2"], rows[4][0])
+        self.assertIn(U.TIP_COLORS["q0"], rows[5][0])
+
+    def test_tooltip_without_network_consent(self):
+        _app, view = self.build()
+        with mock.patch.object(U.I, "tooltip") as net:
+            tip = mock.Mock()
+            self.assertTrue(view.on_item_tip(view.hero, 0, 0, False, tip, A.GearItem(5, "Robe", 77, 20, 2)))
+            tip.set_custom.assert_called_once()
+            net.assert_not_called()
 
     def test_undecodable_file(self):
         bad = self.tmp / "bad.png"

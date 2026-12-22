@@ -185,6 +185,20 @@ def http_json(url, headers=None, body=None):
         raise ApiError(_("Ungültige Antwort (kein JSON)"), "other")
 
 
+def http_text(url, headers=None, limit=4 << 20, timeout=25):
+    """Textseite (https, UTF-8) mit Groessengrenze."""
+    if urllib.parse.urlparse(url).scheme != "https":
+        raise ApiError(_("Download nur über https erlaubt"), "download")
+    with _open(url, headers, timeout=timeout) as r:
+        try:
+            raw = r.read(limit + 1)
+        except (OSError, http.client.HTTPException) as e:
+            raise ApiError(_("Netzwerkfehler ({reason})").format(reason=e), "net") from e
+    if len(raw) > limit:
+        raise ApiError(_("Antwort zu groß"), "other")
+    return raw.decode("utf-8", "replace")
+
+
 def fmt_size(n):
     n = float(n or 0)
     for unit in ("B", "KB", "MB"):

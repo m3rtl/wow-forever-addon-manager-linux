@@ -261,6 +261,34 @@ C_Item = {
     end,
 }
 
+-- Taschen und Bank wie im Forever-Client (C_Container, C_Bank; Faecher sind Taschennummern)
+mock.bags = { [0] = { size = 16, items = {
+    [1] = { id = 6948, name = "Ruhestein", count = 1, quality = 1, icon = 134414 },
+    [3] = { id = 2589, name = "Leinenstoff", count = 20, quality = 1, icon = 132889 },
+    [4] = { id = 2589, name = "Leinenstoff", count = 7, quality = 1, icon = 132889 } } } }
+mock.bankTabs = { [0] = {}, [2] = {} }   -- Enum.BankType -> gekaufte Fachnummern
+mock.bankMoney = 0
+mock.bankLoaded = false                  -- Bankfaecher sind nur am Bankfenster lesbar
+C_Container = {
+    GetContainerNumSlots = function(b)
+        if b >= 6 and not mock.bankLoaded then return 0 end
+        return mock.bags[b] and mock.bags[b].size or 0
+    end,
+    GetContainerItemInfo = function(b, s)
+        local it = mock.bags[b] and mock.bags[b].items[s]
+        if not it then return nil end
+        return { itemID = it.id, itemName = it.name, stackCount = it.count, quality = it.quality, iconFileID = it.icon,
+            hyperlink = it.link or string.format("|cffffffff|Hitem:%d::::::::60:::::|h[%s]|h|r", it.id, it.name) }
+    end,
+}
+C_Bank = {
+    CanViewBank = function() return true end,
+    FetchPurchasedBankTabIDs = function(t) return mock.bankTabs[t] end,
+    FetchDepositedMoney = function() return mock.bankMoney end,
+}
+function mock.openBank() mock.bankLoaded = true; mock.fire("BANKFRAME_OPENED") end
+function mock.closeBank() mock.bankLoaded = false; mock.fire("BANKFRAME_CLOSED") end
+
 -- Spielzeit, Erfolge, Bildschirmfoto
 mock.playedRequests = 0
 function RequestTimePlayed() mock.playedRequests = mock.playedRequests + 1 end
@@ -300,6 +328,8 @@ Enum = {
         CountTimeOver1Ms = 5, CountTimeOver5Ms = 6, CountTimeOver10Ms = 7, CountTimeOver50Ms = 8,
         CountTimeOver100Ms = 9, CountTimeOver500Ms = 10, CountTimeOver1000Ms = 11,
     },
+    BagIndex = { Keyring = -1, Backpack = 0, ReagentBag = 5, CharacterBankTab_1 = 6, AccountBankTab_1 = 15 },
+    BankType = { Character = 0, Guild = 1, Account = 2 },
     AddOnEnableState = { None = 0, Some = 1, All = 2 },
 }
 

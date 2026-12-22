@@ -26,6 +26,7 @@ REGIONS = ("eu", "us", "kr", "tw")
 MAX_GEAR = 19
 MAX_SESSIONS = 20
 MAX_LIST = 10
+MAX_ITEMS = 500                  # verschiedene Gegenstaende je Tasche/Bank
 MAX_SESSION_SECONDS = 7 * 86400   # laengere Dauern sind Datenfehler
 PORTRAIT_MAX_BYTES = 25 * 1024 * 1024
 PORTRAIT_TOLERANCE = 30          # Sekunden zwischen Aufnahme-Zeitpunkt und Dateizeit
@@ -77,10 +78,36 @@ class GearItem:
     item_id: int = 0
     ilvl: int = 0
     quality: int = 1
+    ench: int = 0               # Verzauberungsnummer
+    bonus: str = ""             # Bonusnummern „1:2“ (Zufallswerte wie „des Tigers“)
+    icon: int = 0               # Bildnummer aus dem Spiel
 
     @property
     def slot_name(self):
         return SLOT_NAMES.get(self.slot, str(self.slot))
+
+
+@dataclass
+class BagItem:
+    """Ein Gegenstand in Tasche oder Bank, gleiche zusammengezaehlt."""
+    item_id: int
+    name: str = ""
+    count: int = 1
+    quality: int = 1
+    ench: int = 0
+    bonus: str = ""
+    icon: int = 0
+    ilvl: int = 0
+
+
+@dataclass
+class Storage:
+    """Inhalt der Taschen, der Bank oder der Kontobank zum Zeitpunkt `at`."""
+    at: float = 0.0
+    slots: int = 0
+    used: int = 0
+    items: list = field(default_factory=list)
+    money: int = 0              # nur Kontobank
 
 
 @dataclass
@@ -144,6 +171,8 @@ class Character:
     stats: CharStats = field(default_factory=CharStats)
     sessions: list = field(default_factory=list)  # neueste zuerst, hoechstens 20
     portrait_shot: float = 0.0  # Zeitpunkt des letzten Heldenbilds; 0 = nie
+    bags: Storage | None = None
+    bank: Storage | None = None
 
     @property
     def class_label(self):
@@ -215,8 +244,34 @@ def _gear(c) -> list:
         if slot <= 0:
             continue
         q = _i(g.get("quality"))
-        out.append(GearItem(slot, _s(g.get("name")), _i(g.get("id")), _i(g.get("ilvl")), q if 0 <= q <= 7 else 1))
+        out.append(GearItem(slot, _s(g.get("name")), _i(g.get("id")), _i(g.get("ilvl")), q if 0 <= q <= 7 else 1,
+                            _count(g.get("ench")), _bonus(g.get("bonus")), _count(g.get("icon"))))
     return sorted(out, key=lambda g: g.slot)
+
+
+def _bonus(v) -> str:
+    s = _s(v)
+    return s if re.fullmatch(r"\d{1,9}(:\d{1,9}){0,15}", s) else ""
+
+
+def _storage(raw) -> Storage | None:
+    """Tascheninhalt; None, solange das Begleit-Addon ihn nicht kennt (alte Version oder Bank nie geoeffnet)."""
+    if not isinstance(raw, dict) or C._num(raw.get("at")) <= 0:
+        return None
+    items = []
+    for d in C._dicts(raw.get("items"))[:MAX_ITEMS]:
+        iid, q = _count(d.get("id")), _i(d.get("quality"))
+        if iid:
+            items.append(BagItem(iid, _s(d.get("name"), 80), max(1, _i(d.get("count"))), q if 0 <= q <= 7 else 1,
+                                 _count(d.get("ench")), _bonus(d.get("bonus")), _count(d.get("icon"))))
+    items.sort(key=lambda x: (-x.quality, x.name.lower(), x.item_id))
+    return Storage(C._num(raw.get("at")), _count(raw.get("slots")), _count(raw.get("used")), items, _count(raw.get("money")))
+
+
+def account_banks(src) -> list:
+    """Kontobanken aller Spielkonten (meist eine)."""
+    db = src if isinstance(src, C.CompanionDB) else (C.read_db(src) if src else None)
+    return [s for s in (_storage(b) for b in db.account_banks) if s] if db else []
 
 
 def _count(v) -> int:
@@ -287,7 +342,7 @@ def characters(src) -> list:
             ilvl=C._num(c.get("ilvl")), ilvl_max=C._num(c.get("ilvlMax")), last=C._num(c.get("last")),
             professions=_professions(c), gear=_gear(c), played_total=_count(c.get("playedTotal")),
             played_level=_count(c.get("playedLevel")), stats=_stats(c.get("stats")), sessions=_sessions(c.get("sessions")),
-            portrait_shot=max(0.0, C._num(c.get("portraitShot")))))
+            portrait_shot=max(0.0, C._num(c.get("portraitShot"))), bags=_storage(c.get("bags")), bank=_storage(c.get("bank"))))
     out.sort(key=lambda c: -c.last)
     return out
 
@@ -638,6 +693,11 @@ def icons_choice(mgr):
     return v if isinstance(v, bool) else None
 
 
+def armory_images(mgr) -> bool:
+    """Charakterbilder aus dem Online-Arsenal laden? Standard ja; gesendet werden nur Region und Charaktername."""
+    return load_settings(mgr).get("armory") is not False
+
+
 def recs_for_profession(recs, prof) -> list:
     """Empfehlungen, die ausdruecklich wegen dieses Berufs genannt werden (nicht die fuer alle Berufe)."""
     why = _("für {profession}").format(profession=prof.name)
@@ -688,7 +748,7 @@ def _name_parts(char) -> list:
 
 def armory_url(char, reg="eu", lang=None) -> str | None:
     """Adresse im Online-Arsenal. Das Schema braucht Vor- und Nachname; ohne Nachname gibt es keine Adresse.
-    UNVERIFIZIERT: Schema nur aus Sekundaerquellen, nicht mit einem echten Namen getestet."""
+    Mit echten Charakteren geprueft (12/2026); ohne Anmeldung erreichbar, ab Stufe 10."""
     parts = _name_parts(char)
     if len(parts) < 2 or reg not in REGIONS:
         return None
@@ -860,6 +920,10 @@ def _details(c, reg, recs, out):
         out(_("Gold: {money}").format(money=fmt_money(c.money)))
     if c.ilvl:
         out(_("Gegenstandsstufe: {ilvl}").format(ilvl=_fmt_ilvl(c)))
+    for label, box in ((_("Taschen"), c.bags), (_("Bank"), c.bank)):
+        if box:
+            out(_("{name}: {used}/{slots} Plätze, {n} verschiedene Gegenstände (Stand {date})").format(
+                name=label, used=box.used, slots=box.slots, n=len(box.items), date=_date(box.at)))
     if c.achievement_points:
         out(_("Erfolgspunkte: {n}").format(n=c.achievement_points))
     out(_("Berufe: {text}").format(text=_prof_text(c)))

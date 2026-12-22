@@ -387,6 +387,7 @@ class CompanionDB:
     lost_sv: int = 0
     build: str = ""
     settings: dict = field(default_factory=dict)
+    account_banks: list = field(default_factory=list)  # Kontobank je Spielkonto (accountBank)
     files: int = 0
     complete: bool = True                               # False: eine Datei war nur teilweise lesbar
 
@@ -523,6 +524,8 @@ def read_db(wtf) -> CompanionDB | None:
             if rid and rid not in seen_req:
                 seen_req.add(rid)
                 db.requests.append(r)
+        if isinstance(raw.get("accountBank"), dict):
+            db.account_banks.append(raw["accountBank"])
         db.lost_sv += int(_num(raw.get("lostSV")))
         if mtime >= newest:                      # Stand der zuletzt gespielten Datei
             newest = mtime
