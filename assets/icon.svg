@@ -1,16 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="128" height="128">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c5f74"/><stop offset="1" stop-color="#0b1c23"/></linearGradient>
-    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f2dcc0"/><stop offset="1" stop-color="#b98a5e"/></linearGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0c5f70"/><stop offset="0.5" stop-color="#053745"/><stop offset="1" stop-color="#021a26"/></linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e0a878"/><stop offset="1" stop-color="#b0683c"/></linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6cf98"/><stop offset="0.5" stop-color="#dea468"/><stop offset="1" stop-color="#bf7a3e"/></linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe6bf"/><stop offset="1" stop-color="#94562a"/></linearGradient>
   </defs>
-  <rect width="128" height="128" rx="26" fill="url(#bg)"/>
-  <rect x="4" y="4" width="120" height="120" rx="23" fill="none" stroke="#9c7a5c" stroke-width="2.5"/>
-  <g fill="url(#gold)">
-    <rect x="30" y="36" width="60" height="60" rx="6"/>
-    <circle cx="60" cy="34" r="10"/>
-    <circle cx="92" cy="66" r="10"/>
+  <rect x="3" y="3" width="506" height="506" rx="72" fill="url(#bg)" stroke="url(#rim)" stroke-width="6"/>
+  <g transform="translate(-10 11)">
+  <path d="M400 180C404 206 414 218 426 206A41 43 0 1 1 426 274C414 262 404 284 400 310A182 182 0 1 1 400 180Z" fill="url(#gold)" stroke="url(#edge)" stroke-width="5" stroke-linejoin="round"/>
+  <circle cx="230" cy="245" r="142" fill="#04303c" stroke="#94562a" stroke-width="4"/>
+  <path d="M114 301C96 215 150 134 238 134C298 134 338 180 338 238C338 300 298 342 246 342C206 342 178 316 178 282C178 246 206 222 235 222C254 222 268 238 261 263C257 250 248 245 239 246C228 248 222 257 222 267C222 284 235 296 252 296C280 296 299 272 299 243C299 206 272 181 236 181C178 181 128 226 114 301Z" fill="#19eef8"/>
   </g>
-  <circle cx="28" cy="66" r="10" fill="#10323e"/>
-  <circle cx="92" cy="94" r="21" fill="#46bcd6" stroke="#10323e" stroke-width="4"/>
-  <path d="M92 103V84M83 92l9-9 9 9" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
