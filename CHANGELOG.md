@@ -2,6 +2,18 @@
 
 Alle nennenswerten Änderungen am WoW: Forever Addon-Manager. Die Abschnitte dienen zugleich als Text der GitHub-Releases.
 
+## 1.0.5 – 2026-12-23
+
+### Geändert
+
+- **„Neues Addon …“ ist hervorgehoben** und trägt ein Plus-Symbol. Einen zweiten Plus-Knopf gibt es oben in der Leiste; er ist auch in der Ansicht „Charaktere“ erreichbar.
+- „Im Browser laden …“ steht jetzt rechts, direkt neben „Neues Addon …“.
+- In der oberen Leiste steht der Knopf zum Aktualisieren der Liste jetzt links vom Logo.
+
+### Behoben
+
+- Knöpfe unter der Addon-Liste sind nur noch anklickbar, wenn sie etwas bewirken: „Alle Updates markieren“ nur bei noch nicht markierten Updates, „Deinstallieren …“ nur mit mindestens einem Häkchen und „Im Browser laden …“ nur mit einer gewählten Zeile. Sonst nennt der Tooltip den Grund.
+
 ## 1.0.4 – 2026-12-22
 
 ### Neu

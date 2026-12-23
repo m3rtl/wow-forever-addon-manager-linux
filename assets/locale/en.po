@@ -6963,3 +6963,15 @@ msgstr "Forever theme (dark); off: system colours"
 #: wfa_http.py
 msgid "Antwort zu groß"
 msgstr "Response too large"
+
+#: wfa_gui.py
+msgid "Neues Addon installieren (Strg+N)"
+msgstr "Install new addon (Ctrl+N)"
+
+#: wfa_gui.py
+msgid "Alle Updates sind schon markiert."
+msgstr "All updates are already selected."
+
+#: wfa_gui.py
+msgid "Es gibt keine Updates."
+msgstr "There are no updates."

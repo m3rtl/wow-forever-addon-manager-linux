@@ -80,6 +80,11 @@
   </supports>
 
   <releases>
+    <release version="1.0.5" date="2026-12-23">
+      <description>
+        <p>Buttons below the addon list are only active when they have something to do. "New addon" is highlighted and has a second plus button in the header bar.</p>
+      </description>
+    </release>
     <release version="1.0.4" date="2026-12-22">
       <description>
         <p>New look, character pictures from the online armory, full item tooltips on equipped gear, and a new inventory tab with bags, bank, account bank and gold. The bar about the last play session is gone.</p>

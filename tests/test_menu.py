@@ -121,6 +121,39 @@ class MenuTests(OfflineCase):
             self.assertIs(item.get_child().get_accel_widget(), item)
             self.assertTrue(group.query(key, ctrl), text)
 
+    def test_action_buttons_only_active_when_useful(self):
+        app, mocks = self.build()
+        def pkg(key, status):
+            p = core.Package(key=key, name=key, folders=[key])
+            p.status = status
+            if status == core.UPDATE:
+                p.remote = mock.Mock(version="2", page_url=None)
+            return p
+        state = lambda: tuple(b.get_sensitive() for b in (app.mark_btn, app.uninstall_btn, app.browser_btn))
+        self.assertEqual(state(), (False, False, False))
+        app.ready = True
+        app.pkgs = [pkg("A", core.CURRENT)]
+        with mock.patch.object(app.mgr, "updatable", side_effect=lambda ps: [p for p in ps if p.status == core.UPDATE]):
+            app.render()
+            app.tree.get_selection().unselect_all()
+            self.assertEqual(state(), (False, False, False))
+            app.on_toggled(None, "0")
+            self.assertEqual(state(), (False, True, False))
+            app.on_toggled(None, "0")
+            app.tree.get_selection().select_path(Gtk.TreePath.new_from_string("0"))
+            self.assertEqual(state(), (False, False, True))
+            app.pkgs = [pkg("A", core.CURRENT), pkg("B", core.UPDATE)]
+            app.render()
+            self.assertEqual(state(), (True, False, False))
+            app.on_mark_all()
+            self.assertEqual(state(), (False, True, False))
+            app.set_busy(True)
+            self.assertEqual(state(), (False, False, False))
+            self.assertFalse(app.add_btn.get_sensitive())
+            app.set_busy(False)
+            app.add_btn.clicked()
+            self.assertEqual(mocks["on_new_addon"].call_count, 1)
+
 
 if __name__ == "__main__":
     unittest.main()

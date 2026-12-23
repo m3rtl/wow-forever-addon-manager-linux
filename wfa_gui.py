@@ -547,8 +547,13 @@ class App:
         self.refresh_stack.add_named(self.refresh_spinner, "spin")
         self.refresh_btn.add(self.refresh_stack)
         self.refresh_btn.connect("clicked", lambda *_a: self.rescan())
-        hb.pack_start(make_brand())
+        # Zweiter Zugang zu „Neues Addon“, in beiden Hauptansichten erreichbar
+        self.add_btn = Gtk.Button(image=Gtk.Image.new_from_icon_name("list-add-symbolic", Gtk.IconSize.BUTTON),
+                                  tooltip_text=_("Neues Addon installieren (Strg+N)"))
+        self.add_btn.connect("clicked", self.on_new_addon)
         hb.pack_start(self.refresh_btn)
+        hb.pack_start(self.add_btn)
+        hb.pack_start(make_brand())
         # Installations-Umschalter: nur bei >= 2 Installationen sichtbar (update_subtitle)
         self.inst_btn = Gtk.MenuButton(tooltip_text=_("Installation wechseln"), no_show_all=True)
         ib = Gtk.Box(spacing=4)
@@ -733,12 +738,16 @@ class App:
         self.browser_btn.connect("clicked", self.on_browser_selected)
         for b in (self.news_btn, self.uninstall_btn, self.browser_btn):
             b.get_style_context().add_class("wfa-flat")
-        self.new_btn = Gtk.Button(label=_("Neues Addon …"))
+        self.new_btn = Gtk.Button(label=_("Neues Addon …"), always_show_image=True,
+                                  image=Gtk.Image.new_from_icon_name("list-add-symbolic", Gtk.IconSize.BUTTON))
+        self.new_btn.get_style_context().add_class("suggested-action")
         self.new_btn.connect("clicked", self.on_new_addon)
-        for b in (self.update_btn, self.mark_btn, self.news_btn, self.uninstall_btn, self.browser_btn):
+        for b in (self.update_btn, self.mark_btn, self.news_btn, self.uninstall_btn):
             bar.pack_start(b, False, False, 0)
         bar.pack_end(self.new_btn, False, False, 0)
+        bar.pack_end(self.browser_btn, False, False, 0)   # links neben „Neues Addon“
         self.buttons = [self.update_btn, self.mark_btn, self.news_btn, self.uninstall_btn, self.browser_btn, self.new_btn]
+        self.tree.get_selection().connect("changed", lambda *_a: self.update_actions())
         outer.pack_start(bar, False, False, 0)
 
         # Download-Fortschritt: nur sichtbar, solange etwas geladen wird
@@ -940,9 +949,19 @@ class App:
             label += " " + ngettext("(1 ausgeblendet)", "({n} ausgeblendet)", hidden).format(n=hidden)
         self.update_btn.set_label(label)
         self.update_btn.set_sensitive(n > 0 and not working)
-        self.mark_btn.set_sensitive(not working)
-        self.news_btn.set_sensitive(bool(self.mgr.updatable(self.pkgs)) and not working)
-        for b in (self.uninstall_btn, self.browser_btn, self.new_btn):
+        # Nur anklickbar, was auch etwas bewirkt; der Tooltip nennt sonst den Grund
+        ups = {p.key for p in self.mgr.updatable(self.pkgs)}
+        marked = {r[C_KEY] for r in self.store if r[C_CHECK]}
+        self.mark_btn.set_sensitive(bool(ups - marked) and not working)
+        self.mark_btn.set_tooltip_text(None if ups - marked else
+                                       _("Alle Updates sind schon markiert.") if ups else _("Es gibt keine Updates."))
+        self.news_btn.set_sensitive(bool(ups) and not working)
+        self.uninstall_btn.set_sensitive(bool(marked) and not working)
+        self.uninstall_btn.set_tooltip_text(None if marked else _("Markiere die Addons mit einem Häkchen."))
+        chosen = self.selected_pkg() is not None
+        self.browser_btn.set_sensitive(chosen and not working)
+        self.browser_btn.set_tooltip_text(None if chosen else _("Wähle eine Zeile in der Liste."))
+        for b in (self.new_btn, self.add_btn):
             b.set_sensitive(not working)
 
     def on_delete(self, *_a):
