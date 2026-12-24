@@ -55,6 +55,15 @@ local function playerLevel()
     return nil
 end
 
+-- Eine Stufe sinkt nie. UnitLevel liefert nach einem Aufstieg teils noch die alte Stufe (oder einen geheimen Wert);
+-- deshalb zaehlen auch die Aufstiege selbst (cur.ups), und ein kleinerer Wert ueberschreibt nichts.
+local function raiseLevel(lv)
+    local from, to = number(cur.levelFrom) or 0, number(cur.levelTo) or 0
+    if from > 0 then to = max(to, from + (number(cur.ups) or 0)) end
+    cur.levelTo = max(to, lv or 0)
+    if c and cur.levelTo > (number(c.level) or 0) then c.level = cur.levelTo end
+end
+
 -- Sitzungsdauer, Stufe und Gegenstandsstufe nachfuehren.
 local function touch()
     if not (cur and st) then return end
@@ -65,8 +74,7 @@ local function touch()
     cur.seconds = (cur.seconds or 0) + delta
     st.seconds = st.seconds + delta
     cur.touched = now
-    local lv = playerLevel()
-    if lv then cur.levelTo = lv end
+    raiseLevel(playerLevel())
     if not ns.inCombat() then
         local il = equippedIlvl()
         if il then
@@ -188,8 +196,8 @@ end)
 ns.On("PLAYER_LEVEL_UP", function(_, level)
     if not cur then return end
     st.levels = st.levels + 1
-    local lv = number(level)
-    if lv and lv > 0 then cur.levelTo = lv end
+    cur.ups = (number(cur.ups) or 0) + 1
+    raiseLevel(number(level))
     touch()
     if ns.db and ns.db.settings.autoPortrait then S.AutoSoon() end
 end)

@@ -2,6 +2,26 @@
 
 Alle nennenswerten Änderungen am WoW: Forever Addon-Manager. Die Abschnitte dienen zugleich als Text der GitHub-Releases.
 
+## 1.0.6 – 2026-12-24
+
+### Neu
+
+- **Charaktere sortieren**: Die Karten links lassen sich mit der Maus ziehen, mit Alt+↑ und Alt+↓ verschieben oder nach letztem Spielen, Stufe, Name, Klasse, Gegenstandsstufe, Gold oder Spielzeit ordnen. Per Rechtsklick kannst du einen Charakter ausblenden oder seinen Steckbrief kopieren.
+- **Tipps**: Ein neuer Reiter zeigt, was sich bei einem Charakter lohnt, zum Beispiel stärkere Teile in den Taschen, leere Plätze, fehlende Verzauberungen, ausgereizte Berufe, volle Taschen oder Material, das ein anderer Charakter brauchen kann. Jeder Tipp lässt sich ausblenden. Eigene Aufgaben kannst du dort ebenfalls notieren.
+- **Alle Gegenstände**: Unter „Alle Charaktere“ durchsuchst du Ausrüstung, Taschen und Banken aller Charaktere auf einmal.
+- **Übersicht über alle Charaktere**: Anstehendes, eine sortierbare Vergleichstabelle, die Berufe auf dem Konto und die Spielzeit der letzten 7 Tage.
+- **Statistik**: Tempo je Stufe, Quests und Gold je Stunde sowie eine Schätzung bis zur nächsten runden Stufe. Frühere Sitzungen lassen sich aufklappen.
+
+### Geändert
+
+- Die Charakteransicht ist aufgeräumt: „Berufe“ und „Addons“ sind ein Reiter, Kacheln ohne Aussage und doppelte Angaben sind weg, und die Fußleiste erscheint nur noch, wo sie gebraucht wird.
+- `--chars NAME` nennt zusätzlich die Tipps.
+
+### Behoben
+
+- Im Sitzungsverlauf fehlten manche Stufenaufstiege, obwohl sie in der Summe mitgezählt waren. Das Begleit-Addon 1.3.1 hält sie jetzt fest, für ältere Sitzungen ergänzt sie der Manager. Das Begleit-Addon aktualisiert sich von selbst.
+- Nach einem Stufenaufstieg zeigte der Manager bis zum nächsten Einloggen noch die alte Stufe.
+
 ## 1.0.5 – 2026-12-23
 
 ### Geändert

@@ -6433,10 +6433,6 @@ msgid "Im Arsenal öffnen"
 msgstr "Open in the armory"
 
 #: wfa_arsenal_ui.py
-msgid "Berufe"
-msgstr "Professions"
-
-#: wfa_arsenal_ui.py
 msgid "Ausrüstung"
 msgstr "Equipment"
 
@@ -6587,20 +6583,8 @@ msgid "max. {ilvl}"
 msgstr "max. {ilvl}"
 
 #: wfa_arsenal_ui.py
-msgid "Empfohlen: {names}"
-msgstr "Recommended: {names}"
-
-#: wfa_arsenal_ui.py
-msgid "Keine eigene Empfehlung."
-msgstr "No specific recommendation."
-
-#: wfa_arsenal_ui.py
 msgid "Hauptberufe"
 msgstr "Primary professions"
-
-#: wfa_arsenal_ui.py
-msgid "Nebenberufe"
-msgstr "Secondary professions"
 
 #: wfa_arsenal_ui.py
 msgid "Nur Addons für {profession}"
@@ -6761,14 +6745,6 @@ msgid "Die Statistik wird erst ab dem Begleit-Addon 1.2.0 gesammelt. Aktualisier
 msgstr "Statistics are only collected from companion add-on 1.2.0 on. Update it under \"Game & performance\" and play one session with this character."
 
 #: wfa_arsenal_ui.py
-msgid "Gesamtspielzeit"
-msgstr "Total play time"
-
-#: wfa_arsenal_ui.py
-msgid "Erfasste Spielzeit"
-msgstr "Recorded play time"
-
-#: wfa_arsenal_ui.py
 msgid "seit dem Begleit-Addon"
 msgstr "since the companion add-on"
 
@@ -6801,10 +6777,6 @@ msgid "Beste Gegenstandsstufe"
 msgstr "Best item level"
 
 #: wfa_arsenal_ui.py
-msgid "Dabei seit"
-msgstr "Playing since"
-
-#: wfa_arsenal_ui.py
 msgid "%d.%m.%Y"
 msgstr "%Y-%m-%d"
 
@@ -6817,10 +6789,6 @@ msgid "Nichts Besonderes in dieser Sitzung."
 msgstr "Nothing special in this session."
 
 #: wfa_arsenal_ui.py
-msgid "Sitzungsverlauf"
-msgstr "Session history"
-
-#: wfa_arsenal_ui.py
 msgid "Spielzeit je Tag"
 msgstr "Play time per day"
 
@@ -6831,10 +6799,6 @@ msgstr "Total over the last {n} days: {t}"
 #: wfa_arsenal_ui.py
 msgid "In den letzten 14 Tagen wurde nichts erfasst."
 msgstr "Nothing was recorded in the last 14 days."
-
-#: wfa_arsenal_ui.py
-msgid "Spielzeit je Charakter"
-msgstr "Play time per character"
 
 #: wfa_arsenal_ui.py
 msgid "Spielzeit je Tag, alle Charaktere"
@@ -6952,10 +6916,6 @@ msgstr "as of {when}"
 msgid "Gold gesamt"
 msgstr "Total gold"
 
-#: wfa_arsenal_ui.py
-msgid "Gold je Charakter"
-msgstr "Gold per character"
-
 #: wfa_gui.py
 msgid "Forever-Theme (dunkel); aus: Farben des Systems"
 msgstr "Forever theme (dark); off: system colours"
@@ -6975,3 +6935,439 @@ msgstr "All updates are already selected."
 #: wfa_gui.py
 msgid "Es gibt keine Updates."
 msgstr "There are no updates."
+
+#: wfa_arsenal.py
+msgid "{silver} Silber"
+msgstr "{silver} silver"
+
+#: wfa_arsenal.py
+msgid "{copper} Kupfer"
+msgstr "{copper} copper"
+
+#: wfa_arsenal.py
+msgid "Was als Nächstes ansteht:"
+msgstr "What to do next:"
+
+#: wfa_arsenal_ui.py
+msgid "Charaktere sortieren"
+msgstr "Sort characters"
+
+#: wfa_arsenal_ui.py
+msgid "Du kannst die Karten auch mit der Maus ziehen oder mit Alt+↑ und Alt+↓ verschieben."
+msgstr "You can also drag the cards with the mouse or move them with Alt+↑ and Alt+↓."
+
+#: wfa_arsenal_ui.py
+msgid "Ausgeblendete zeigen ({n})"
+msgstr "Show hidden ({n})"
+
+#: wfa_arsenal_ui.py
+msgid "Ganz nach oben"
+msgstr "Move to top"
+
+#: wfa_arsenal_ui.py
+msgid "Nach oben"
+msgstr "Move up"
+
+#: wfa_arsenal_ui.py
+msgid "Nach unten"
+msgstr "Move down"
+
+#: wfa_arsenal_ui.py
+msgid "Steckbrief kopieren"
+msgstr "Copy character sheet"
+
+#: wfa_arsenal_ui.py
+msgid "Wieder einblenden"
+msgstr "Show again"
+
+#: wfa_arsenal_ui.py
+msgid "Aus der Liste ausblenden"
+msgstr "Hide from list"
+
+#: wfa_arsenal_ui.py
+msgid "Tipps"
+msgstr "Tips"
+
+#: wfa_arsenal_ui.py
+msgid "Berufe & Addons"
+msgstr "Professions & addons"
+
+#: wfa_arsenal_ui.py
+msgid "Bei allen Charakteren suchen"
+msgstr "Search all characters"
+
+#: wfa_arsenal_ui.py
+msgid "Eigene Aufgabe notieren und Enter drücken …"
+msgstr "Write down a task and press Enter …"
+
+#: wfa_arsenal_ui.py
+msgid "Schwächer als der Rest: zuerst ersetzen"
+msgstr "Weaker than the rest: replace first"
+
+#: wfa_arsenal_ui.py
+msgid "{n} Addon"
+msgid_plural "{n} Addons"
+msgstr[0] "{n} addon"
+msgstr[1] "{n} addons"
+
+#: wfa_arsenal_ui.py
+msgid "Diesen Tipp ausblenden"
+msgstr "Hide this tip"
+
+#: wfa_arsenal_ui.py
+msgid "Erledigt"
+msgstr "Done"
+
+#: wfa_arsenal_ui.py
+msgid "Aufgabe erledigt."
+msgstr "Task done."
+
+#: wfa_arsenal_ui.py
+msgid "Rückgängig"
+msgstr "Undo"
+
+#: wfa_arsenal_ui.py
+msgid "Alles erledigt, hier steht gerade nichts an."
+msgstr "All done, nothing to do right now."
+
+#: wfa_arsenal_ui.py
+msgid "{n} ausgeblendeten Tipp wieder zeigen"
+msgid_plural "{n} ausgeblendete Tipps wieder zeigen"
+msgstr[0] "Show {n} hidden tip again"
+msgstr[1] "Show {n} hidden tips again"
+
+#: wfa_arsenal_ui.py
+msgid "Tipps ({n})"
+msgstr "Tips ({n})"
+
+#: wfa_arsenal_ui.py
+msgid "Spielzeit"
+msgstr "Time played"
+
+#: wfa_arsenal_ui.py
+msgid "davon erfasst: {time}"
+msgstr "recorded: {time}"
+
+#: wfa_arsenal_ui.py
+msgid "zuletzt {time} je Stufe"
+msgstr "recently {time} per level"
+
+#: wfa_arsenal_ui.py
+msgid "{n} je Stunde"
+msgstr "{n} per hour"
+
+#: wfa_arsenal_ui.py
+msgid "Bei diesem Tempo erreichst du Stufe {level} nach etwa {time} Spielzeit."
+msgstr "At this pace you will reach level {level} after about {time} of play."
+
+#: wfa_arsenal_ui.py
+msgid "Frühere Sitzungen"
+msgstr "Earlier sessions"
+
+#: wfa_arsenal_ui.py
+msgid "Aufgezeichnet seit {date}: {n} Sitzung"
+msgid_plural "Aufgezeichnet seit {date}: {n} Sitzungen"
+msgstr[0] "Recorded since {date}: {n} session"
+msgstr[1] "Recorded since {date}: {n} sessions"
+
+#: wfa_arsenal_ui.py
+msgid "Ohne Abmelden beendet, zum Beispiel nach /reload oder einem Absturz"
+msgstr "Ended without logging out, for example after /reload or a crash"
+
+#: wfa_arsenal_ui.py
+msgid "Alle Gegenstände"
+msgstr "All items"
+
+#: wfa_arsenal_ui.py
+msgid "Auf allen Charakteren suchen …"
+msgstr "Search all characters …"
+
+#: wfa_arsenal_ui.py
+msgid "Gegenstand"
+msgstr "Item"
+
+#: wfa_arsenal_ui.py
+msgid "Anzahl"
+msgstr "Count"
+
+#: wfa_arsenal_ui.py
+msgid "Ort"
+msgstr "Location"
+
+#: wfa_arsenal_ui.py
+msgid "Nichts gefunden. Taschen und Bank erscheinen erst, wenn das Begleit-Addon sie im Spiel gesehen hat."
+msgstr "Nothing found. Bags and bank only appear once the companion addon has seen them in game."
+
+#: wfa_arsenal_ui.py
+msgid "{n} Eintrag, zusammen {sum} Stück"
+msgid_plural "{n} Einträge, zusammen {sum} Stück"
+msgstr[0] "{n} entry, {sum} in total"
+msgstr[1] "{n} entries, {sum} in total"
+
+#: wfa_arsenal_ui.py
+msgid "Letzte 7 Tage"
+msgstr "Last 7 days"
+
+#: wfa_arsenal_ui.py
+msgid "7 Tage davor: {time}"
+msgstr "7 days before: {time}"
+
+#: wfa_arsenal_ui.py
+msgid "Charaktere im Vergleich"
+msgstr "Characters compared"
+
+#: wfa_arsenal_ui.py
+msgid "Was als Nächstes ansteht"
+msgstr "What to do next"
+
+#: wfa_arsenal_ui.py
+msgid "{n} weiterer Tipp"
+msgid_plural "{n} weitere Tipps"
+msgstr[0] "{n} more tip"
+msgstr[1] "{n} more tips"
+
+#: wfa_arsenal_ui.py
+msgid "Taschen frei"
+msgstr "Free bag slots"
+
+#: wfa_arsenal_ui.py
+msgid "Berufe auf dem Konto"
+msgstr "Professions on this account"
+
+#: wfa_arsenal_ui.py
+msgid "Fehlt noch: {names}"
+msgstr "Still missing: {names}"
+
+#: wfa_insights.py
+msgid "Alchemie"
+msgstr "Alchemy"
+
+#: wfa_insights.py
+msgid "Schmiedekunst"
+msgstr "Blacksmithing"
+
+#: wfa_insights.py
+msgid "Verzauberkunst"
+msgstr "Enchanting"
+
+#: wfa_insights.py
+msgid "Ingenieurskunst"
+msgstr "Engineering"
+
+#: wfa_insights.py
+msgid "Kräuterkunde"
+msgstr "Herbalism"
+
+#: wfa_insights.py
+msgid "Lederverarbeitung"
+msgstr "Leatherworking"
+
+#: wfa_insights.py
+msgid "Bergbau"
+msgstr "Mining"
+
+#: wfa_insights.py
+msgid "Kürschnerei"
+msgstr "Skinning"
+
+#: wfa_insights.py
+msgid "Schneiderei"
+msgstr "Tailoring"
+
+#: wfa_insights.py
+msgid "Kochkunst"
+msgstr "Cooking"
+
+#: wfa_insights.py
+msgid "Angeln"
+msgstr "Fishing"
+
+#: wfa_insights.py
+msgid "Erste Hilfe"
+msgstr "First Aid"
+
+#: wfa_insights.py
+msgid "Stoffe"
+msgstr "cloth"
+
+#: wfa_insights.py
+msgid "Kräuter"
+msgstr "herbs"
+
+#: wfa_insights.py
+msgid "Erze und Barren"
+msgstr "ore and bars"
+
+#: wfa_insights.py
+msgid "Leder"
+msgstr "leather"
+
+#: wfa_insights.py
+msgid "Verzauberungsmaterial"
+msgstr "enchanting materials"
+
+#: wfa_insights.py
+msgid "Eigene Reihenfolge"
+msgstr "Custom order"
+
+#: wfa_insights.py
+msgid "Zuletzt gespielt"
+msgstr "Last played"
+
+#: wfa_insights.py
+msgid "Bessere Ausrüstung liegt schon bereit"
+msgstr "Better gear is already waiting"
+
+#: wfa_insights.py
+msgid "In den Taschen liegen stärkere Teile: Gegenstandsstufe {a} → {b} ist sofort möglich."
+msgstr "There are stronger pieces in your bags: item level {a} → {b} is possible right away."
+
+#: wfa_insights.py
+msgid "Diese Teile zuerst ersetzen"
+msgstr "Replace these pieces first"
+
+#: wfa_insights.py
+msgid "und {n} weitere"
+msgstr "and {n} more"
+
+#: wfa_insights.py
+msgid "{name} kann Verzauberkunst ({rank})."
+msgstr "{name} knows Enchanting ({rank})."
+
+#: wfa_insights.py
+msgid "{prof}: nächsten Rang lernen"
+msgstr "{prof}: learn the next rank"
+
+#: wfa_insights.py
+msgid "{rank}/{max} ist erreicht. Ohne den nächsten Rang vom Lehrer steigt der Beruf nicht weiter."
+msgstr "{rank}/{max} reached. Without the next rank from a trainer the profession will not rise any further."
+
+#: wfa_insights.py
+msgid "{prof}: bald am Limit"
+msgstr "{prof}: close to the cap"
+
+#: wfa_insights.py
+msgid "Noch {n} Punkte bis {max}, dann brauchst du den nächsten Rang."
+msgstr "{n} points left to {max}, then you need the next rank."
+
+#: wfa_insights.py
+msgid "Neben {prof} passt noch ein zweiter Hauptberuf."
+msgstr "There is room for a second primary profession next to {prof}."
+
+#: wfa_insights.py
+msgid "Zwei Hauptberufe sind möglich."
+msgstr "You can have two primary professions."
+
+#: wfa_insights.py
+msgid "{prof} ergänzt ihn gut und fehlt noch auf dem Konto."
+msgstr "{prof} goes well with it and is still missing on this account."
+
+#: wfa_insights.py
+msgid "{prof} ergänzt ihn gut."
+msgstr "{prof} goes well with it."
+
+#: wfa_insights.py
+msgid "Erst bei {rank}, das ist wenig für Stufe {level}."
+msgstr "Only at {rank}, which is low for level {level}."
+
+#: wfa_insights.py
+msgid "Erste Hilfe nachziehen"
+msgstr "Catch up on First Aid"
+
+#: wfa_insights.py
+msgid "Taschen noch unbekannt"
+msgstr "Bags not known yet"
+
+#: wfa_insights.py
+msgid "Einmal mit {name} einloggen und wieder abmelden, dann erscheinen Taschen und Verzauberungen."
+msgstr "Log in with {name} once and log out again, then bags and enchantments will appear."
+
+#: wfa_insights.py
+msgid "Taschen fast voll"
+msgstr "Bags almost full"
+
+#: wfa_insights.py
+msgid "Graue Gegenstände verkaufen"
+msgstr "Sell grey items"
+
+#: wfa_insights.py
+msgid "Bankinhalt noch unbekannt"
+msgstr "Bank contents not known yet"
+
+#: wfa_insights.py
+msgid "Im Spiel einmal die Bank öffnen, danach zeigt der Manager den Inhalt."
+msgstr "Open the bank once in game, then the manager shows its contents."
+
+#: wfa_insights.py
+msgid "Material für {name}"
+msgstr "Materials for {name}"
+
+#: wfa_insights.py
+msgid "{n} × {what} liegen ungenutzt hier. {name} kann sie für {prof} brauchen."
+msgstr "{n} × {what} lying unused here. {name} can use them for {prof}."
+
+#: wfa_insights.py
+msgid "Gesamtspielzeit unbekannt"
+msgstr "Total time played unknown"
+
+#: wfa_insights.py
+msgid "Im Spiel einmal /played eingeben, dann steht sie in der Statistik."
+msgstr "Type /played once in game, then it appears in the statistics."
+
+#: wfa_insights.py
+msgid "Angelegt"
+msgstr "Equipped"
+
+#: wfa_insights.py
+msgid "heute"
+msgstr "today"
+
+#: wfa_insights.py
+msgid "gestern"
+msgstr "yesterday"
+
+#: wfa_insights.py
+msgid "vor {n} Tagen"
+msgstr "{n} days ago"
+
+#: wfa_insights.py
+msgid "Ein Ausrüstungsplatz ist leer"
+msgid_plural "{n} Ausrüstungsplätze sind leer"
+msgstr[0] "One gear slot is empty"
+msgstr[1] "{n} gear slots are empty"
+
+#: wfa_insights.py
+msgid "Ein Teil ist nicht verzaubert"
+msgid_plural "{n} Teile sind nicht verzaubert"
+msgstr[0] "One piece is not enchanted"
+msgstr[1] "{n} pieces are not enchanted"
+
+#: wfa_insights.py
+msgid "Ein Hauptberuf ist noch frei"
+msgid_plural "{n} Hauptberufe sind noch frei"
+msgstr[0] "One primary profession is still free"
+msgstr[1] "{n} primary professions are still free"
+
+#: wfa_insights.py
+msgid "1 Stoff dafür liegt schon in Taschen und Bank."
+msgid_plural "{n} Stoffe dafür liegen schon in Taschen und Bank."
+msgstr[0] "1 cloth for it is already in bags and bank."
+msgstr[1] "{n} cloth for it are already in bags and bank."
+
+#: wfa_insights.py
+msgid "Nur noch 1 Platz frei."
+msgid_plural "Nur noch {n} Plätze frei."
+msgstr[0] "Only 1 slot left."
+msgstr[1] "Only {n} slots left."
+
+#: wfa_insights.py
+msgid "1 Stück liegt in den Taschen."
+msgid_plural "{n} Stück liegen in den Taschen."
+msgstr[0] "1 item is in the bags."
+msgstr[1] "{n} items are in the bags."
+
+#: wfa_insights.py
+msgid "Ein passendes Addon fehlt"
+msgid_plural "{n} passende Addons fehlen"
+msgstr[0] "One matching addon is missing"
+msgstr[1] "{n} matching addons are missing"

@@ -89,7 +89,7 @@ class ArsenalViewTests(OfflineCase):
     def test_tabs_and_footer(self):
         _app, view = self.build()
         titles = [view.stack.child_get_property(c, "title") for c in view.stack.get_children()]
-        self.assertEqual(titles, ["Charakter", "Inventar", "Statistik", "Berufe", "Addons"])
+        self.assertEqual(titles, ["Charakter", "Tipps", "Inventar", "Statistik", "Berufe & Addons"])
         view.show_tab("stats")
         self.assertFalse(view.install_btn.get_visible())          # Installieren gehört nur zum Reiter Addons
         view.show_tab("addons")
@@ -117,7 +117,7 @@ class ArsenalViewTests(OfflineCase):
         walk(view.stats_box)
         self.assertIn("Letzte Sitzung", texts)
         self.assertIn("unterbrochen", texts)
-        self.assertIn("2 Std. 0 Min.", texts)
+        self.assertIn("davon erfasst: 2 Std. 0 Min.", texts)
         empty = make_chars()[1]
         empty.stats = SimpleNamespace(sessions=0, seconds=0, levels=0, quests=0, deaths=0, achievements=0, money_gained=0, epic_loot=0,
                                       best_ilvl=0.0, first_seen=0)
@@ -239,6 +239,72 @@ class ArsenalViewTests(OfflineCase):
         view.select_account()
         self.assertTrue(view.account_box.get_children())
         view.show_tab("char")
+
+    def order(self, view):
+        return [r.key for r in view.listbox.get_children() if r.key in view.rank and r.key != U.ACCOUNT_KEY]
+
+    def test_sorting_moving_and_hiding(self):
+        chars = make_chars()
+        for c, lv in zip(chars, (10, 60, 40)):
+            c.level = lv
+        _app, view = self.build(chars)
+        view.set_sort("level")
+        self.assertEqual(self.order(view), ["R-Bert", "R-Cora", "R-Anna"])
+        self.assertEqual(view.cur.key, "R-Anna")                       # die Auswahl bleibt beim Sortieren
+        view.move_char("R-Anna", 0)
+        self.assertEqual(self.order(view), ["R-Anna", "R-Bert", "R-Cora"])
+        self.assertEqual(A.load_settings(view.mgr)["sort"], "manual")
+        view.hide_char("R-Anna")
+        self.assertEqual(self.order(view), ["R-Bert", "R-Cora"])
+        self.assertEqual(view.cur.key, "R-Bert")
+        view.move_char("R-Cora", 0)                                    # der Platz des Ausgeblendeten geht nicht verloren
+        view.select("Anna")                                            # ausdrücklich verlangt: wieder zu sehen
+        self.assertEqual(view.cur.key, "R-Anna")
+        self.assertEqual(self.order(view), ["R-Anna", "R-Cora", "R-Bert"])
+        view.show(chars)                                               # Neuladen behält alles
+        self.assertEqual(self.order(view), ["R-Anna", "R-Cora", "R-Bert"])
+
+    def test_all_hidden(self):
+        _app, view = self.build()
+        for c in list(self.chars):
+            view.hide_char(c.key)
+        self.assertTrue(view.account)
+        view.show(self.chars)
+        self.assertTrue(view.account)
+
+    def test_todo_undo_and_dismissed_tip(self):
+        chars = make_chars()
+        chars[0].professions = [A.Profession("Bergbau", 186, 75, 75, "primary")]
+        _app, view = self.build(chars)
+        page = view.stack.get_child_by_name("tips")
+        title = lambda: view.stack.child_get_property(page, "title")   # noqa: E731
+        self.assertEqual(title(), "Tipps (2)")
+        view.add_todo("Bank leeren")
+        self.assertEqual(title(), "Tipps (3)")
+        self.assertEqual(view.rows["R-Anna"].badge_label.get_text(), "3")
+        view.finish_todo("R-Anna", "Bank leeren")
+        pump(lambda: title() == "Tipps (2)")
+        view.undo_todo()
+        self.assertEqual(A.load_settings(view.mgr)["todos"], {"R-Anna": ["Bank leeren"]})
+        view.dismiss_tip(view.advice["R-Anna"][0])
+        self.assertEqual(title(), "Tipps (2)")
+        view.restore_tips("R-Anna")
+        self.assertEqual(title(), "Tipps (3)")
+
+    def test_search_everywhere_and_jump(self):
+        chars = make_chars()
+        chars[2].bags = A.Storage(at=1.0e9, slots=16, used=1, items=[A.BagItem(1, "Leinenstoff", 27, 1)])
+        _app, view = self.build(chars)
+        view.search_all("leinen")
+        self.assertEqual([(r[0], r[2], r[4]) for r in view.item_store], [("Leinenstoff", 27, "Cora")])
+        view.on_item_row(None, Gtk.TreePath.new_first(), None)
+        self.assertEqual((view.cur.key, view.stack.get_visible_child_name(), view.bag_search.get_text()), ("R-Cora", "bags", "Leinenstoff"))
+
+    def test_footer_only_where_needed(self):
+        _app, view = self.build()
+        for tab, want in (("tips", False), ("stats", False), ("addons", True), ("char", True)):
+            view.show_tab(tab)
+            self.assertEqual(view.footer.get_visible(), want, tab)
 
     def test_duration_format(self):
         self.assertEqual(U.fmt_duration(0), "0 Min.")

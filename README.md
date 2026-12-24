@@ -71,7 +71,12 @@ Oben im Fenster schaltest du von **Addons** auf **Charaktere** um (oder mit Strg
 - **Tooltips wie im Spiel:** Fahr mit der Maus über einen Gegenstand und du siehst Werte, Verzauberung, Zufallswerte („des Tigers“) und Setboni. Die Angaben kommen von Wowhead.
 - **Inventar:** Taschen, Bank und Kontobank, mit Suche. Die Bank erscheint, sobald du sie im Spiel einmal geöffnet hast.
 - **Gold:** Stand je Charakter und die Summe über alle Charaktere samt Kontobank.
-- **Statistik und Berufe:** Spielzeit, Sitzungen mit Highlights, Berufsstufen und passende Addon-Empfehlungen.
+- **Tipps:** Was sich als Nächstes lohnt, zum Beispiel stärkere Teile in den Taschen, fehlende Verzauberungen oder ausgereizte Berufe. Eigene Aufgaben notierst du gleich daneben.
+- **Statistik und Berufe:** Spielzeit, Tempo je Stufe, Sitzungen mit Highlights, Berufsstufen und passende Addon-Empfehlungen.
+- **Alle Charaktere:** Vergleichstabelle, Berufe auf dem Konto und eine Suche über alle Taschen und Banken.
+- **Deine Reihenfolge:** Karten mit der Maus ziehen oder nach Stufe, Gold, Spielzeit und mehr sortieren. Ein Rechtsklick blendet einen Charakter aus.
+
+<img src="docs/screenshots/overview.png" alt="Übersicht über alle Charaktere mit Tipps und Vergleich" width="760">
 
 <img src="docs/screenshots/inventory.png" alt="Inventar mit Tooltip" width="760">
 
@@ -131,6 +136,8 @@ Arsenal-Bild und Wowhead schaltest du in der Charakteransicht unter **Bild und S
 ## Kommandozeile und Quellcode
 
 Nützlich für Skripte: `--update`, `--update --launch` (aktualisieren und danach WoW starten), `--status --json`, `--chars`, `--patchday`, `--packs`, `--starter` und `--companion`. Alles Weitere zeigt `--help`.
+
+Im Ordner [`decky`](decky/README.md) liegt der Quellcode eines Plugins für das Schnellmenü des Steam Decks. Es ist noch nicht auf einem echten Gerät erprobt.
 
 Aus dem Quellcode: Python 3.10+ sowie `python3-gi`, `python3-gi-cairo` und `gir1.2-gtk-3.0` installieren, den Quellcode laden und `./start.sh` ausführen.
 

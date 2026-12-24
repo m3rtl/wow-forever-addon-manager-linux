@@ -382,13 +382,15 @@ function ns.AddonEntry(name)
     return e
 end
 
-function ns.UpdateCharacter()
+function ns.UpdateCharacter(starting)
     local db, s = ns.db, ns.session
     if not (db and s) or s.char == "" then return end
     local key = s.realm .. "-" .. s.char
     local c = db.characters[key]
     if type(c) ~= "table" then c = {}; db.characters[key] = c end
-    c.name, c.realm, c.class, c.level = s.char, s.realm, s.class, s.level
+    c.name, c.realm, c.class = s.char, s.realm, s.class
+    -- s.level ist die Stufe vom Login: nur beim Sitzungsbeginn uebernehmen, sonst ginge ein Aufstieg wieder verloren.
+    if starting or type(c.level) ~= "number" or c.level < s.level then c.level = s.level end
     c.spec, c.role = s.spec, s.role
     c.last = ns.now()
     if ns.enabledCount then c.enabled = ns.enabledCount end
@@ -456,7 +458,7 @@ function ns.StartSession(isInitial, isReload)
         if e and ns.loadMs and ns.loadMs[a.name] then e.loadMs = ns.loadMs[a.name] end
         ns.TouchUsage(a.name)
     end
-    ns.UpdateCharacter()
+    ns.UpdateCharacter(true)
     ns.Prune()
     if ns.Perf and ns.Perf.OnSessionStart then ns.Perf.OnSessionStart() end
     if isInitial then

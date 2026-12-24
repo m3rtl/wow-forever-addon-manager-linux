@@ -1,0 +1,11 @@
+{
+  "name": "Forever Addons",
+  "author": "m3rtl",
+  "flags": [],
+  "api_version": 1,
+  "publish": {
+    "tags": ["addons", "wow", "games"],
+    "description": "Check and update your WoW: Forever addons from the Quick Access menu. Needs the WoW Forever Addon-Manager.",
+    "image": "https://raw.githubusercontent.com/m3rtl/wow-forever-addon-manager-linux/master/docs/screenshots/main.png"
+  }
+}

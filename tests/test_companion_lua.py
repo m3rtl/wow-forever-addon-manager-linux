@@ -148,7 +148,7 @@ class TestLoading(LuaTestCase):
         toc = (ADDON_DIR / "WFACompanion.toc").read_text(encoding="utf-8")
         files = [ln.strip() for ln in toc.splitlines() if ln.strip().endswith(".lua")]
         self.assertEqual(files, FILES)
-        for field in ("## Interface: 16001", "## Version: 1.3.0", "## SavedVariables: WFACompanionDB",
+        for field in ("## Interface: 16001", "## Version: 1.3.1", "## SavedVariables: WFACompanionDB",
                       "## SavedVariablesPerCharacter: WFACompanionCharDB", "## X-WFA-Companion: 1",
                       "## AddonCompartmentFunc: WFACompanion_OnCompartmentClick"):
             self.assertIn(field, toc)
@@ -1032,6 +1032,37 @@ class TestStats(LuaTestCase):
         self.assertEqual((st["levels"], st["quests"], st["deaths"], st["achievements"], st["moneyGained"]), (1, 2, 1, 1, 5000))
         self.assertGreaterEqual(s["seconds"], 60)
         self.assertEqual(st["seconds"], s["seconds"])
+
+    def test_level_up_survives_stale_unit_level(self):
+        # UnitLevel bleibt die ganze Sitzung auf dem alten Wert stehen
+        g = self.game()
+        g.advance(6)
+        g.run("mock.fire('PLAYER_LEVEL_UP', 61); mock.fire('PLAYER_LEVEL_UP', 62)")
+        g.advance(200)
+        g.logout()
+        c = self.c(g)
+        self.assertEqual((c["sessions"][0]["levelFrom"], c["sessions"][0]["levelTo"], c["level"]), (60, 62, 62))
+
+    def test_level_up_with_unreadable_level(self):
+        g = self.game(pre="function issecretvalue(v) return v == 61 end")
+        g.advance(6)
+        g.run("mock.player.level = 61; mock.fire('PLAYER_LEVEL_UP', 61)")
+        g.advance(200)
+        self.assertEqual((self.sess(g)["levelTo"], self.c(g)["level"]), (61, 61))
+
+    def test_level_up_survives_reload_and_logout(self):
+        g = self.game()
+        g.advance(6)
+        g.run("mock.player.level = 61; mock.fire('PLAYER_LEVEL_UP', 61)")
+        g.logout()
+        self.assertEqual((self.sess(g)["levelTo"], self.c(g)["level"]), (61, 61))
+
+    def test_new_character_with_same_name_starts_low(self):
+        g = self.game()
+        g.logout()
+        g2 = self.game(sv=g.sv(), pre="mock.player.level = 1")
+        g2.advance(6)
+        self.assertEqual(self.c(g2)["level"], 1)
 
     def test_loot_only_own_and_quality_three_or_more(self):
         g = self.game()

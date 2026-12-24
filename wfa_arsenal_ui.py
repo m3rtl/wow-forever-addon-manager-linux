@@ -30,6 +30,7 @@ import wfa_companion as C  # noqa: E402
 import wfa_expert as X  # noqa: E402
 import wfa_gui as G  # noqa: E402
 import wfa_icons as I  # noqa: E402
+import wfa_insights as N  # noqa: E402
 from wfa_i18n import N_, _, current, ngettext  # noqa: E402
 
 # Spalten der Empfehlungsliste
@@ -81,6 +82,15 @@ list.wfa-clist row:selected .wfa-ccard { background-color: #1b4452; }
 .wfa-panel-hi { background-color: #17323c; }
 .wfa-chip { background-color: alpha(#e8a04c, 0.2); border-radius: 9px; padding: 0 7px; }
 .wfa-chip label { color: #f0b875; font-size: 85%; }
+.wfa-ccard.wfa-ghost { opacity: 0.55; }
+list.wfa-clist row.wfa-drop-before { box-shadow: inset 0 2px 0 0 #46bcd6; }
+list.wfa-clist row.wfa-drop-after { box-shadow: inset 0 -2px 0 0 #46bcd6; }
+.wfa-tip { background-color: #162126; border-left: 3px solid #2b3d44; border-radius: 0 8px 8px 0; padding: 8px 10px; }
+.wfa-tip label { color: #ebe4d8; }
+.wfa-tip .wfa-pdim { color: #a9b8bb; font-size: 94%; }
+.wfa-tip-high { border-left-color: #e8a04c; }
+.wfa-tip-own { border-left-color: #46bcd6; }
+.wfa-stage .wfa-weak { color: #f0b875; }
 .wfa-heading { font-weight: bold; font-size: 110%; margin-top: 6px; }
 tooltip.background.wfa-itemtip, .wfa-itemtip { background-color: #0b1215; }
 .wfa-itemtip box, .wfa-itemtip label { padding: 0; margin-top: 0; margin-bottom: 0; min-height: 0; }
@@ -122,12 +132,6 @@ def _rgb(hexcolor, default=(0.6, 0.6, 0.6)):
 def _dim(text="", **kw):
     lab = Gtk.Label(xalign=0, yalign=0, wrap=True, max_width_chars=70, label=text, **kw)
     lab.get_style_context().add_class("wfa-dim")
-    return lab
-
-
-def _head(text):
-    lab = Gtk.Label(xalign=0, margin_top=6)
-    lab.set_markup("<b>%s</b>" % X.esc(text))
     return lab
 
 
@@ -395,6 +399,10 @@ def bag_painter(item):
     paint.fallback = base.fallback
     return paint
 
+
+TIP_KINDS = {"gear": "ilvl", "prof": "level", "bags": "loot", "data": "time", "addons": "achievement"}
+TABS = ("char", "tips", "bags", "stats", "addons")
+DRAG = [Gtk.TargetEntry.new("application/x-wfa-char", Gtk.TargetFlags.SAME_APP, 0)]
 
 TIP_COLORS = {"q": "#ffd100", "q0": "#9d9d9d", "q1": "#ffffff", "q2": "#1eff00", "q3": "#3d94ff", "q4": "#c069ff", "q5": "#ff8000",
               "q6": "#e6cc80", "q7": "#00ccff", "q8": "#00ccff"}
@@ -893,36 +901,6 @@ class _Bars(Gtk.DrawingArea):
         return False
 
 
-class _HBar(Gtk.DrawingArea):
-    """Waagerechter Balken (Anteil 0..1) in einer Farbe, für die Spielzeit je Charakter."""
-
-    def __init__(self, frac, color):
-        super().__init__()
-        self.frac, self.color = frac, color
-        self.set_size_request(80, 14)
-        self.set_hexpand(True)
-        self.set_valign(Gtk.Align.CENTER)
-        self.connect("draw", self.paint)
-
-    def paint(self, _w, cr):
-        w, h = self.get_allocated_width(), self.get_allocated_height()
-        _round_rect(cr, 0.5, 0.5, w - 1, h - 1, 4)
-        cr.set_source_rgba(1, 1, 1, 0.07)
-        cr.fill_preserve()
-        cr.set_source_rgba(1, 1, 1, 0.12)
-        cr.set_line_width(1)
-        cr.stroke()
-        if self.frac > 0:
-            bw = max(8.0, (w - 2) * self.frac)
-            _round_rect(cr, 1, 1, bw, h - 2, 3)
-            grad = cairo.LinearGradient(0, 0, bw, 0)
-            grad.add_color_stop_rgb(0, self.color[0] * 0.6, self.color[1] * 0.6, self.color[2] * 0.6)
-            grad.add_color_stop_rgb(1, *self.color)
-            cr.set_source(grad)
-            cr.fill()
-        return False
-
-
 class _PlainHero(Gtk.Box):
     """Ersatz ohne Cairo: Rahmen ohne Hintergrundbild."""
     inner = None
@@ -943,10 +921,6 @@ def Hero(**kw):
 
 def Bars(height=170):
     return _Bars(height) if HAVE_CAIRO else Gtk.Box()
-
-
-def HBar(frac, color):
-    return _HBar(frac, color) if HAVE_CAIRO else Gtk.Box()
 
 
 def _day_label(day):
@@ -985,6 +959,12 @@ class ArsenalView(Gtk.Box):
         self.tips = {}           # (Nummer, Verzauberung, Bonus) -> Tooltip von Wowhead oder None (nicht zu holen)
         self.tip_wait = set()
         self.look_run = 0
+        self.settings = {}       # arsenal.json: Reihenfolge, Ausgeblendetes, Aufgaben
+        self.advice = {}         # Charakterschlüssel -> Tipps (ohne Addon-Empfehlungen)
+        self.rank = {}           # Charakterschlüssel -> Platz in der Liste
+        self.show_hidden = False
+        self.drag_key = None
+        self.todo_undo = None    # (Schlüssel, Aufgaben vor dem letzten Abhaken)
         self.inv_for = None      # Charakter, für den der Reiter Inventar gefüllt ist
         self.cancel = threading.Event()
 
@@ -1050,16 +1030,251 @@ class ArsenalView(Gtk.Box):
 
     # -- Aufbau
     def build_list(self):
-        """Linke Spalte: Kontokarte und eine Karte je Charakter in Klassenfarbe (wie die Auswahl beim Spielstart)."""
+        """Linke Spalte: Sortierung, Kontokarte und eine Karte je Charakter in Klassenfarbe."""
         self.listbox = Gtk.ListBox(selection_mode=Gtk.SelectionMode.BROWSE, activate_on_single_click=True)
         _cls(self.listbox, "wfa-clist")
+        self.listbox.set_sort_func(lambda a, b: self.rank.get(a.key, 0) - self.rank.get(b.key, 0))
+        self.listbox.set_filter_func(lambda row: row.key == ACCOUNT_KEY or row.key in self.rank)
         self.listbox.connect("row-selected", lambda _b, row: self.on_select(row))
-        sw = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
+        self.listbox.connect("key-press-event", self.on_list_key)
+        self.listbox.connect("popup-menu", lambda _b: self.char_menu(self.listbox.get_selected_row(), None))
+        self.listbox.drag_dest_set(Gtk.DestDefaults(0), DRAG, Gdk.DragAction.MOVE)
+        self.listbox.connect("drag-motion", self.on_drag_motion)
+        self.listbox.connect("drag-leave", lambda *_a: self.mark_drop(None))
+        self.listbox.connect("drag-drop", self.on_drag_drop)
+        sw = self.list_scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
         sw.set_shadow_type(Gtk.ShadowType.NONE)
         sw.set_min_content_width(268)
         sw.set_size_request(268, -1)
         sw.add(self.listbox)
-        return sw
+        col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        col.pack_start(self.build_sorter(), False, False, 0)
+        col.pack_start(sw, True, True, 0)
+        return col
+
+    def build_sorter(self):
+        btn = _cls(Gtk.MenuButton(halign=Gtk.Align.START), "wfa-flat")
+        row = Gtk.Box(spacing=6)
+        row.pack_start(Gtk.Image.new_from_icon_name("view-sort-ascending-symbolic", Gtk.IconSize.MENU), False, False, 0)
+        self.sort_label = Gtk.Label()
+        row.pack_start(self.sort_label, False, False, 0)
+        row.pack_start(Gtk.Image.new_from_icon_name("pan-down-symbolic", Gtk.IconSize.MENU), False, False, 0)
+        btn.add(row)
+        btn.set_tooltip_text(_("Charaktere sortieren"))
+        pop = Gtk.Popover()
+        col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin=12)
+        self.sort_radios, group = {}, None
+        for mode, title in N.SORTS:
+            b = Gtk.RadioButton.new_with_label_from_widget(group, _(title))
+            group = group or b
+            b.connect("toggled", lambda b, m=mode: self.set_sort(m) if b.get_active() and not self.syncing else None)
+            self.sort_radios[mode] = b
+            col.pack_start(b, False, False, 0)
+        lab = _dim(_("Du kannst die Karten auch mit der Maus ziehen oder mit Alt+↑ und Alt+↓ verschieben."))
+        lab.set_max_width_chars(30)
+        col.pack_start(lab, False, False, 2)
+        self.hidden_check = Gtk.CheckButton()
+        self.hidden_check.connect("toggled", lambda b: self.set_show_hidden(b.get_active()) if not self.syncing else None)
+        col.pack_start(self.hidden_check, False, False, 0)
+        col.show_all()
+        self.hidden_check.set_no_show_all(True)
+        pop.add(col)
+        btn.set_popover(pop)
+        return btn
+
+    def save(self, **changes):
+        """Einstellungen merken und speichern; schlägt das Speichern fehl, gilt die Änderung bis zum Beenden."""
+        self.settings.update(changes)
+        try:
+            self.settings = A.save_settings(self.mgr, **changes)
+        except OSError as e:
+            self.fail(e)
+
+    def visible_chars(self):
+        return N.arrange(self.chars, self.settings, self.show_hidden)
+
+    def relist(self):
+        """Reihenfolge, Ausgeblendete und die dritte Kartenzeile neu bestimmen; die Auswahl bleibt."""
+        mode, hidden = N.sort_mode(self.settings), N.hidden_keys(self.settings)
+        self.rank = {ACCOUNT_KEY: 0}
+        for i, c in enumerate(self.visible_chars()):
+            self.rank[c.key] = i + 1
+        count = sum(1 for c in self.chars if c.key in hidden)
+        self.syncing = True
+        self.sort_radios[mode].set_active(True)
+        self.hidden_check.set_active(self.show_hidden)
+        self.syncing = False
+        self.hidden_check.set_visible(count > 0)
+        self.hidden_check.set_label(_("Ausgeblendete zeigen ({n})").format(n=count))
+        self.sort_label.set_text(_(dict(N.SORTS)[mode]))
+        for c in self.chars:
+            row = self.rows.get(c.key)
+            if row is not None:
+                row.loc.set_markup(self.card_line(c, mode))
+                (row.box.get_style_context().add_class if c.key in hidden else row.box.get_style_context().remove_class)("wfa-ghost")
+                self.set_badge(c.key)
+        self.listbox.invalidate_sort()
+        self.listbox.invalidate_filter()
+
+    @staticmethod
+    def card_line(c, mode):
+        """Dritte Zeile der Karte: der Wert, nach dem sortiert ist, sonst Ort und letzter Besuch."""
+        if mode == "money":
+            return money_markup(c.money)
+        if mode == "ilvl" and c.ilvl:
+            return X.esc(_("Gegenstandsstufe {n}").format(n=A._ilvl(c.ilvl)))
+        if mode == "played":
+            return X.esc(fmt_duration(N.played(c)))
+        return X.esc(" · ".join(t for t in (N.ago(c.last), c.zone) if t))
+
+    def open_tips(self, key):
+        """Anstehendes eines Charakters: eigene Aufgaben und Tipps ohne reine Hinweise."""
+        tips = [t for t in N.visible_tips(self.advice.get(key, ()), self.settings) if t.prio < N.LOW]
+        return N.todos(self.settings, key), tips
+
+    def set_badge(self, key):
+        row = self.rows.get(key)
+        if row is None or not hasattr(row, "badge"):
+            return
+        own, tips = self.open_tips(key)
+        n = len(own) + len(tips)
+        row.badge.set_visible(n > 0)
+        row.badge_label.set_text(str(n))
+        row.badge.set_tooltip_text("\n".join(["• " + t for t in own] + ["• " + t.title for t in tips]))
+
+    def set_sort(self, mode):
+        if mode == "manual":            # beginnt mit dem, was gerade zu sehen ist, solange es keine eigene Reihenfolge gibt
+            if not self.settings.get("order"):
+                self.save(order=[c.key for c in self.visible_chars()])
+        self.save(sort=mode)
+        self.relist()
+
+    def set_show_hidden(self, on):
+        self.show_hidden = bool(on)
+        self.relist()
+        self.keep_selection()
+
+    def keep_selection(self):
+        """Ist der gewählte Charakter nicht mehr zu sehen, den ersten sichtbaren wählen."""
+        if self.cur is not None and self.cur.key not in self.rank:
+            left = self.visible_chars()
+            self.listbox.select_row(self.rows[left[0].key if left else ACCOUNT_KEY])
+
+    def move_char(self, key, target):
+        """Verschiebt eine Karte an Platz `target` (0 = ganz oben) und schaltet auf die eigene Reihenfolge um."""
+        shown = [c.key for c in self.visible_chars()]
+        if key not in shown:
+            return
+        every = [c.key for c in N.arrange(self.chars, self.settings, True)]     # samt Ausgeblendeten, damit ihr Platz bleibt
+        self.save(order=N.merge_order(N.move(shown, key, target), every), sort="manual")
+        self.relist()
+
+    def hide_char(self, key, on=True):
+        hidden = [k for k in self.settings.get("hidden") or [] if k != key] if isinstance(self.settings.get("hidden"), list) else []
+        self.save(hidden=hidden + [key] if on else hidden)
+        if not N.hidden_keys(self.settings):
+            self.show_hidden = False
+        self.relist()
+        self.keep_selection()
+        if self.account:
+            self.fill_account()
+
+    def on_list_key(self, _w, ev):
+        row = self.listbox.get_selected_row()
+        step = {Gdk.KEY_Up: -1, Gdk.KEY_Down: 1}.get(ev.keyval)
+        if row is None or row.key == ACCOUNT_KEY or not step or not ev.state & Gdk.ModifierType.MOD1_MASK:
+            return False
+        self.move_char(row.key, self.rank[row.key] - 1 + step)
+        return True
+
+    def char_menu(self, row, ev):
+        """Kontextmenü einer Karte."""
+        c = next((x for x in self.chars if row is not None and x.key == row.key), None)
+        if c is None:
+            return False
+        pos, last = self.rank[c.key] - 1, len(self.rank) - 2
+        url = A.armory_url(c, A.region(self.mgr))
+        off = c.key in N.hidden_keys(self.settings)
+        menu = self.menu = Gtk.Menu()
+        for entry in (
+                (_("Ganz nach oben"), lambda: self.move_char(c.key, 0), pos > 0),
+                (_("Nach oben"), lambda: self.move_char(c.key, pos - 1), pos > 0),
+                (_("Nach unten"), lambda: self.move_char(c.key, pos + 1), pos < last),
+                None,
+                (_("Im Arsenal öffnen"), lambda: self.app.open_uri(url), bool(url)),
+                (_("Steckbrief kopieren"), lambda: self.copy_summary(c), True),
+                None,
+                (_("Wieder einblenden") if off else _("Aus der Liste ausblenden"), lambda: self.hide_char(c.key, not off), True)):
+            if entry is None:
+                menu.append(Gtk.SeparatorMenuItem())
+                continue
+            text, fn, on = entry
+            item = Gtk.MenuItem(label=text, sensitive=on)
+            item.connect("activate", lambda _i, fn=fn: fn())
+            menu.append(item)
+        menu.attach_to_widget(self.listbox, None)
+        menu.show_all()
+        menu.popup_at_pointer(ev) if ev is not None else menu.popup_at_widget(row, Gdk.Gravity.SOUTH_WEST, Gdk.Gravity.NORTH_WEST, None)
+        return True
+
+    def copy_summary(self, c):
+        tips = [t for t in N.visible_tips(self.advice.get(c.key, ()), self.settings) if t.prio < N.LOW]
+        Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_text(N.summary_text(c, A.region(self.mgr), tips), -1)
+
+    # -- Karten ziehen
+    def make_draggable(self, widget, row):
+        widget.drag_source_set(Gdk.ModifierType.BUTTON1_MASK, DRAG, Gdk.DragAction.MOVE)
+
+        def begin(_w, ctx):
+            self.drag_key = row.key
+            if HAVE_CAIRO:
+                surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, row.get_allocated_width(), row.get_allocated_height())
+                row.draw(cairo.Context(surf))
+                Gtk.drag_set_icon_surface(ctx, surf)
+
+        def end(*_a):
+            self.drag_key = None
+            self.mark_drop(None)
+        widget.connect("drag-begin", begin)
+        widget.connect("drag-end", end)
+        # Nach dem Ziehen verschluckt die Liste den nächsten Klick (ihre Geste sah kein Loslassen), daher hier selbst wählen.
+        widget.connect("button-release-event", lambda _w, ev: self.listbox.select_row(row) if ev.button == 1 else None)
+
+    def drop_place(self, y):
+        """(Karte, davor?) unter dem Zeiger; über der Kontokarte ist es der Platz vor dem ersten Charakter."""
+        rows = [r for r in self.listbox.get_children() if r.key != ACCOUNT_KEY and r.key in self.rank]
+        for r in rows:
+            a = r.get_allocation()
+            if y < a.y + a.height:
+                return r, y < a.y + a.height / 2
+        return (rows[-1], False) if rows else (None, False)
+
+    def mark_drop(self, row, before=False):
+        for r in self.rows.values():
+            for name, on in (("wfa-drop-before", r is row and before), ("wfa-drop-after", r is row and not before)):
+                (r.get_style_context().add_class if on else r.get_style_context().remove_class)(name)
+
+    def on_drag_motion(self, _w, ctx, _x, y, when):
+        if self.drag_key is None:
+            return False
+        self.mark_drop(*self.drop_place(y))
+        adj = self.list_scroll.get_vadjustment()        # am Rand mitrollen
+        top = y - adj.get_value()
+        if top < 40:
+            adj.set_value(adj.get_value() - 16)
+        elif top > adj.get_page_size() - 40:
+            adj.set_value(adj.get_value() + 16)
+        Gdk.drag_status(ctx, Gdk.DragAction.MOVE, when)
+        return True
+
+    def on_drag_drop(self, _w, ctx, _x, y, when):
+        key, (row, before) = self.drag_key, self.drop_place(y)
+        self.mark_drop(None)
+        if key is not None and row is not None and row.key != key:
+            keys = [c.key for c in self.visible_chars() if c.key != key]
+            self.move_char(key, keys.index(row.key) + (0 if before else 1))
+        Gtk.drag_finish(ctx, key is not None, False, when)
+        return True
 
     def card(self, key, crest_painter_, name, sub, loc, cls_names):
         """Eine Auswahlkarte: Wappen links, Name groß in Klassenfarbe, Stufe/Rasse/Klasse, Ort klein."""
@@ -1075,10 +1290,24 @@ class ArsenalView(Gtk.Box):
         n = _cls(Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END, label=name), "wfa-cname", *cls_names[1])
         col.pack_start(n, False, False, 0)
         col.pack_start(_cls(Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END, label=sub), "wfa-csub"), False, False, 0)
-        if loc:
-            col.pack_start(_cls(Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END, label=loc), "wfa-cloc"), False, False, 0)
+        row.box, row.loc = box, _cls(Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END, label=loc), "wfa-cloc")
+        last = Gtk.Box(spacing=6)      # Ort und Zahl der Tipps; so bleibt dem Namen die ganze Breite
+        last.pack_start(row.loc, True, True, 0)
+        if loc or key != ACCOUNT_KEY:
+            col.pack_start(last, False, False, 0)
         box.pack_start(col, True, True, 0)
-        row.add(box)
+        if key == ACCOUNT_KEY:
+            row.add(box)
+        else:
+            row.badge = _cls(Gtk.Box(valign=Gtk.Align.CENTER, no_show_all=True), "wfa-chip")
+            row.badge_label = Gtk.Label(visible=True)
+            row.badge.pack_start(row.badge_label, False, False, 0)
+            last.pack_start(row.badge, False, False, 0)
+            grip = Gtk.EventBox(visible_window=False)
+            grip.add(box)
+            self.make_draggable(grip, row)
+            grip.connect("button-press-event", lambda _w, ev: ev.button == 3 and self.char_menu(row, ev))
+            row.add(grip)
         row.set_tooltip_text(name)
         return row
 
@@ -1099,10 +1328,10 @@ class ArsenalView(Gtk.Box):
         self.tabs = _cls(Gtk.StackSwitcher(stack=self.stack, halign=Gtk.Align.CENTER), "wfa-tabs")
         one.pack_start(self.tabs, False, False, 0)
         self.stack.add_titled(self.build_doll(), "char", _("Charakter"))
+        self.stack.add_titled(self.build_tips(), "tips", _("Tipps"))
         self.stack.add_titled(self.build_inventory(), "bags", _("Inventar"))
         self.stack.add_titled(self.build_stats(), "stats", _("Statistik"))
-        self.stack.add_titled(self.build_profs(), "profs", _("Berufe"))
-        self.stack.add_titled(self.build_addons(), "addons", _("Addons"))
+        self.stack.add_titled(self.build_addons(), "addons", _("Berufe & Addons"))
         self.stack.connect("notify::visible-child-name", lambda *_a: self.on_tab())
         one.pack_start(self.stack, True, True, 0)
         self.detail.add_named(one, "one")
@@ -1134,6 +1363,10 @@ class ArsenalView(Gtk.Box):
         self.bag_search = Gtk.SearchEntry(placeholder_text=_("Gegenstand suchen …"), width_chars=24, valign=Gtk.Align.CENTER)
         self.bag_search.connect("search-changed", lambda *_a: self.filter_bags())
         row.pack_end(self.bag_search, False, False, 0)
+        self.everywhere = self.button(row, _("Bei allen Charakteren suchen"), lambda: self.search_all(self.bag_search.get_text()))
+        self.everywhere.set_valign(Gtk.Align.CENTER)
+        self.everywhere.set_no_show_all(True)
+        row.set_child_packing(self.everywhere, False, False, 0, Gtk.PackType.END)
         page.pack_start(row, False, False, 0)
         self.store_boxes, self.flows = {}, {}
         for key, title in STORES:
@@ -1145,16 +1378,27 @@ class ArsenalView(Gtk.Box):
         page.pack_start(self.store_stack, True, True, 0)
         return page
 
-    def build_profs(self):
+    def build_tips(self):
+        """Reiter Tipps: eigene Aufgaben und was die Spieldaten nahelegen."""
         sw = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True, hexpand=True)
         sw.set_shadow_type(Gtk.ShadowType.NONE)
-        self.prof_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin=8)
-        sw.add(self.prof_box)
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=4, margin_end=8)
+        self.todo_entry = Gtk.Entry(placeholder_text=_("Eigene Aufgabe notieren und Enter drücken …"), max_length=200)
+        self.todo_entry.connect("activate", lambda e: self.add_todo(e.get_text()))
+        page.pack_start(self.todo_entry, False, False, 0)
+        self.tips_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        page.pack_start(self.tips_box, False, False, 0)
+        sw.add(page)
         return sw
 
     def build_addons(self):
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.prof_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        box.pack_start(self.prof_box, False, False, 0)
         row = Gtk.Box(spacing=8)
+        self.rec_note = _dim()
+        self.rec_note.set_valign(Gtk.Align.CENTER)
+        row.pack_start(self.rec_note, False, False, 0)
         self.filter_label = Gtk.Label(xalign=0, no_show_all=True)
         row.pack_start(self.filter_label, False, False, 0)
         self.filter_btn = self.button(row, _("Alle zeigen"), lambda: self.set_filter(None))
@@ -1182,8 +1426,6 @@ class ArsenalView(Gtk.Box):
         frame = _cls(Gtk.Box(), "wfa-frame")      # Innenrand, damit die Tabelle nicht über die runden Ecken ragt
         frame.pack_start(sw, True, True, 0)
         box.pack_start(frame, True, True, 0)
-        self.rec_note = _dim()
-        box.pack_start(self.rec_note, False, False, 0)
         return box
 
     def build_footer(self):
@@ -1226,12 +1468,14 @@ class ArsenalView(Gtk.Box):
         self.syncing = False
 
     def update_footer(self):
-        """Der Installieren-Knopf gehört nur zum Reiter Addons, Arsenal-Link und Bild nur zu einem Charakter."""
-        one = not self.account
-        self.armory_btn.set_visible(one and bool(getattr(self, "url", None)))
-        self.look_btn.set_visible(one)
-        self.clear_btn.set_sensitive(one and self.cur is not None and self.cur.key in self.portraits)
-        self.install_btn.set_visible(one and self.stack.get_visible_child_name() == "addons")
+        """Installieren gehört zum Reiter Addons, Arsenal-Link und Bild zur Charakterseite; sonst gibt es keine Fußleiste."""
+        tab = "" if self.account else self.stack.get_visible_child_name()
+        self.armory_btn.set_visible(tab == "char" and bool(getattr(self, "url", None)))
+        self.look_btn.set_visible(tab == "char")
+        self.portrait_note.set_visible(tab == "char")
+        self.clear_btn.set_sensitive(self.cur is not None and self.cur.key in self.portraits)
+        self.install_btn.set_visible(tab == "addons")
+        self.footer.set_visible(tab in ("char", "addons"))
 
     def on_tab(self):
         self.update_footer()
@@ -1632,6 +1876,8 @@ class ArsenalView(Gtk.Box):
         self.want_key = char_key
         for c in self.chars:
             if char_key in (c.key, c.name) and c.key in self.rows:
+                if c.key not in self.rank:              # ausgeblendet, aber ausdrücklich verlangt
+                    self.set_show_hidden(True)
                 self.listbox.select_row(self.rows[c.key])
                 return
 
@@ -1641,7 +1887,7 @@ class ArsenalView(Gtk.Box):
             self.listbox.select_row(self.rows[ACCOUNT_KEY])
 
     def show_tab(self, name):
-        if name in ("char", "bags", "stats", "profs", "addons"):
+        if name in TABS:
             self.stack.set_visible_child_name(name)
 
     def show(self, chars):
@@ -1652,6 +1898,8 @@ class ArsenalView(Gtk.Box):
         self.empty.hide()
         _reveal(self.main)
         _reveal(self.footer)
+        self.settings = A.load_settings(self.mgr)
+        self.advice = {c.key: N.advise(c, chars) for c in chars}
         self.sync_icons_ui()
         for w in self.listbox.get_children():
             self.listbox.remove(w)
@@ -1665,9 +1913,11 @@ class ArsenalView(Gtk.Box):
             self.rows[c.key] = row
             self.listbox.add(row)
         self.listbox.show_all()
+        self.relist()
         self.apply_crests()
-        pick = self.rows[chars[0].key]
-        for c in chars:
+        shown = [c for c in chars if c.key in self.rank]        # chars: zuletzt gespielt zuerst
+        pick = self.rows[shown[0].key] if shown else acc
+        for c in shown:
             if self.want_key and self.want_key in (c.key, c.name):
                 pick = self.rows[c.key]
         if self.want_key == ACCOUNT_KEY:
@@ -1679,7 +1929,7 @@ class ArsenalView(Gtk.Box):
         cf = c.class_file or ""
         bits = [b for b in (c.race, c.class_label) if b]
         sub = _("Stufe {level}").format(level=c.level) + (" · " + " ".join(bits) if bits else "")
-        return self.card(c.key, crest_painter(c.class_file, c.class_label or c.name), c.display_name, sub, c.zone,
+        return self.card(c.key, crest_painter(c.class_file, c.class_label or c.name), c.display_name, sub, "",
                          ((("wfa-cc-" + cf,) if cf in A.CLASS_COLORS else ()), (("wfa-cn-" + cf,) if cf in A.CLASS_COLORS else ())))
 
     def account_card(self, chars):
@@ -1734,6 +1984,7 @@ class ArsenalView(Gtk.Box):
         self.hero.set_class(c.class_file, c.class_label or c.name)
         self.fill_head(c)
         self.fill_doll(c)
+        self.fill_tips()
         self.inv_for = None
         if self.stack.get_visible_child_name() == "bags":
             self.fill_inventory(c)
@@ -1771,7 +2022,9 @@ class ArsenalView(Gtk.Box):
             txt.pack_start(name, False, False, 0)
             sub = Gtk.Label(xalign=xa, ellipsize=Pango.EllipsizeMode.END, max_width_chars=20)
             _cls(sub, "wfa-doll-dim")
-            sub.set_text(_("Gegenstandsstufe {n}").format(n=item.ilvl) if item.ilvl else slot_name)
+            sub.set_text(f"{slot_name} · {item.ilvl}" if item.ilvl else slot_name)
+            if slot in self.weak:
+                _cls(sub, "wfa-weak")
             txt.pack_start(sub, False, False, 0)
         row = Gtk.Box(spacing=8)
         if right:
@@ -1821,7 +2074,7 @@ class ArsenalView(Gtk.Box):
     def tip_lines(self, item, tip):
         if tip is not None:
             worn = [g.item_id for g in self.cur.gear] if self.cur is not None else ()
-            rows = tip_rows(tip["lines"], item.name, item.quality, worn)
+            rows = list(tip_rows(tip["lines"], item.name, item.quality, worn))
         else:
             rows = [('<span foreground="%s" weight="bold" size="larger">%s</span>' % (
                 TIP_COLORS.get("q%d" % item.quality, "#ffffff"), X.esc(item.name or "?")), "", False)]
@@ -1829,6 +2082,8 @@ class ArsenalView(Gtk.Box):
                 rows.append(('<span foreground="#ffd100">%s</span>' % X.esc(_("Gegenstandsstufe {n}").format(n=item.ilvl)), "", False))
             rows.append((X.esc(_(A.QUALITY_NAMES.get(item.quality, ""))) if item.quality in A.QUALITY_NAMES else "",
                          X.esc(_(item.slot_name)) if isinstance(item, A.GearItem) else "", False))
+        if isinstance(item, A.GearItem) and item.slot in getattr(self, "weak", ()):
+            rows.append(('<span foreground="#f0b875">%s</span>' % X.esc(_("Schwächer als der Rest: zuerst ersetzen")), "", False))
         if getattr(item, "count", 1) > 1:
             rows.append((X.esc(_("Anzahl: {n}").format(n=fmt_num(item.count))), "", False))
         return rows
@@ -1946,6 +2201,7 @@ class ArsenalView(Gtk.Box):
         return not want or want in child.get_child().item.name.lower()
 
     def filter_bags(self):
+        self.everywhere.set_visible(bool(self.bag_search.get_text().strip()))
         for flows in self.flows.values():
             for f in flows:
                 f.invalidate_filter()
@@ -1954,6 +2210,7 @@ class ArsenalView(Gtk.Box):
         for w in self.doll.get_children():
             self.doll.remove(w)
         by_slot = {g.slot: g for g in c.gear}
+        self.weak = {g.slot for g in N.weak_gear(c)}
         for r, slot in enumerate(LEFT_SLOTS):
             self.doll.attach(self.slot_row(slot, by_slot.get(slot), False), 0, r, 1, 1)
         for r, slot in enumerate(RIGHT_SLOTS):
@@ -1994,7 +2251,7 @@ class ArsenalView(Gtk.Box):
 
     def prof_card(self, i, p):
         card = _cls(Gtk.Box(spacing=10), "wfa-card")
-        tile = Tile(44, prof_painter(p.name))
+        tile = Tile(38, prof_painter(p.name))
         tile.key = ("prof", i)
         self.tiles[tile.key] = tile
         card.pack_start(tile, False, False, 0)
@@ -2026,20 +2283,13 @@ class ArsenalView(Gtk.Box):
         _cls(txt, "wfa-bar-text")
         over.add_overlay(txt)
         col.pack_start(over, False, False, 0)
+        card.pack_start(col, True, True, 0)
         recs = A.recs_for_profession(self.recs, p)
         if recs:
-            line = ", ".join(r.name for r in recs[:3]) + (f" +{len(recs) - 3}" if len(recs) > 3 else "")
-            lab = _dim(_("Empfohlen: {names}").format(names=line))
-            col.pack_start(lab, False, False, 0)
-        else:
-            col.pack_start(_dim(_("Keine eigene Empfehlung.")), False, False, 0)
-        card.pack_start(col, True, True, 0)
-        b = Gtk.Button(label=_("Ansehen"), valign=Gtk.Align.CENTER)
-        b.connect("clicked", lambda *_a, p=p: self.set_filter(p))
-        if not recs:        # Platz bleibt reserviert, damit alle Karten gleich breit sind
-            b.set_sensitive(False)
-            b.set_opacity(0)
-        card.pack_start(b, False, False, 0)
+            b = _cls(Gtk.Button(label=ngettext("{n} Addon", "{n} Addons", len(recs)).format(n=len(recs)), valign=Gtk.Align.CENTER), "wfa-flat")
+            b.set_tooltip_text(_("Nur Addons für {profession}").format(profession=p.name))
+            b.connect("clicked", lambda *_a, p=p: self.set_filter(p))
+            card.pack_start(b, False, False, 0)
         return card
 
     def fill_professions(self, c):
@@ -2047,15 +2297,10 @@ class ArsenalView(Gtk.Box):
             self.prof_box.remove(w)
         if not c.professions:
             self.prof_box.pack_start(_dim(_("Keine Berufe bekannt.")), False, False, 0)
-        groups = ((_("Hauptberufe"), [(i, p) for i, p in enumerate(c.professions) if p.kind != "secondary"]),
-                  (_("Nebenberufe"), [(i, p) for i, p in enumerate(c.professions) if p.kind == "secondary"]))
-        for title, items in groups:
-            if not items:
-                continue
-            self.prof_box.pack_start(_head(title), False, False, 0)
-            flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, min_children_per_line=1,
-                               max_children_per_line=2, column_spacing=8, row_spacing=8)
-            for i, p in items:
+        else:
+            flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, min_children_per_line=2,
+                               max_children_per_line=2, column_spacing=8, row_spacing=6)
+            for i, p in sorted(enumerate(c.professions), key=lambda x: x[1].kind == "secondary"):
                 flow.add(self.prof_card(i, p))
             self.prof_box.pack_start(flow, False, False, 0)
         self.prof_box.show_all()
@@ -2071,6 +2316,122 @@ class ArsenalView(Gtk.Box):
             "{n} empfohlenes Addon fehlt noch.", "{n} empfohlene Addons fehlen noch.", missing).format(n=missing)
             if missing else _("Alle empfohlenen Addons sind schon installiert."))
         self.apply_filter_ui()
+
+    # -- Tipps und Aufgaben
+    def tip_row(self, tip, char=None):
+        """Eine Empfehlung mit Sprung zum passenden Reiter; mit `char` (Kontoübersicht) steht der Name davor."""
+        row = _cls(Gtk.Box(spacing=10), "wfa-tip", *(("wfa-tip-high",) if tip.prio == N.HIGH else ()))
+        ic = Tile(28, kind_painter(TIP_KINDS.get(tip.kind, "time")))
+        ic.set_valign(Gtk.Align.CENTER)
+        row.pack_start(ic, False, False, 0)
+        row.pack_start(self.tip_text(tip.title, tip.text, char), True, True, 0)
+        if tip.tab:
+            b = self.button(row, _("Ansehen"), lambda: self.goto(tip.char, tip.tab))
+            _cls(b, "wfa-flat").set_valign(Gtk.Align.CENTER)
+        x = Gtk.Button.new_from_icon_name("window-close-symbolic", Gtk.IconSize.MENU)
+        _cls(x, "wfa-flat").set_valign(Gtk.Align.CENTER)
+        x.set_tooltip_text(_("Diesen Tipp ausblenden"))
+        x.connect("clicked", lambda *_a: self.dismiss_tip(tip))
+        row.pack_start(x, False, False, 0)
+        return row
+
+    @staticmethod
+    def tip_text(title, text, char=None):
+        col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1, valign=Gtk.Align.CENTER)
+        head = Gtk.Label(xalign=0, wrap=True, max_width_chars=60)
+        who = '<span foreground="%s" weight="bold">%s</span>  ' % (A.CLASS_COLORS.get(char.class_file, "#ebe4d8"), X.esc(char.name)) if char else ""
+        head.set_markup(who + "<b>%s</b>" % X.esc(title))
+        col.pack_start(head, False, False, 0)
+        if text:
+            col.pack_start(_cls(Gtk.Label(xalign=0, wrap=True, max_width_chars=70, label=text), "wfa-pdim"), False, False, 0)
+        return col
+
+    def todo_row(self, key, text, char=None):
+        row = _cls(Gtk.Box(spacing=10), "wfa-tip", "wfa-tip-own")
+        chk = Gtk.CheckButton(valign=Gtk.Align.CENTER, tooltip_text=_("Erledigt"))
+        chk.connect("toggled", lambda *_a: self.finish_todo(key, text))
+        row.pack_start(chk, False, False, 4)
+        row.pack_start(self.tip_text(text, "", char), True, True, 0)
+        return row
+
+    def undo_row(self):
+        row = Gtk.Box(spacing=8)
+        row.pack_start(_cls(Gtk.Label(xalign=0, label=_("Aufgabe erledigt.")), "wfa-dim"), False, False, 0)
+        _cls(self.button(row, _("Rückgängig"), self.undo_todo), "wfa-flat")
+        return row
+
+    def fill_tips(self):
+        c = self.cur
+        if c is None:
+            return
+        self.clear(self.tips_box)
+        own = N.todos(self.settings, c.key)
+        # Hinweis auf fehlende Addons nur hier: Er braucht die Empfehlungen des gezeigten Charakters.
+        every = N.advise(c, self.chars, self.recs)
+        tips = N.visible_tips(every, self.settings)
+        for text in own:
+            self.tips_box.pack_start(self.todo_row(c.key, text), False, False, 0)
+        if self.todo_undo and self.todo_undo[0] == c.key:
+            self.tips_box.pack_start(self.undo_row(), False, False, 0)
+        for t in tips:
+            self.tips_box.pack_start(self.tip_row(t), False, False, 0)
+        if not own and not tips:
+            self.tips_box.pack_start(_dim(_("Alles erledigt, hier steht gerade nichts an.")), False, False, 4)
+        off = len(every) - len(tips)
+        if off:
+            b = self.button(self.tips_box, ngettext("{n} ausgeblendeten Tipp wieder zeigen", "{n} ausgeblendete Tipps wieder zeigen", off).format(n=off),
+                            lambda: self.restore_tips(c.key))
+            _cls(b, "wfa-flat").set_halign(Gtk.Align.START)
+        self.tips_box.show_all()
+        n = len(own) + sum(1 for t in tips if t.prio < N.LOW)
+        page = self.stack.get_child_by_name("tips")
+        self.stack.child_set_property(page, "title", _("Tipps ({n})").format(n=n) if n else _("Tipps"))
+
+    def tips_changed(self, key):
+        self.set_badge(key)
+        if self.account:
+            self.fill_account()
+        else:
+            self.fill_tips()
+
+    def dismiss_tip(self, tip):
+        old = self.settings.get("tips_off")
+        self.save(tips_off=[k for k in (old if isinstance(old, list) else []) if k != tip.key] + [tip.key])
+        self.tips_changed(tip.char)
+
+    def restore_tips(self, key):
+        old = self.settings.get("tips_off")
+        self.save(tips_off=[k for k in (old if isinstance(old, list) else []) if not str(k).startswith(key + "|")])
+        self.tips_changed(key)
+
+    def set_todos(self, key, items):
+        self.save(todos=N.with_todos(self.settings, key, items))
+
+    def add_todo(self, text):
+        if self.cur is None or not text.strip():
+            return
+        self.todo_undo = None
+        self.set_todos(self.cur.key, N.todos(self.settings, self.cur.key) + [text])
+        self.todo_entry.set_text("")
+        self.tips_changed(self.cur.key)
+
+    def finish_todo(self, key, text):
+        old = N.todos(self.settings, key)
+        self.todo_undo = (key, old)
+        self.set_todos(key, [t for t in old if t != text])
+        GLib.idle_add(lambda: self.alive and self.tips_changed(key) and False)     # nicht mitten im Klick umbauen
+
+    def undo_todo(self):
+        if self.todo_undo:
+            (key, items), self.todo_undo = self.todo_undo, None
+            self.set_todos(key, items)
+            self.tips_changed(key)
+
+    def goto(self, key, tab):
+        if self.cur is None or self.cur.key != key:
+            self.select(key)
+        self.set_filter(None)
+        self.show_tab(tab)
 
     # -- Statistik
     def tile(self, kind, caption, value_markup, sub="", sub_markup=""):
@@ -2157,19 +2518,26 @@ class ArsenalView(Gtk.Box):
             box.show_all()
             return
         e = self.num
-        t = [self.tile("time", _("Gesamtspielzeit"), e(fmt_duration(played)) if played else e("–")),
-             self.tile("time", _("Erfasste Spielzeit"), e(fmt_duration(st.seconds)), _("seit dem Begleit-Addon")),
-             self.tile("sessions", _("Sitzungen"), e(fmt_num(st.sessions))),
-             self.tile("level", _("Stufenaufstiege"), e(fmt_num(st.levels))),
-             self.tile("quests", _("Quests"), e(fmt_num(st.quests))),
+        rate, speed = N.rates(c), N.pace(c)
+        t = [self.tile("time", _("Spielzeit"), e(fmt_duration(played or st.seconds)),
+                       _("davon erfasst: {time}").format(time=fmt_duration(st.seconds)) if played else _("seit dem Begleit-Addon")),
+             self.tile("level", _("Stufenaufstiege"), e(fmt_num(st.levels)),
+                       _("zuletzt {time} je Stufe").format(time=fmt_duration(speed)) if speed else ""),
+             self.tile("quests", _("Quests"), e(fmt_num(st.quests)),
+                       _("{n} je Stunde").format(n=f"{rate['quests']:.1f}".replace(".", "," if current() == "de" else ".")) if rate else ""),
+             self.tile("money", _("Gold verdient"), self.money_tile(st.money_gained)[0],
+                       _("{n} je Stunde").format(n=A.fmt_money(rate["money"])) if rate and rate["money"] else ""),
              self.tile("deaths", _("Tode"), e(fmt_num(st.deaths))),
-             self.tile("achievement", _("Erfolge"), e(fmt_num(st.achievements))),
-             self.tile("money", _("Gold verdient"), *self.money_tile(st.money_gained)),
-             self.tile("loot", _("Epische Beute"), e(fmt_num(st.epic_loot))),
-             self.tile("ilvl", _("Beste Gegenstandsstufe"), e(f"{st.best_ilvl:.0f}") if st.best_ilvl else e("–"))]
-        if st.first_seen:
-            t.append(self.tile("time", _("Dabei seit"), e(time.strftime(_("%d.%m.%Y"), time.localtime(st.first_seen)))))
+             self.tile("ilvl", _("Beste Gegenstandsstufe"), e(A._ilvl(st.best_ilvl)) if st.best_ilvl else e("–"))]
+        if st.achievements:
+            t.append(self.tile("achievement", _("Erfolge"), e(fmt_num(st.achievements))))
+        if st.epic_loot:
+            t.append(self.tile("loot", _("Epische Beute"), e(fmt_num(st.epic_loot))))
         box.pack_start(self.flow(t), False, False, 0)
+        goal = N.forecast(c)
+        if goal:
+            box.pack_start(self.highlight_row("level", _("Bei diesem Tempo erreichst du Stufe {level} nach etwa {time} Spielzeit.").format(
+                level=goal[0], time=fmt_duration(goal[1]))), False, False, 0)
         if sessions:
             last = sessions[0]
             card = _cls(Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6), "wfa-panel", "wfa-panel-hi")
@@ -2178,36 +2546,54 @@ class ArsenalView(Gtk.Box):
             head.pack_start(_cls(Gtk.Label(xalign=0, label="%s · %s" % (fmt_day(last.start), fmt_duration(last.seconds))), "wfa-pdim"),
                             False, False, 6)
             if last.open:
-                chip = _cls(Gtk.Box(), "wfa-chip")
-                chip.pack_start(Gtk.Label(label=_("unterbrochen")), False, False, 0)
-                head.pack_start(chip, False, False, 0)
+                head.pack_start(self.open_chip(), False, False, 0)
             card.pack_start(head, False, False, 0)
-            hl = self.session_highlights(last, c)
-            if hl:
-                for kind, text in hl[:8]:
-                    card.pack_start(self.highlight_row(kind, text), False, False, 0)
-            else:
-                card.pack_start(_cls(Gtk.Label(xalign=0, label=_("Nichts Besonderes in dieser Sitzung.")), "wfa-pdim"), False, False, 0)
+            self.session_lines(card, last, c)
             box.pack_start(card, False, False, 0)
-            box.pack_start(_cls(Gtk.Label(xalign=0, label=_("Sitzungsverlauf")), "wfa-heading"), False, False, 0)
+        self.chart_section(box, _("Spielzeit je Tag"), A.playtime_by_day(c), GOLD)
+        if len(sessions) > 1:
+            box.pack_start(_cls(Gtk.Label(xalign=0, label=_("Frühere Sitzungen")), "wfa-heading"), False, False, 0)
             lst = _cls(Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0), "wfa-panel")
-            for i, s in enumerate(sessions):
-                lst.pack_start(self.session_row(s, c, i), False, False, 0)
+            for s in sessions[1:]:
+                lst.pack_start(self.session_row(s, c), False, False, 0)
             box.pack_start(lst, False, False, 0)
-        self.chart_section(box, _("Spielzeit je Tag"), A.playtime_by_day(c) if hasattr(A, "playtime_by_day") else [], GOLD)
+        if st.first_seen:
+            box.pack_start(_dim(ngettext("Aufgezeichnet seit {date}: {n} Sitzung", "Aufgezeichnet seit {date}: {n} Sitzungen", st.sessions).format(
+                date=time.strftime(_("%d.%m.%Y"), time.localtime(st.first_seen)), n=st.sessions)), False, False, 0)
         box.show_all()
 
-    def session_row(self, s, c, i):
+    def session_lines(self, box, s, c):
+        hl = [x for x in self.session_highlights(s, c) if x[0] != "time"]
+        for kind, text in hl[:8]:
+            box.pack_start(self.highlight_row(kind, text), False, False, 0)
+        if not hl:
+            box.pack_start(_cls(Gtk.Label(xalign=0, label=_("Nichts Besonderes in dieser Sitzung.")), "wfa-pdim"), False, False, 0)
+
+    @staticmethod
+    def open_chip():
+        chip = _cls(Gtk.Box(valign=Gtk.Align.CENTER, tooltip_text=_("Ohne Abmelden beendet, zum Beispiel nach /reload oder einem Absturz")), "wfa-chip")
+        chip.pack_start(Gtk.Label(label=_("unterbrochen")), False, False, 0)
+        return chip
+
+    def session_row(self, s, c):
+        """Eine Zeile des Verlaufs; aufgeklappt stehen alle Einzelheiten untereinander."""
         row = Gtk.Box(spacing=10, margin_top=4, margin_bottom=4)
         row.pack_start(_cls(Gtk.Label(xalign=0, label=fmt_day(s.start), width_chars=17), "wfa-psub"), False, False, 0)
-        row.pack_start(_cls(Gtk.Label(xalign=1, label=fmt_duration(s.seconds), width_chars=10), "wfa-pdim"), False, False, 0)
-        text = "  ·  ".join(t for _k, t in self.session_highlights(s, c)[:3])
-        row.pack_start(Gtk.Label(xalign=0, label=text, ellipsize=Pango.EllipsizeMode.END, tooltip_text=text), True, True, 0)
+        row.pack_start(_cls(Gtk.Label(xalign=1, label=fmt_duration(s.seconds), width_chars=13), "wfa-pdim"), False, False, 0)
+        text = "  ·  ".join(t for k, t in self.session_highlights(s, c)[:3] if k != "time")
+        row.pack_start(Gtk.Label(xalign=0, label=text, ellipsize=Pango.EllipsizeMode.END), True, True, 0)
         if s.open:
-            chip = _cls(Gtk.Box(), "wfa-chip")
-            chip.pack_start(Gtk.Label(label=_("unterbrochen")), False, False, 0)
-            row.pack_end(chip, False, False, 0)
-        return row
+            row.pack_end(self.open_chip(), False, False, 0)
+        ex = Gtk.Expander(label_widget=row, label_fill=True)
+
+        def opened(*_a):                    # Inhalt erst beim Aufklappen bauen
+            if ex.get_expanded() and ex.get_child() is None:
+                inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin_start=26, margin_bottom=8)
+                self.session_lines(inner, s, c)
+                ex.add(inner)
+                inner.show_all()
+        ex.connect("notify::expanded", opened)
+        return ex
 
     def chart_section(self, box, title, days, color):
         box.pack_start(_cls(Gtk.Label(xalign=0, label=title), "wfa-heading"), False, False, 0)
@@ -2227,58 +2613,166 @@ class ArsenalView(Gtk.Box):
 
     # -- Kontoübersicht
     def build_account(self):
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.acc_stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.NONE, hexpand=True, vexpand=True)
+        page.pack_start(_cls(Gtk.StackSwitcher(stack=self.acc_stack, halign=Gtk.Align.CENTER), "wfa-tabs"), False, False, 0)
         sw = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True, hexpand=True)
         sw.set_shadow_type(Gtk.ShadowType.NONE)
         self.account_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=4, margin_end=8)
         sw.add(self.account_box)
-        return sw
+        self.acc_stack.add_titled(sw, "over", _("Übersicht"))
+        self.acc_stack.add_titled(self.build_items(), "items", _("Alle Gegenstände"))
+        page.pack_start(self.acc_stack, True, True, 0)
+        return page
+
+    def build_items(self):
+        """Suche über Ausrüstung, Taschen und Bank aller Charaktere samt Kontobank."""
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.item_search = Gtk.SearchEntry(placeholder_text=_("Auf allen Charakteren suchen …"))
+        self.item_search.connect("search-changed", lambda *_a: self.fill_items())
+        page.pack_start(self.item_search, False, False, 0)
+        # Name, Farbe, Anzahl, Ort, Charakter, Klassenfarbe, Schlüssel, Art des Orts, Qualität
+        self.item_store = Gtk.ListStore(str, str, int, str, str, str, str, str, int)
+        tree = Gtk.TreeView(model=self.item_store, enable_search=False)
+        for title, col, color, sort in ((_("Gegenstand"), 0, 1, 8), (_("Anzahl"), 2, None, 2), (_("Ort"), 3, None, 3), (_("Charakter"), 4, 5, 4)):
+            cell = Gtk.CellRendererText(ellipsize=Pango.EllipsizeMode.END if col == 0 else Pango.EllipsizeMode.NONE, xalign=1.0 if col == 2 else 0.0, xpad=8)
+            tc = Gtk.TreeViewColumn(title, cell, text=col, **({"foreground": color} if color else {}))
+            tc.set_expand(col == 0)
+            tc.set_sort_column_id(sort)
+            tree.append_column(tc)
+        tree.connect("row-activated", self.on_item_row)
+        sw = X._scroller(tree)
+        sw.set_shadow_type(Gtk.ShadowType.NONE)
+        frame = _cls(Gtk.Box(), "wfa-frame")
+        frame.pack_start(sw, True, True, 0)
+        page.pack_start(frame, True, True, 0)
+        self.item_note = _dim()
+        page.pack_start(self.item_note, False, False, 0)
+        return page
+
+    def fill_items(self):
+        limit = 2000
+        found = N.find_items(self.chars, self.banks, self.item_search.get_text(), limit)
+        self.item_store.clear()
+        for f in found:
+            self.item_store.append([f.item.name or "?", TIP_COLORS.get("q%d" % f.item.quality, "#ffffff"), f.count, _(N.PLACES[f.place]),
+                                    f.char.name if f.char else "", A.CLASS_COLORS.get(f.char.class_file, "#ebe4d8") if f.char else "#ebe4d8",
+                                    f.char.key if f.char else "", f.place, f.item.quality])
+        self.item_note.set_text(_("Nichts gefunden. Taschen und Bank erscheinen erst, wenn das Begleit-Addon sie im Spiel gesehen hat.")
+                                if not found else ngettext("{n} Eintrag, zusammen {sum} Stück", "{n} Einträge, zusammen {sum} Stück", len(found)).format(
+                                    n=fmt_num(len(found)), sum=fmt_num(sum(f.count for f in found))) + (" …" if len(found) == limit else ""))
+
+    def search_all(self, text):
+        self.select_account()
+        self.acc_stack.set_visible_child_name("items")
+        self.item_search.set_text(text)
+        self.fill_items()
+
+    def on_item_row(self, tree, path, _col):
+        name, _c, _n, _p, _who, _cc, key, place, _q = self.item_store[path]
+        if not key:
+            return
+        self.goto(key, "char" if place == "gear" else "bags")
+        if place != "gear":
+            self.store_stack.set_visible_child_name(place)
+            self.bag_search.set_text(name)
 
     def fill_account(self):
         box = self.account_box
         self.clear(box)
+        self.fill_items()
         chars = self.chars
-        info = A.account_summary(chars) if hasattr(A, "account_summary") else {}
-        tot = lambda f: sum(int(getattr(getattr(c, "stats", None), f, 0) or 0) for c in chars)   # noqa: E731
         e = self.num
-        bank_gold = sum(b.money for b in self.banks)
-        gold = sum(c.money for c in chars) + bank_gold
-        t = [self.tile("money", _("Gold gesamt"), *self.money_tile(gold)),
-             self.tile("chars", _("Charaktere"), e(len(chars))),
-             self.tile("time", _("Gesamtspielzeit"), e(fmt_duration(info.get("played_total", 0))) if info.get("played_total") else e("–")),
-             self.tile("sessions", _("Sitzungen"), e(fmt_num(info.get("sessions", tot("sessions"))))),
-             self.tile("level", _("Stufenaufstiege"), e(fmt_num(info.get("levels", tot("levels"))))),
-             self.tile("quests", _("Quests"), e(fmt_num(tot("quests")))),
-             self.tile("deaths", _("Tode"), e(fmt_num(tot("deaths")))),
-             self.tile("money", _("Gold verdient"), *self.money_tile(tot("money_gained"))),
-             self.tile("loot", _("Epische Beute"), e(fmt_num(tot("epic_loot"))))]
-        box.pack_start(self.flow(t), False, False, 0)
-        purse = [(c, c.money, money_markup(c.money)) for c in chars if c.money]
-        if bank_gold:
-            purse.append((None, bank_gold, money_markup(bank_gold)))
-        if purse:
-            self.bar_panel(box, _("Gold je Charakter"), purse)
-        times = [(c, int(getattr(c, "played_total", 0) or getattr(getattr(c, "stats", None), "seconds", 0) or 0)) for c in chars]
-        self.bar_panel(box, _("Spielzeit je Charakter"), [(c, v, X.esc(fmt_duration(v)) if v else "–") for c, v in times])
-        days = A.playtime_by_day(chars) if hasattr(A, "playtime_by_day") else []
-        self.chart_section(box, _("Spielzeit je Tag, alle Charaktere"), days, GOLD)
+        gold = sum(c.money for c in chars) + sum(b.money for b in self.banks)
+        week, before = N.weeks(chars)
+        box.pack_start(self.flow([
+            self.tile("money", _("Gold gesamt"), *self.money_tile(gold)),
+            self.tile("time", _("Spielzeit"), e(fmt_duration(sum(N.played(c) for c in chars)))),
+            self.tile("time", _("Letzte 7 Tage"), e(fmt_duration(week)), _("7 Tage davor: {time}").format(time=fmt_duration(before))),
+        ]), False, False, 0)
+        self.account_tips(box)
+        self.heading(box, _("Charaktere im Vergleich"))
+        box.pack_start(self.compare_table(), False, False, 0)
+        self.account_profs(box)
+        self.chart_section(box, _("Spielzeit je Tag, alle Charaktere"), A.playtime_by_day(chars), GOLD)
         box.show_all()
 
-    def bar_panel(self, box, title, rows):
-        """Balken je Charakter, größter Wert zuerst. rows: (Charakter oder None für die Kontobank, Wert, Markup)."""
-        box.pack_start(_cls(Gtk.Label(xalign=0, label=title), "wfa-heading"), False, False, 0)
-        panel = _cls(Gtk.Grid(column_spacing=12, row_spacing=7), "wfa-panel")
-        peak = max([v for _c, v, _t in rows] + [1])
-        for r, (c, v, text) in enumerate(sorted(rows, key=lambda x: -x[1])):
-            hexc = A.CLASS_COLORS.get(c.class_file, "#ebe4d8") if c is not None else "#d3a878"
-            name = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END, width_chars=16, max_width_chars=16)
-            name.set_markup('<span foreground="%s" weight="bold">%s</span> <span foreground="#93a4a8">%s</span>' % (
-                hexc, X.esc(c.name if c is not None else _("Kontobank")),
-                X.esc(_("Stufe {level}").format(level=c.level)) if c is not None else ""))
-            panel.attach(name, 0, r, 1, 1)
-            panel.attach(HBar(v / peak, _rgb(hexc)), 1, r, 1, 1)
-            lab = _cls(Gtk.Label(xalign=1), "wfa-psub")
-            lab.set_markup(text)
-            panel.attach(lab, 2, r, 1, 1)
+    @staticmethod
+    def heading(box, text):
+        box.pack_start(_cls(Gtk.Label(xalign=0, label=text), "wfa-heading"), False, False, 0)
+
+    def account_tips(self, box, limit=6):
+        """Das Wichtigste über alle sichtbaren Charaktere: erst eigene Aufgaben, dann Tipps nach Dringlichkeit."""
+        rows, tips = [], []
+        for c in N.arrange(self.chars, self.settings):
+            own, got = self.open_tips(c.key)
+            rows += [self.todo_row(c.key, t, c) for t in own]
+            tips += [(t, c) for t in got]
+        rows += [self.tip_row(t, c) for t, c in sorted(tips, key=lambda x: x[0].prio)]
+        undo = self.todo_undo is not None
+        if not rows and not undo:
+            return
+        self.heading(box, _("Was als Nächstes ansteht"))
+        col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        if undo:
+            col.pack_start(self.undo_row(), False, False, 0)
+        for r in rows[:limit]:
+            col.pack_start(r, False, False, 0)
+        if len(rows) > limit:
+            rest = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            for r in rows[limit:]:
+                rest.pack_start(r, False, False, 0)
+            ex = Gtk.Expander(label=ngettext("{n} weiterer Tipp", "{n} weitere Tipps", len(rows) - limit).format(n=len(rows) - limit))
+            ex.add(rest)
+            col.pack_start(ex, False, False, 0)
+        box.pack_start(col, False, False, 0)
+
+    def compare_table(self):
+        """Alle Charaktere nebeneinander; Klick auf eine Spalte sortiert, Doppelklick öffnet den Charakter."""
+        # Name, Farbe, Stufe, Gegenstandsstufe (Text, Wert), Gold (Text, Wert), Spielzeit (Text, Wert), frei (Text, Wert), zuletzt (Text, Wert), Berufe, Schlüssel
+        store = Gtk.ListStore(str, str, int, str, float, str, float, str, float, str, int, str, float, str, str)
+        for c in N.arrange(self.chars, self.settings, True):
+            free = c.bags.slots - c.bags.used if c.bags else -1
+            profs = ", ".join("%s %d" % (p.name, p.rank) for p in c.professions if p.kind == "primary")
+            secs = N.played(c)
+            store.append([c.name, A.CLASS_COLORS.get(c.class_file, "#ebe4d8"), c.level, A._ilvl(c.ilvl) if c.ilvl else "–", c.ilvl,
+                          A.fmt_money(c.money), float(c.money), fmt_duration(secs), float(secs), str(free) if free >= 0 else "–", free,
+                          N.ago(c.last) or "–", c.last, profs or "–", c.key])
+        tree = Gtk.TreeView(model=store, enable_search=False)
+        for title, col, sort, right in ((_("Name"), 0, 0, 0), (_("Stufe"), 2, 2, 1), (_("Ausrüstung"), 3, 4, 1), (_("Gold"), 5, 6, 1),
+                                        (_("Spielzeit"), 7, 8, 1), (_("Taschen frei"), 9, 10, 1), (_("Zuletzt"), 11, 12, 0),
+                                        (_("Hauptberufe"), 13, 13, 0)):
+            cell = Gtk.CellRendererText(xalign=float(right), xpad=8)
+            if col == 13:
+                cell.set_property("ellipsize", Pango.EllipsizeMode.END)
+            tc = Gtk.TreeViewColumn(title, cell, text=col, **({"foreground": 1} if col == 0 else {}))
+            tc.set_alignment(float(right))
+            tc.set_expand(col == 13)
+            tc.set_sort_column_id(sort)
+            tree.append_column(tc)
+        tree.connect("row-activated", lambda _t, path, _c: self.select(store[path][14]))
+        frame = _cls(Gtk.Box(), "wfa-frame")
+        sw = Gtk.ScrolledWindow(vscrollbar_policy=Gtk.PolicyType.NEVER, hscrollbar_policy=Gtk.PolicyType.AUTOMATIC)
+        sw.add(tree)
+        frame.pack_start(sw, True, True, 0)
+        self.compare = store
+        return frame
+
+    def account_profs(self, box):
+        have, missing = N.professions_overview(self.chars)
+        if not have:
+            return
+        self.heading(box, _("Berufe auf dem Konto"))
+        panel = _cls(Gtk.Grid(column_spacing=18, row_spacing=6), "wfa-panel")
+        for i, (_line, name, who) in enumerate(have):
+            panel.attach(_cls(Gtk.Label(xalign=0, label=name), "wfa-psub"), i % 2 * 2, i // 2, 1, 1)
+            lab = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END, hexpand=True)
+            lab.set_markup("   ".join('<span foreground="%s">%s</span> %d' % (A.CLASS_COLORS.get(c.class_file, "#ebe4d8"), X.esc(c.name), p.rank)
+                                      for c, p in who))
+            panel.attach(lab, i % 2 * 2 + 1, i // 2, 1, 1)
+        if missing:
+            panel.attach(_cls(Gtk.Label(xalign=0, wrap=True, max_width_chars=90, label=_("Fehlt noch: {names}").format(names=", ".join(missing))),
+                              "wfa-pdim"), 0, (len(have) + 1) // 2, 4, 1)
         box.pack_start(panel, False, False, 0)
 
     # -- Filter (Reiter Addons)

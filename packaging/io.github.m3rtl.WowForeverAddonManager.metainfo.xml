@@ -80,6 +80,11 @@
   </supports>
 
   <releases>
+    <release version="1.0.6" date="2026-12-24">
+      <description>
+        <p>The character view now has tips and your own to-do notes per character, a sortable character list, an overview with a comparison table, a search across all bags and banks, and clearer statistics. Level-ups no longer go missing from the session history.</p>
+      </description>
+    </release>
     <release version="1.0.5" date="2026-12-23">
       <description>
         <p>Buttons below the addon list are only active when they have something to do. "New addon" is highlighted and has a second plus button in the header bar.</p>

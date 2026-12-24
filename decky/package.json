@@ -1,0 +1,36 @@
+{
+  "name": "forever-addons",
+  "version": "0.1.0",
+  "description": "Decky plugin for the WoW Forever Addon-Manager",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "tsc --noEmit && rollup -c"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/m3rtl/wow-forever-addon-manager-linux.git",
+    "directory": "decky"
+  },
+  "author": "m3rtl",
+  "license": "BSD-3-Clause",
+  "devDependencies": {
+    "@decky/rollup": "^1.0.2",
+    "@decky/ui": "^4.11.0",
+    "@types/react": "19.1.1",
+    "@types/react-dom": "19.1.1",
+    "@types/webpack": "^5.28.5",
+    "rollup": "^4.53.3",
+    "typescript": "^5.6.2"
+  },
+  "dependencies": {
+    "@decky/api": "^1.1.3",
+    "react-icons": "^5.3.0",
+    "tslib": "^2.7.0"
+  },
+  "pnpm": {
+    "peerDependencyRules": {
+      "ignoreMissing": ["react", "react-dom"]
+    }
+  }
+}

@@ -344,6 +344,9 @@ def characters(src) -> list:
             played_level=_count(c.get("playedLevel")), stats=_stats(c.get("stats")), sessions=_sessions(c.get("sessions")),
             portrait_shot=max(0.0, C._num(c.get("portraitShot"))), bags=_storage(c.get("bags")), bank=_storage(c.get("bank"))))
     out.sort(key=lambda c: -c.last)
+    import wfa_insights
+    for c in out:
+        wfa_insights.repair_levels(c)
     return out
 
 
@@ -364,6 +367,8 @@ def find(chars, text) -> Character | None:
 def fmt_money(copper) -> str:
     copper = max(0, int(copper or 0))
     g, rest = divmod(copper, 10000)
+    if not g:
+        return _("{silver} Silber").format(silver=rest // 100) if rest >= 100 else _("{copper} Kupfer").format(copper=rest)
     return _("{gold} Gold {silver} Silber").format(gold=f"{g:,}".replace(",", "."), silver=rest // 100)
 
 
@@ -907,7 +912,7 @@ def _stats_lines(c, out):
                 out("  " + text)
 
 
-def _details(c, reg, recs, out):
+def _details(c, reg, recs, out, tips=()):
     out(f"{c.display_name} – {c.realm}")
     bits = [b for b in (_(FACTION_TEXT.get(c.faction, c.faction)) if c.faction else "", c.race, c.class_label, c.spec_label,
                         _(ROLE_TEXT[c.role]) if c.role in ROLE_TEXT else "") if b]
@@ -935,6 +940,10 @@ def _details(c, reg, recs, out):
     url = armory_url(c, reg)
     if url:
         out(_("Online-Arsenal: {url}").format(url=url))
+    if tips:
+        out(_("Was als Nächstes ansteht:"))
+        for t in tips:
+            out(f"  {t.title}: {t.text}")
     todo = [r for r in recs if not r.installed]
     out(ngettext("Empfohlenes Addon, das noch fehlt: {n}", "Empfohlene Addons, die noch fehlen: {n}", len(todo)).format(n=len(todo))
         + (f" ({len(recs) - len(todo)} " + _("schon installiert") + ")" if len(recs) > len(todo) else ""))
@@ -966,7 +975,9 @@ def cli_arsenal(mgr, name=None, out=print) -> int:
                 mgr.scan()
             except Exception:  # noqa: BLE001 - ohne Scan gelten alle Empfehlungen als fehlend
                 pass
-        _details(c, region(mgr), recommend(c, installed_keys(mgr)), out)
+        import wfa_insights as N
+        tips = N.visible_tips(N.advise(c, chars), load_settings(mgr))
+        _details(c, region(mgr), recommend(c, installed_keys(mgr)), out, tips)
         return 0
     except Exception as e:  # noqa: BLE001
         out(_("Unerwarteter Fehler: {error}").format(error=e))

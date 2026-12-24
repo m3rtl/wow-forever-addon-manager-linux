@@ -96,7 +96,8 @@ local function readBasic(c)
     faction = text(faction, 20)
     if faction then c.faction = faction end
     local lv = number(call(UnitLevel, "player"))
-    if lv then c.level = lv end
+    -- Direkt nach einem Aufstieg kann noch die alte Stufe kommen; zuruecksetzen darf nur der Sitzungsbeginn (Core).
+    if lv and lv > (number(c.level) or 0) then c.level = lv end
     local zone = text(call(GetRealZoneText), 80) or text(call(GetZoneText), 80)
     if zone then c.zone = zone end
     local pts = number(call(GetTotalAchievementPoints))
