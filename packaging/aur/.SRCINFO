@@ -1,18 +1,19 @@
 pkgbase = wow-forever-addon-manager
 	pkgdesc = Unofficial addon manager for WoW: Forever on Linux (Steam/Proton, Lutris, Wine, Bottles, Heroic)
-	pkgver = 0.3.0
+	pkgver = 1.0.6
 	pkgrel = 1
 	url = https://github.com/m3rtl/wow-forever-addon-manager-linux
 	arch = any
 	license = MIT
 	depends = python
 	depends = python-gobject
+	depends = python-cairo
 	depends = gtk3
 	depends = procps-ng
 	optdepends = xdg-utils: Links und Ordner öffnen
 	optdepends = xdg-user-dirs: Download-Ordner erkennen
 	optdepends = github-cli: GitHub-Token für mehr API-Anfragen
-	source = wow-forever-addon-manager-0.3.0.tar.gz::https://github.com/m3rtl/wow-forever-addon-manager-linux/archive/refs/tags/v0.3.0.tar.gz
-	sha256sums = SKIP
+	source = wow-forever-addon-manager-1.0.6.tar.gz::https://github.com/m3rtl/wow-forever-addon-manager-linux/archive/refs/tags/v1.0.6.tar.gz
+	sha256sums = b175590dad263877ab12cea925355f3fbd045940448ad16dc8dc5ac9bb73fc19
 
 pkgname = wow-forever-addon-manager

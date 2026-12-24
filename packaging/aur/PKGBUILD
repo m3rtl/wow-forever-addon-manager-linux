@@ -1,18 +1,18 @@
 # Maintainer: m3rtl
 # Quelle dieser Datei: packaging/aur/PKGBUILD im Projekt; pkgver und sha256sums setzt packaging/aur/update.sh.
 pkgname=wow-forever-addon-manager
-pkgver=0.3.0
+pkgver=1.0.6
 pkgrel=1
 pkgdesc="Unofficial addon manager for WoW: Forever on Linux (Steam/Proton, Lutris, Wine, Bottles, Heroic)"
 arch=('any')
 url="https://github.com/m3rtl/wow-forever-addon-manager-linux"
 license=('MIT')
-depends=('python' 'python-gobject' 'gtk3' 'procps-ng')
+depends=('python' 'python-gobject' 'python-cairo' 'gtk3' 'procps-ng')
 optdepends=('xdg-utils: Links und Ordner öffnen'
             'xdg-user-dirs: Download-Ordner erkennen'
             'github-cli: GitHub-Token für mehr API-Anfragen')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('SKIP')
+sha256sums=('b175590dad263877ab12cea925355f3fbd045940448ad16dc8dc5ac9bb73fc19')
 
 check() {
     cd "wow-forever-addon-manager-linux-$pkgver"
