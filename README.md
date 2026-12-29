@@ -96,7 +96,7 @@ Im Spiel öffnet `/wfa` die Einstellungen, `/wfa bild` macht ein Heldenbild.
 
 ## Weitere Addons (Beta)
 
-Beide sind im Spiel noch wenig erprobt. Die ZIP-Dateien liegen bei jedem [Release](https://github.com/m3rtl/wow-forever-addon-manager-linux/releases/latest) und laufen ohne den Manager.
+Beide sind bisher nur außerhalb des Spiels getestet. Die ZIP-Dateien liegen bei jedem [Release](https://github.com/m3rtl/wow-forever-addon-manager-linux/releases/latest) und laufen ohne den Manager.
 
 - **Forever Peril** schätzt vor dem Kampf, wie gefährlich ein Gegner für deinen Charakter ist. Einrichten und Gefahrenliste unter **☰ → Werkzeuge → Todesgefahr**. Die Todeszahlen stammen aus Classic Hardcore. Lizenz: GPL-3.0.
 - **Culprit** nennt bei Fehlern und Rucklern das wahrscheinlich verantwortliche Addon und schaltet es auf Wunsch ab.

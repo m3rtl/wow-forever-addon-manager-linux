@@ -9,7 +9,7 @@ Alle nennenswerten Änderungen am WoW: Forever Addon-Manager. Die Abschnitte die
 - **Ohne CurseForge-Schlüssel loslegen**: Beim ersten Start wählst du ein Starterpaket, der Schlüssel ist jetzt freiwillig. 36 der 52 Starter-Addons kommen direkt von ihren Autoren. Bei den übrigen bietet der Manager den Download im Browser oder, wo es einen gibt, einen Ersatz an. Auch „Neues Addon …“ zeigt ohne Schlüssel eine Auswahl.
 - **Beste Ausrüstung**: In der Charakteransicht siehst du, welche Teile aus Taschen, Bank, Kontobank oder von deinen anderen Charakteren besser sind, wer sie verschicken kann und was dabei verloren geht. Die Punkte sind Richtwerte und auf Stufe 60 ausgelegt; darunter empfiehlt der Manager nur klare Verbesserungen. Auch als `--gear NAME`.
 - **Todesgefahr (Beta)**: ☰ → Werkzeuge → Todesgefahr zeigt je Charakter gefährliche Gegner, Gebiete und Quests und richtet auf Wunsch das Addon „Forever Peril“ ein. Es schätzt im Spiel vor dem Kampf, wie gefährlich ein Gegner ist. Die Todeszahlen stammen aus Classic Hardcore, nicht aus Forever. Verlass dich nicht allein darauf. Auch als `--peril`.
-- **Culprit (Beta)**: Ein eigenständiges Addon für Windows, Mac und Linux. Es nennt bei Fehlern und Rucklern das wahrscheinlich verantwortliche Addon und schaltet es auf Wunsch ab. Es liegt als ZIP bei diesem Release.
+- **Culprit (Beta)**: Ein eigenständiges Addon für Windows, Mac und Linux. Es nennt bei Fehlern und Rucklern das wahrscheinlich verantwortliche Addon und schaltet es auf Wunsch ab. Es liegt als ZIP bei diesem Release und ist wie Forever Peril bisher nur außerhalb des Spiels getestet.
 
 ### Geändert
 
