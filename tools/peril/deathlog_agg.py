@@ -5,8 +5,11 @@ Die Rohdaten enthalten Charakternamen (als Schluessel). Sie bleiben ausserhalb d
 Summen je (Gegner, Stufe, Klasse, Gebiet). Ein Pruefteil wird ueber einen Hash des Schluessels abgetrennt, damit
 die Rangliste an Toden gemessen werden kann, die beim Bauen niemand gesehen hat.
 
-Die Datenbank enthaelt viele Tode doppelt: einmal als "Name||Rest" und einmal mit an den Namen gehaengter Ziffer
-und gleichem Rest. Sie zaehlen einmal, und die Zuordnung zum Pruefteil richtet sich nach dem Namen ohne Ziffer.
+Die Datenbank enthaelt viele Tode mehrfach. Ein Schluessel ist "Name|Gilde|Stufe|Gegner|Klasse|Karte|Instanz";
+dieselbe Person steht einmal gildenlos als "Name + Zusatz + Ziffern" da und einmal unter ihrem Namen. Datensaetze mit
+gleicher Position und gleichen Feldern hinter der Gilde zaehlen einmal, wenn der Name (ohne angehaengte Ziffern)
+gleich ist oder der gildenlose Name mit dem anderen beginnt. Unverwandte Namen bleiben getrennte Tode. Jeder so
+gefundene Tod liegt als Ganzes im Entwicklungs- oder im Pruefteil.
 
   python3 -I deathlog_agg.py ORDNER --dev dev.json [--test test.json] [--test-percent 30]
 Ohne --test landet alles in --dev (fuer die ausgelieferten Tabellen nach der Auswertung).
@@ -28,16 +31,31 @@ def is_test(key: str, percent: int) -> bool:
 _SUFFIX = re.compile(r"[0-9][0-9-]*$")
 
 
-def canonical(key: str) -> str:
-    """Schluessel ohne die angehaengte Ziffer; Schluessel ohne "||" bleiben, wie sie sind."""
-    name, sep, rest = key.partition("||")
-    return _SUFFIX.sub("", name) + sep + rest if sep else key
+def merge_names(records):
+    """records: Liste (Name, Gilde) mit gleicher Position und gleichen Feldern. -> Liste von Indexgruppen je Tod."""
+    names = [(_SUFFIX.sub("", name), guild) for name, guild in records]
+    root = list(range(len(names)))
+
+    def find(i):
+        while root[i] != i:
+            root[i] = i = root[root[i]]
+        return i
+
+    for i, (a, guild) in enumerate(names):
+        for j, (b, _g) in enumerate(names):
+            if i != j and (a == b or (not guild and b and a.startswith(b))):
+                root[find(i)] = find(j)
+    out = collections.defaultdict(list)
+    for i in range(len(names)):
+        out[find(i)].append(i)
+    return list(out.values())
 
 
-def aggregate(files, percent: int = 0):
-    """-> (dev, test) als Counter {(Gegner, Stufe, Klasse, Gebiet): Tode}. Umwelt/unbekannt (source<=0) faellt weg."""
-    dev, test = collections.Counter(), collections.Counter()
-    seen = set()
+def aggregate(files, percent: int = 0, stats=None):
+    """-> (dev, test) als Counter {(Gegner, Stufe, Klasse, Gebiet): Tode}. Umwelt/unbekannt (source<=0) faellt weg.
+    stats (dict) bekommt "records" und "unrelated" (getrennt gelassene Tode mit gleichen Feldern)."""
+    groups = collections.defaultdict(list)
+    records = 0
     for f in files:
         data = json.loads(Path(f).read_text("utf-8"))
         for key, rec in data.items():
@@ -47,13 +65,23 @@ def aggregate(files, percent: int = 0):
                 continue
             if k[0] <= 0 or not 1 <= k[1] <= 60:
                 continue
-            death = canonical(key)
-            if "||" in key:
-                same = (death, k, str(rec.get("map_pos")))
-                if same in seen:
-                    continue
-                seen.add(same)
-            (test if percent and is_test(death, percent) else dev)[k] += 1
+            records += 1
+            parts = key.split("|")
+            if len(parts) < 3:          # ohne diese Felder ist kein Doppel erkennbar
+                groups[(k, key)].append((key, ""))
+                continue
+            groups[(k, str(rec.get("map_pos")), "|".join(parts[2:]))].append((parts[0], parts[1]))
+    dev, test = collections.Counter(), collections.Counter()
+    unrelated = 0
+    for group, members in groups.items():
+        deaths = merge_names(members)
+        unrelated += len(deaths) - 1
+        for death in deaths:
+            name = min((_SUFFIX.sub("", members[i][0]) for i in death), key=lambda n: (len(n), n))
+            mark = "|".join((name, *map(str, group[1:])))
+            (test if percent and is_test(mark, percent) else dev)[group[0]] += 1
+    if stats is not None:
+        stats.update(records=records, unrelated=unrelated)
     return dev, test
 
 
@@ -75,7 +103,9 @@ def main(argv=None):
     files = sorted(Path(a.folder).glob("db_vanilla*.json"))
     if not files:
         ap.error("keine db_vanilla*.json in " + a.folder)
-    dev, test = aggregate(files, a.test_percent if a.test else 0)
+    stats = {}
+    dev, test = aggregate(files, a.test_percent if a.test else 0, stats)
+    print("Datensaetze:", stats["records"], "getrennt gelassen (gleiche Felder, unverwandte Namen):", stats["unrelated"])
     save(dev, a.dev)
     print("dev:", sum(dev.values()), "Tode")
     if a.test:

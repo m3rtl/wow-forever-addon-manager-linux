@@ -32,7 +32,7 @@ def payload(data) -> dict:
                 target[cls].append([[r["id"], r["level"], r["deaths_here"]] for r in rows])
             zones[cls].append([[z["area"], z["lo"], z["hi"], round(z["risky"] * 100), z["elites"], z["elites_risky"]]
                                for z in wfa_peril.zone_list(data, stats)])
-    return {"mobs": mobs, "lists": lists, "byDanger": by_danger, "zones": zones,
+    return {"many": wfa_peril.MANY_DEATHS, "mobs": mobs, "lists": lists, "byDanger": by_danger, "zones": zones,
             "zoneNames": {a: list(n) for a, n in wfa_peril.ZONES.items()}}
 
 
@@ -81,25 +81,25 @@ const D = /*DATA*/;
 const T = {
  de: {intro:"Wie gefährlich sind die Gegner auf deiner Stufe in WoW: Forever? Die Liste rechnet mit Durchschnittswerten für Klasse und Stufe, allein und bei vollem Leben.",
   klass:"Klasse", level:"Stufe", order:"Sortierung", orders:["Aufgezeichnete Tode","Gefahrenstufe"], died:"Tode auf der Stufe",
-  deathsNote:"Tode: So viele Charaktere dieser Stufe (alle Klassen) sind laut Classic-Hardcore-Aufzeichnungen (Deathlog) mindestens an dem Gegner gestorben. Häufig getroffene Gegner stehen deshalb weiter oben, auch wenn der einzelne Kampf leichter ist.",
+  deathsNote:"Tode: rund so viele aufgezeichnete Tode von Charakteren dieser Stufe (alle Klassen) an dem Gegner (Classic-Hardcore-Aufzeichnungen, Deathlog). Häufig getroffene Gegner stehen deshalb weiter oben, auch wenn der einzelne Kampf leichter ist.",
   elites:"Elite-Gegner", ofWhich:(n,m)=>n+", davon gefährlich: "+m, mobs:"Gegner, auf die du achten solltest", zones:"Gebiete", about:"Gut zu wissen",
   honest:"Das sind Schätzungen, keine Wahrscheinlichkeiten. Die Werte stammen aus Classic; Forever kann abweichen, neue Gegner fehlen. An echten Kampflogs ist die Einschätzung noch nicht geprüft.",
   addon:"Das kostenlose Addon „Forever Peril“ rechnet im Spiel mit deinen eigenen Werten. Du bekommst es mit dem Forever Addon-Manager.",
   sources:"Daten: cmangos/classic-db und aaronma37/Deathlog (GPL-3.0, nur Summen). Diese Seite steht unter der GPL-3.0. Sie lädt nichts nach und speichert nichts. World of Warcraft ist eine Marke von Blizzard Entertainment; diese Seite gehört nicht zu Blizzard.",
   risk:"Gefahr", enemy:"Gegner", why:"Warum", zone:"Gebiet", mlv:"Gegnerstufen", risky:"Gefährliche normale Gegner",
-  words:["gering","mittel","hoch","tödlich"], elite:"Elite", higher:n=>n+" Stufen über dir", deaths:n=>"insgesamt mindestens "+n+" Tode",
-  flags:["betäubt","Furcht","setzt außer Gefecht","verlangsamt","bringt zum Schweigen","heilt sich","ruft Verstärkung","holt Hilfe","Wut","Schadenszauber","Gift oder Blutung","übernimmt dich","Fähigkeiten unbekannt"],
+  words:["gering","mittel","hoch","tödlich"], elite:"Elite", higher:n=>n+" Stufen über dir", deaths:n=>"insgesamt rund "+n+" aufgezeichnete Tode",
+  flags:["betäubt","Furcht","setzt außer Gefecht","verlangsamt","bringt zum Schweigen","heilt sich","ruft Verstärkung","holt Hilfe","Wut","Schadenszauber","Gift oder Blutung","übernimmt dich","Fähigkeiten unbekannt","Stufe in den Daten unsicher"],
   classes:{1:"Krieger",2:"Paladin",3:"Jäger",4:"Schurke",5:"Priester",7:"Schamane",8:"Magier",9:"Hexenmeister",11:"Druide"}, other:"English", z:0},
  en: {intro:"How dangerous are the enemies at your level in WoW: Forever? The list uses average values for class and level, solo and at full health.",
   klass:"Class", level:"Level", order:"Sort by", orders:["Recorded deaths","Danger level"], died:"Deaths at this level",
-  deathsNote:"Deaths: at least this many characters of this level (all classes) died to the enemy according to the Classic Hardcore records (Deathlog). Enemies that players meet often therefore rank higher, even if the single fight is easier.",
+  deathsNote:"Deaths: about this many recorded deaths of characters of this level (all classes) to the enemy (Classic Hardcore records, Deathlog). Enemies that players meet often therefore rank higher, even if the single fight is easier.",
   elites:"Elite enemies", ofWhich:(n,m)=>n+", dangerous: "+m, mobs:"Enemies to watch out for", zones:"Zones", about:"Good to know",
   honest:"These are estimates, not probabilities. The values come from Classic; Forever may differ and new enemies are missing. The rating has not been checked against real combat logs.",
   addon:"The free “Forever Peril” addon calculates in game with your own values. It comes with the Forever Addon Manager.",
   sources:"Data: cmangos/classic-db and aaronma37/Deathlog (GPL-3.0, sums only). This page is licensed under GPL-3.0. It loads nothing and stores nothing. World of Warcraft is a trademark of Blizzard Entertainment; this page is not affiliated with Blizzard.",
   risk:"Risk", enemy:"Enemy", why:"Why", zone:"Zone", mlv:"Enemy levels", risky:"Dangerous normal enemies",
-  words:["low","medium","high","deadly"], elite:"elite", higher:n=>n+" levels above you", deaths:n=>"at least "+n+" deaths in total",
-  flags:["stuns","fear","disables you","slows","silences","heals itself","calls reinforcements","runs for help","enrage","damage spells","poison or bleed","takes control of you","abilities unknown"],
+  words:["low","medium","high","deadly"], elite:"elite", higher:n=>n+" levels above you", deaths:n=>"about "+n+" recorded deaths in total",
+  flags:["stuns","fear","disables you","slows","silences","heals itself","calls reinforcements","runs for help","enrage","damage spells","poison or bleed","takes control of you","abilities unknown","level in the data is doubtful"],
   classes:{1:"Warrior",2:"Paladin",3:"Hunter",4:"Rogue",5:"Priest",7:"Shaman",8:"Mage",9:"Warlock",11:"Druid"}, other:"Deutsch", z:1}
 };
 let lang = (navigator.language || "de").startsWith("de") ? "de" : "en";
@@ -125,10 +125,10 @@ function show() {
     const [name, lo, hi, rank, deaths, flags] = D.mobs[id];
     const why = [];
     if (rank === 1 || rank === 2) why.push(t.elite);
-    if (hi - level >= 3) why.push(t.higher(hi - level));
-    if (deaths >= 200) why.push(t.deaths(deaths));
+    if (hi - level >= 3 && !(flags & 8192)) why.push(t.higher(hi - level));
+    if (deaths >= D.many) why.push(t.deaths(deaths));
     t.flags.forEach((f, i) => { if (flags & (1 << i)) why.push(f); });
-    row(mobs, [t.words[danger - 1], range(lo, hi), name, died, why.join(", ")], false, "l" + danger);
+    row(mobs, [t.words[danger - 1], range(lo, hi) + (flags & 8192 ? "?" : ""), name, died, why.join(", ")], false, "l" + danger);
   }
   row(zones, [t.zone, t.mlv, t.risky, t.elites], true);
   for (const [area, lo, hi, risky, elites, bad] of D.zones[cls][level - 1])

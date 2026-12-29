@@ -374,24 +374,66 @@ class TestFindings(OfflineCase):
     def test_m3_deathlog_counts_each_death_once(self):
         rec = {"source_id": 5, "level": 10, "class_id": 1, "map_id": 1429, "map_pos": "1,2"}
         rows = {}
-        for i in range(60):
-            a = "N%s||%d|x" % (chr(65 + i % 26) * (1 + i // 26), i)
-            rows[a] = rec
-            rows[a.replace("||", "4711-2||")] = rec
+        for i in range(60):       # gildenlos mit Zusatz und Ziffern, dazu unter dem Namen mit Gilde
+            name = "N%s%s" % (chr(97 + i % 26), chr(97 + i // 26))
+            rows["%sZusatz4711-2||10|%d|1|1429|" % (name, i)] = rec
+            rows["%s|Gilde|10|%d|1|1429|" % (name, i)] = rec
+        for i in range(10):       # gleiche Felder und Position, aber unverwandte Namen: zwei Tode
+            rows["Anna||10|%d|1|1429|" % (100 + i)] = rec
+            rows["Bert|Gilde|10|%d|1|1429|" % (100 + i)] = rec
+        rows["Cleo|Gilde|10|200|1|1429|"] = rec      # Anfang gleich, aber nicht gildenlos kuerzer als das Gegenstueck
+        rows["Cleopatra|Gilde|10|200|1|1429|"] = rec
+        stats = {}
         f = write(self.tmp / "db_vanilla.json", json.dumps(rows))
-        dev, test = deathlog_agg.aggregate([f], 30)
-        self.assertEqual(sum(dev.values()) + sum(test.values()), 60)
-        for key in rows:
-            self.assertEqual(deathlog_agg.is_test(deathlog_agg.canonical(key), 30),
-                             deathlog_agg.is_test(deathlog_agg.canonical(key.replace("4711-2||", "||")), 30))
-        self.assertEqual(deathlog_agg.canonical("Name2"), "Name2")
+        dev, test = deathlog_agg.aggregate([f], 30, stats)
+        self.assertEqual(sum(dev.values()) + sum(test.values()), 60 + 20 + 2)
+        self.assertEqual(stats["unrelated"], 11)
+        self.assertEqual(deathlog_agg.merge_names([("Ab12", ""), ("Abcde", "g")]), [[0], [1]])
+        self.assertEqual(deathlog_agg.merge_names([("Abcde99-1", ""), ("Abc", "g")]), [[0, 1]])
 
     def test_m4_wording_names_the_source(self):
         page = (ROOT / "docs" / "peril" / "index.html").read_text("utf-8")
+        po = (ROOT / "assets" / "locale" / "en.po").read_text("utf-8")
         for text in (page, wfa_peril.deaths_note(), (ADDON / "Locale.lua").read_text("utf-8")):
-            self.assertIn("Deathlog", text)
-            self.assertIn("indestens", text)
+            self.assertIn("aufgezeichnete Tode", text)
             self.assertIn("Classic-Hardcore-Aufzeichnungen", text)
+            self.assertIn("Deathlog", text)
+            self.assertNotIn("indestens", text)
+        self.assertNotIn("insgesamt mindestens", po)
+
+    def test_n2_doubtful_level_is_marked(self):
+        cid = named(self.data, "Voidwalker Minion")
+        self.assertTrue(self.data["mobs"][cid][12] & wfa_peril.LEVEL_DOUBT)
+        self.assertFalse(self.data["mobs"][named(self.data, "Stitches")][12] & wfa_peril.LEVEL_DOUBT)
+        row = next(r for r in wfa_peril.danger_list(self.data, {"class": 1, "level": 22}, limit=500)
+                   if r["id"] == cid)
+        self.assertTrue(row["doubt"])
+        self.assertEqual(row["reasons"][0], "Stufe in den Daten unsicher")
+        self.assertFalse(any("über dir" in t for t in row["reasons"]))
+
+    def test_n3_unchanged_copy_needs_no_trash_set(self):
+        mgr = self.mgr()
+        folder = wfa_peril.install(mgr)
+        sets = lambda: list((self.tmp / "data" / "trash").glob("*"))
+        toc = folder / "ForeverPeril.toc"
+        toc.write_text(toc.read_text().replace("## Version: 1.0.0", "## Version: 0.9"))
+        wfa_peril.wfa_companion._atomic_write(folder / wfa_peril.MANIFEST, json.dumps(wfa_peril._hashes(folder)))
+        self.assertFalse(wfa_peril.modified(mgr.addons_dir))      # aeltere Fassung, unveraendert
+        self.assertTrue(wfa_peril.update_if_needed(mgr))
+        wfa_peril.install(mgr)
+        self.assertEqual(sets(), [])
+        write(folder / "eigenes.lua", "-- meins")
+        self.assertTrue(wfa_peril.modified(mgr.addons_dir))
+        out = []
+        self.assertEqual(wfa_peril.cli_peril(mgr, "install", out=out.append), 0)
+        self.assertIn(wfa_peril.restore_hint(), out)
+        self.assertEqual(len(sets()), 1)
+        # der beschriebene Weg: erst entfernen, dann zuruecklegen
+        import wfa_cleanup
+        self.assertTrue(wfa_peril.remove(mgr))
+        self.assertEqual(len(sets()), 1)
+        self.assertEqual(wfa_cleanup.restore_set(sets()[0]), [])
+        self.assertEqual((folder / "eigenes.lua").read_text(), "-- meins")
 
     def test_m5_list_sorted_by_deaths_on_this_level(self):
         stats = {"class": 8, "level": 22}

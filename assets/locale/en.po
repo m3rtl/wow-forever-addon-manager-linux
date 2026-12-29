@@ -7589,14 +7589,6 @@ msgid "Fähigkeiten unbekannt"
 msgstr "abilities unknown"
 
 #: wfa_peril.py
-msgid "insgesamt mindestens {n} Tode"
-msgstr "at least {n} deaths in total"
-
-#: wfa_peril.py
-msgid "Tode: So viele Charaktere dieser Stufe sind laut Classic-Hardcore-Aufzeichnungen (Deathlog) mindestens an dem Gegner gestorben. Häufig getroffene Gegner stehen deshalb weiter oben, auch wenn der einzelne Kampf leichter ist."
-msgstr "Deaths: at least this many characters of this level died to the enemy according to the Classic Hardcore records (Deathlog). Enemies that players meet often therefore rank higher, even if the single fight is easier."
-
-#: wfa_peril.py
 msgid "Im AddOns-Ordner liegt ein fremder Ordner „ForeverPeril“."
 msgstr "The AddOns folder contains a foreign folder “ForeverPeril”."
 
@@ -7655,3 +7647,23 @@ msgstr "Forever Peril is installed."
 #: wfa_peril_ui.py
 msgid "Fremden Ordner entfernen?"
 msgstr "Remove the foreign folder?"
+
+#: wfa_peril.py
+msgid "insgesamt rund {n} aufgezeichnete Tode"
+msgstr "about {n} recorded deaths in total"
+
+#: wfa_peril.py
+msgid "Tode: rund so viele aufgezeichnete Tode von Charakteren dieser Stufe an dem Gegner (Classic-Hardcore-Aufzeichnungen, Deathlog). Häufig getroffene Gegner stehen deshalb weiter oben, auch wenn der einzelne Kampf leichter ist."
+msgstr "Deaths: about this many recorded deaths of characters of this level to the enemy (Classic Hardcore records, Deathlog). Enemies that players meet often therefore rank higher, even if the single fight is easier."
+
+#: wfa_peril.py
+msgid "Deine geänderten Dateien liegen im Papierkorb des Managers. Zurückholen: erst hier „Addon entfernen“, dann ☰ → Werkzeuge → Aufräumen … → Papierkorb …"
+msgstr "Your changed files are in the manager's trash. To get them back: first “Remove addon” here, then ☰ → Tools → Clean up … → Trash …"
+
+#: wfa_peril.py
+msgid "Forever Peril wurde entfernt."
+msgstr "Forever Peril was removed."
+
+#: wfa_peril.py
+msgid "Stufe in den Daten unsicher"
+msgstr "level in the data is doubtful"

@@ -25,6 +25,8 @@ TABLES = ("creature_template", "creature", "creature_spawn_entry", "spawn_group_
 # Faehigkeiten (Bitmaske, dieselben Werte wie in Model.lua und wfa_peril.py)
 STUN, FEAR, SLEEP, SNARE, SILENCE, HEAL, SUMMON, FLEE, ENRAGE, CASTER, DOT, CHARM = (1 << i for i in range(12))
 UNKNOWN = 1 << 12      # Boss, dessen Faehigkeiten im Servercode stecken und hier fehlen
+LEVEL_DOUBT = 1 << 13  # beschworen und weit ueber den Opfern: die Stufe der Vorlage ist nicht belegt
+DOUBT_GAP = 15
 AURA_FLAGS = {12: STUN, 7: FEAR, 5: SLEEP, 26: SNARE, 33: SNARE, 27: SILENCE, 2: CHARM, 6: CHARM}
 DOT_TICKS = 4          # Dauer steht nicht in der Datenbank; vier Ticks sind ein mittlerer Wert
 CRITTER = 8
@@ -172,6 +174,9 @@ def creatures(db, deaths):
         script = t.get("ScriptName") or ""
         if script.startswith("boss_") or (t["Rank"] == 3 and (script or not (sdps or burst or flags))):
             flags |= UNKNOWN
+        seen_at = quantile(victims.get(cid), 0.75)
+        if cid not in spawned and seen_at and lo - seen_at >= DOUBT_GAP:
+            flags |= LEVEL_DOUBT
         out[cid] = [lo, hi, round(hp1), round(hp2), round(hit1), round(hit2),
                     round((t["MeleeBaseAttackTime"] or 2000) / 100), round(armor), t["Rank"], t["CreatureType"],
                     round(sdps, 1), round(burst), flags, killers.get(cid, 0), quantile(victims.get(cid), 0.75)]

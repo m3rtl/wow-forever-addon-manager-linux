@@ -124,7 +124,8 @@ class PerilDialog(_Base):
             return
         stats, level = self.stats(), self.level.get_value_as_int()
         for r in P.danger_list(self.data, stats, level=level, limit=100, sort=self.order.get_active_id()):
-            self.mobs.append([P.level_word(r["level"]), level_range(r["lo"], r["hi"]), r["name"],
+            self.mobs.append([P.level_word(r["level"]), level_range(r["lo"], r["hi"]) + ("?" if r["doubt"] else ""),
+                              r["name"],
                               str(r["deaths_here"]), ", ".join(r["reasons"])])
         for z in P.zone_list(self.data, stats, level=level):
             self.zones.append([z["name"], level_range(z["lo"], z["hi"]),
@@ -179,16 +180,23 @@ class PerilDialog(_Base):
         new = P.state(self.mgr.addons_dir) in ("none", "foreign")
         text = (_("Forever Peril ist eingerichtet.") if new
                 else _("Forever Peril ist eingerichtet. Im Spiel: /reload oder neu anmelden."))
-        if self._change(lambda mgr: P.install(mgr, replace_foreign=True), text) and new:
+        changed = P.modified(self.mgr.addons_dir)
+        done = self._change(lambda mgr: P.install(mgr, replace_foreign=True), text)
+        if done and changed:
+            self.state.set_text(P.summary(self.mgr) + " " + P.restore_hint())
+            self.app.log(P.restore_hint())
+        if done and new:
             # oben statt in der Statuszeile: dort wuerde der Hinweis abgeschnitten
-            self.state.set_text(P.summary(self.mgr) + " " + P.restart_hint())
+            hint = P.restart_hint() + (" " + P.restore_hint() if changed else "")
+            self.state.set_text(P.summary(self.mgr) + " " + hint)
             self.app.log(P.restart_hint())
 
     def on_remove(self):
         if not self._foreign_ok(_("Fremden Ordner entfernen?"), _("Entfernen")):
             return
         self._change(lambda mgr: P.remove(mgr, replace_foreign=True),
-                     _("Forever Peril wurde entfernt (liegt im Papierkorb des Managers)."))
+                     _("Forever Peril wurde entfernt (liegt im Papierkorb des Managers).")
+                     if P.modified(self.mgr.addons_dir) else _("Forever Peril wurde entfernt."))
 
 
 def open_peril(app):

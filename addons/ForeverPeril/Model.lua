@@ -11,7 +11,7 @@ M.STUN, M.FEAR, M.SLEEP, M.SNARE, M.SILENCE, M.HEAL = 1, 2, 4, 8, 16, 32
 M.SUMMON, M.FLEE, M.ENRAGE, M.CASTER, M.DOT, M.CHARM = 64, 128, 256, 512, 1024, 2048
 M.UNKNOWN = 4096                 -- Boss mit Skriptfaehigkeiten, die in den Daten fehlen
 -- ab so vielen aufgezeichneten Toden ist ein Gegner nie "gering"; dieselbe Zahl, ab der die Tode genannt werden
-M.MANY_DEATHS = 200
+M.MANY_DEATHS = 150
 
 -- Klassennummern wie im Spiel; dps = Anteil am Schaden eines Durchschnitts, taken = wie viel Schaden trotz
 -- Begleiter, Kontrolle und Ausweichmoeglichkeiten ankommt, heal = zusaetzliche Lebenspunkte durch eigene Heilung,
