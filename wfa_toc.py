@@ -7,7 +7,7 @@ import struct
 from pathlib import Path
 
 from wfa_i18n import N_
-from wfa_base import CURRENT, DEFAULT_CLIENT, FOREVER_RE, NEWER, UNKNOWN, UPDATE, _read_text
+from wfa_base import CURRENT, DEFAULT_CLIENT, FOREVER_IFACE, FOREVER_RE, NEWER, UNKNOWN, UPDATE, _read_text
 
 # ---------------------------------------------------------------- TOC / Versionen
 
@@ -36,6 +36,10 @@ def interfaces(meta):
     return [int(x) for x in re.findall(r"\d+", meta.get("interface", ""))]
 
 
+def is_forever(iface) -> bool:
+    return iface in FOREVER_IFACE
+
+
 def toc_files(folder):
     try:
         return {n.lower(): n for n in os.listdir(folder)}
@@ -56,7 +60,7 @@ def forever_toc(folder, client=DEFAULT_CLIENT):
     if not chosen:
         return N_("nein"), None, None
     meta = parse_toc(chosen)
-    f16 = [i for i in interfaces(meta) if 16000 <= i < 17000]
+    f16 = [i for i in interfaces(meta) if is_forever(i)]
     status = N_("nein") if not f16 else (N_("ok") if max(f16) >= client else N_("veraltet"))
     ver = meta.get("version")
     if not ver or "@" in ver:
@@ -128,7 +132,7 @@ def client_interface(addons):
     installierten Addons angeben (nicht die hoechste: ein einzelnes Addon mit einer kuenftigen Nummer wuerde sonst
     alle anderen als veraltet markieren)."""
     iface = version_interface(client_version(addons))
-    if iface and 16000 <= iface < 17000:
+    if iface and is_forever(iface):
         return iface
     votes = {}
     try:
@@ -136,7 +140,7 @@ def client_interface(addons):
             best = 0
             for f in toc_files(Path(addons) / d).values():
                 if f.lower().endswith(".toc"):
-                    best = max([best] + [i for i in interfaces(parse_toc(Path(addons) / d / f)) if 16000 <= i < 17000])
+                    best = max([best] + [i for i in interfaces(parse_toc(Path(addons) / d / f)) if is_forever(i)])
             if best:
                 votes[best] = votes.get(best, 0) + 1
     except OSError:

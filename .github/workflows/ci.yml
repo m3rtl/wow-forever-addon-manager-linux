@@ -18,9 +18,14 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
+      # Laufzeit fuer die Tests des Begleit-Addons; ohne lupa wuerden sie still uebersprungen
+      - name: Lua fuer die Addon-Tests
+        run: pip install lupa
+
       - name: Unit-Tests
         env:
           WFA_LANG: de
+          WFA_REQUIRE_LUA: '1'
         run: python -m unittest discover -s tests -v
 
       - name: Start ohne GUI (--version)

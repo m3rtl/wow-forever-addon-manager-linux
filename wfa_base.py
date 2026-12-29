@@ -28,7 +28,9 @@ IMAGE_CACHE_DAYS = 90     # Bilder des Addon-Browsers, die so lange nicht gebrau
 IMAGE_CACHE_MAX = 100 * 1024 * 1024   # darueber fliegen die am laengsten nicht gebrauchten Bilder zuerst
 KEEP_BACKUPS = 5
 HISTORY_MAX = 500
-FOREVER_RE = re.compile(r"^1\.6\d\.")
+# Forever zaehlt ab 1.60 hoch; Classic Era bleibt bei 1.1x, Burning Crusade beginnt bei 2.0.
+FOREVER_RE = re.compile(r"^1\.[6-9]\d\.")
+FOREVER_IFACE = range(16000, 20000)
 CF_API = "https://api.curseforge.com"
 CF_KEY_URL = "https://console.curseforge.com"
 CF_SITE = "https://www.curseforge.com"

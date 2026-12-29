@@ -1,6 +1,7 @@
 """Das Lua-Begleitaddon gegen eine nachgebildete WoW-API laufen lassen (tests/lua/wowmock.lua).
 Braucht das Paket `lupa`; ohne wird uebersprungen (keine Projekt-Abhaengigkeit).
 Beispieldatei erzeugen: python3 tests/test_companion_lua.py --sample PFAD"""
+import os
 import sys
 import unittest
 from pathlib import Path
@@ -12,6 +13,8 @@ try:
         import lupa as lupa_rt
     HAVE_LUPA = True
 except ImportError:  # ohne lupa nicht pruefbar
+    if os.environ.get("WFA_REQUIRE_LUA"):   # CI: fehlende Laufzeit ist ein Fehler, kein stilles Ueberspringen
+        raise
     lupa_rt = None
     HAVE_LUPA = False
 

@@ -31,6 +31,13 @@ class TocTests(OfflineCase):
         self.assertEqual(core.forever_toc(make_addon(self.tmp, "Classic", interface=11500))[0], "nein")
         self.assertEqual(core.forever_toc(self.tmp / "Leer"), ("nein", None, None))
 
+    def test_forever_from_160_up(self):
+        for iface, want in ((16001, "ok"), (17000, "ok"), (18005, "ok"), (11508, "nein"), (15900, "nein"), (20504, "nein")):
+            d = make_addon(self.tmp, f"V{iface}", interface=iface, version="1.0")
+            self.assertEqual(core.forever_toc(d, 16001)[0], want, iface)
+        for ver, want in (("1.60.1", True), ("1.70.0", True), ("1.15.8", False), ("2.5.5", False)):
+            self.assertEqual(bool(core.FOREVER_RE.match(ver)), want, ver)
+
     def test_forever_toc_prefers_forever_file_and_falls_back_for_version(self):
         d = make_addon(self.tmp, "Bar", interface=11500, version="1.5")
         write(d / "Bar_Forever.toc", "## Interface: 16001\n## Version: @project-version@\n")
