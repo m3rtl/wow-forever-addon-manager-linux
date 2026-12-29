@@ -2,6 +2,27 @@
 
 Alle nennenswerten Änderungen am WoW: Forever Addon-Manager. Die Abschnitte dienen zugleich als Text der GitHub-Releases.
 
+## 1.1.0 – 2026-12-29
+
+### Neu
+
+- **Ohne CurseForge-Schlüssel loslegen**: Beim ersten Start wählst du ein Starterpaket, der Schlüssel ist jetzt freiwillig. 36 der 52 Starter-Addons kommen direkt von ihren Autoren. Bei den übrigen bietet der Manager den Download im Browser oder, wo es einen gibt, einen Ersatz an. Auch „Neues Addon …“ zeigt ohne Schlüssel eine Auswahl.
+- **Beste Ausrüstung**: In der Charakteransicht siehst du, welche Teile aus Taschen, Bank, Kontobank oder von deinen anderen Charakteren besser sind, wer sie verschicken kann und was dabei verloren geht. Die Punkte sind Richtwerte und auf Stufe 60 ausgelegt; darunter empfiehlt der Manager nur klare Verbesserungen. Auch als `--gear NAME`.
+- **Todesgefahr (Beta)**: ☰ → Werkzeuge → Todesgefahr zeigt je Charakter gefährliche Gegner, Gebiete und Quests und richtet auf Wunsch das Addon „Forever Peril“ ein. Es schätzt im Spiel vor dem Kampf, wie gefährlich ein Gegner ist. Die Todeszahlen stammen aus Classic Hardcore, nicht aus Forever. Verlass dich nicht allein darauf. Auch als `--peril`.
+- **Culprit (Beta)**: Ein eigenständiges Addon für Windows, Mac und Linux. Es nennt bei Fehlern und Rucklern das wahrscheinlich verantwortliche Addon und schaltet es auf Wunsch ab. Es liegt als ZIP bei diesem Release.
+
+### Geändert
+
+- Der Tipp „Bessere Ausrüstung liegt schon bereit“ nennt jetzt das Teil und den Grund.
+- Das Begleit-Addon 1.4.0 merkt sich zusätzlich Bindung, Charakterwerte, Talente und Rezepte. Es aktualisiert sich von selbst. Melde dich danach mit jedem Charakter einmal an und öffne Bank und Berufefenster.
+- Vor dem Installieren aus zweiten Quellen prüft der Manager, ob wirklich das erwartete Addon im Download steckt.
+
+### Behoben
+
+- Addons mit der Forever-Dateiendung „Camelot“ werden erkannt.
+- Forever wird auch ab Spielversion 1.70 erkannt.
+- Ein ausgelassenes Update blieb nach einem Wechsel der Quelle dauerhaft verborgen.
+
 ## 1.0.6 – 2026-12-24
 
 ### Neu

@@ -29,10 +29,11 @@ Das Programm aktualisiert sich danach selbst.
 ## Erster Start
 
 1. **WoW-Ordner:** Der Manager sucht deine WoW: Forever-Installation selbst. Findet er sie nicht, wählst du den Ordner **„World of Warcraft“** einmal von Hand aus.
-2. **CurseForge-Key:** Die meisten Addons kommen von CurseForge. Dafür brauchst du einen kostenlosen Schlüssel:
+2. **Starterpaket wählen:** Die meisten Addons daraus kommen direkt von ihren Autoren, ohne Anmeldung.
+3. **CurseForge-Key (freiwillig):** Manche Addons gibt es nur bei CurseForge. Mit einem kostenlosen Schlüssel lädt der Manager auch sie:
    - Auf [console.curseforge.com](https://console.curseforge.com) anmelden und einen API-Key erzeugen.
    - Im Manager unter **☰ → Einstellungen** einfügen.
-3. **Begleit-Addon (freiwillig):** Der Manager bietet es beim ersten Start an. Du brauchst es für die [Charakteransicht](#charaktere).
+4. **Begleit-Addon (freiwillig):** Der Manager bietet es beim ersten Start an. Du brauchst es für die [Charakteransicht](#charaktere).
 
 ## Addons
 
@@ -72,6 +73,7 @@ Oben im Fenster schaltest du von **Addons** auf **Charaktere** um (oder mit Strg
 - **Inventar:** Taschen, Bank und Kontobank, mit Suche. Die Bank erscheint, sobald du sie im Spiel einmal geöffnet hast.
 - **Gold:** Stand je Charakter und die Summe über alle Charaktere samt Kontobank.
 - **Tipps:** Was sich als Nächstes lohnt, zum Beispiel stärkere Teile in den Taschen, fehlende Verzauberungen oder ausgereizte Berufe. Eigene Aufgaben notierst du gleich daneben.
+- **Beste Ausrüstung:** Welche Teile aus Taschen, Banken und von deinen anderen Charakteren besser sind und was dabei verloren geht. Die Punkte sind Richtwerte.
 - **Statistik und Berufe:** Spielzeit, Tempo je Stufe, Sitzungen mit Highlights, Berufsstufen und passende Addon-Empfehlungen.
 - **Alle Charaktere:** Vergleichstabelle, Berufe auf dem Konto und eine Suche über alle Taschen und Banken.
 - **Deine Reihenfolge:** Karten mit der Maus ziehen oder nach Stufe, Gold, Spielzeit und mehr sortieren. Ein Rechtsklick blendet einen Charakter aus.
@@ -91,6 +93,13 @@ Ein kleines Addon, das der Manager auf Wunsch einrichtet, aktuell hält und wied
 | Lua-Fehler, CPU und Speicher je Addon, FPS | **☰ → Spiel & Leistung …** |
 
 Im Spiel öffnet `/wfa` die Einstellungen, `/wfa bild` macht ein Heldenbild.
+
+## Weitere Addons (Beta)
+
+Beide sind im Spiel noch wenig erprobt. Die ZIP-Dateien liegen bei jedem [Release](https://github.com/m3rtl/wow-forever-addon-manager-linux/releases/latest) und laufen ohne den Manager.
+
+- **Forever Peril** schätzt vor dem Kampf, wie gefährlich ein Gegner für deinen Charakter ist. Einrichten und Gefahrenliste unter **☰ → Werkzeuge → Todesgefahr**. Die Todeszahlen stammen aus Classic Hardcore. Lizenz: GPL-3.0.
+- **Culprit** nennt bei Fehlern und Rucklern das wahrscheinlich verantwortliche Addon und schaltet es auf Wunsch ab.
 
 ## Vor dem Spielstart aktualisieren
 
@@ -135,7 +144,7 @@ Arsenal-Bild und Wowhead schaltest du in der Charakteransicht unter **Bild und S
 
 ## Kommandozeile und Quellcode
 
-Nützlich für Skripte: `--update`, `--update --launch` (aktualisieren und danach WoW starten), `--status --json`, `--chars`, `--patchday`, `--packs`, `--starter` und `--companion`. Alles Weitere zeigt `--help`.
+Nützlich für Skripte: `--update`, `--update --launch` (aktualisieren und danach WoW starten), `--status --json`, `--chars`, `--gear`, `--peril`, `--patchday`, `--packs`, `--starter` und `--companion`. Alles Weitere zeigt `--help`.
 
 Im Ordner [`decky`](decky/README.md) liegt der Quellcode eines Plugins für das Schnellmenü des Steam Decks. Es ist noch nicht auf einem echten Gerät erprobt.
 

@@ -80,6 +80,11 @@
   </supports>
 
   <releases>
+    <release version="1.1.0" date="2026-12-29">
+      <description>
+        <p>Starter packs now work without a CurseForge key: most addons come straight from their authors. New best-gear view per character across all bags and banks, a danger list for hardcore characters with an optional in-game addon (beta), and detection of game versions from 1.70 on.</p>
+      </description>
+    </release>
     <release version="1.0.6" date="2026-12-24">
       <description>
         <p>The character view now has tips and your own to-do notes per character, a sortable character list, an overview with a comparison table, a search across all bags and banks, and clearer statistics. Level-ups no longer go missing from the session history.</p>
