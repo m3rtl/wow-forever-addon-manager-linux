@@ -961,7 +961,7 @@ def _stats_lines(c, out):
 
 
 def _details(c, reg, recs, out, tips=()):
-    out(f"{c.display_name} – {c.realm}")
+    out(f"{c.display_name} – {c.realm}".rstrip(" –"))
     bits = [b for b in (_(FACTION_TEXT.get(c.faction, c.faction)) if c.faction else "", c.race, c.class_label, c.spec_label,
                         _(ROLE_TEXT[c.role]) if c.role in ROLE_TEXT else "") if b]
     out(_("Stufe {level}").format(level=c.level) + (", " + " ".join(bits) if bits else ""))
@@ -1011,7 +1011,7 @@ def cli_arsenal(mgr, name=None, out=print) -> int:
             return 1
         if not name:
             for c in chars:
-                out(f"{c.display_name} – {c.realm}  " + _("Stufe {level}").format(level=c.level)
+                out(f"{c.display_name} – {c.realm}".rstrip(" –") + "  " + _("Stufe {level}").format(level=c.level)
                     + f"  {c.class_label}  " + _("Gegenstandsstufe") + f" {_fmt_ilvl(c)}  [{_prof_text(c)}]")
             return 0
         c = find(chars, name)

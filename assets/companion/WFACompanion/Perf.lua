@@ -20,7 +20,7 @@ local function reset()
         latHome = 0, latWorld = 0, latN = 0,
         combatStart = nil, combatSec = 0, encounters = 0,
         loadStart = nil, loadCount = 0, loadTotal = 0, loadMax = 0,
-        cpuDue = false, memTicks = 0,
+        cpuDue = false,
     }
     ns.stats = st
 end
@@ -91,7 +91,7 @@ function P.WriteCpu()
     return true
 end
 
--- Misst den Speicher aller geladenen Addons (teuer: nie im Kampf, nie je Bild).
+-- Misst den Speicher aller geladenen Addons (teuer: nie im Kampf, nie waehrend des Spielens von selbst).
 function P.MeasureMemory()
     if ns.inCombat() then return false, "combat" end
     if not (UpdateAddOnMemoryUsage and GetAddOnMemoryUsage) then return false, "missing" end
@@ -155,14 +155,6 @@ local function tick()
         st.cpuDue = false
         P.WriteCpu()
     end
-    local minutes = db.settings.memoryMinutes
-    if minutes > 0 then
-        st.memTicks = st.memTicks + 1
-        if st.memTicks >= minutes * 60 / TICK and not fight then
-            st.memTicks = 0
-            P.MeasureMemory()
-        end
-    end
     writeBasics(s)
 end
 
@@ -183,6 +175,8 @@ function P.OnSessionStop()
     if ns.db.settings.recordPerf then
         writeBasics(s)
         P.WriteCpu()
+        -- Die Messung haelt das Spiel bis zu einer halben Sekunde an, deshalb erst hier und nach den CPU-Werten.
+        if ns.db.settings.memoryMinutes > 0 then P.MeasureMemory() end
     end
     if ticker then pcall(ticker.Cancel, ticker); ticker = nil end
     reset()

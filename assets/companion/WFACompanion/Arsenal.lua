@@ -289,8 +289,7 @@ local function readTalents(c)
     end
     local out, total = {}, 0
     for i = 1, 3 do
-        local v = spent[trees[i].id]
-        if not v then return end      -- noch nicht geladen: alten Stand behalten
+        local v = spent[trees[i].id] or 0      -- Baeume ohne Punkte fehlen in der Antwort (Talentfenster zeigt dann 0)
         out[i], total = v, total + v
     end
     c.talents = total > 0 and out or nil

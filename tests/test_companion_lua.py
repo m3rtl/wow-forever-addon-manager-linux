@@ -151,7 +151,7 @@ class TestLoading(LuaTestCase):
         toc = (ADDON_DIR / "WFACompanion.toc").read_text(encoding="utf-8")
         files = [ln.strip() for ln in toc.splitlines() if ln.strip().endswith(".lua")]
         self.assertEqual(files, FILES)
-        for field in ("## Interface: 16001", "## Version: 1.4.0", "## SavedVariables: WFACompanionDB",
+        for field in ("## Interface: 16001", "## Version: 1.4.1", "## SavedVariables: WFACompanionDB",
                       "## SavedVariablesPerCharacter: WFACompanionCharDB", "## X-WFA-Companion: 1",
                       "## AddonCompartmentFunc: WFACompanion_OnCompartmentClick"):
             self.assertIn(field, toc)
@@ -292,22 +292,25 @@ class TestPerf(LuaTestCase):
         self.assertGreater(s["fps"]["avg"], 60)
         self.assertLess(s["fps"]["avg"], 80)
         self.assertEqual(s["latency"], {"home": 30, "world": 50})
+        self.assertEqual(g.ev("mock.memUpdates"), 0)       # haelt das Spiel an: nie waehrend des Spielens
+        g.advance(3600)
+        self.assertEqual(g.ev("mock.memUpdates"), 0)
+        g.logout()
+        s = g.db["sessions"][0]
         a = s["addons"]["Details"]
         self.assertEqual((a["cpuAvg"], a["cpuPeak"], a["cpuEnc"]), (0.4, 12, 0.9))
         self.assertEqual(a["memKB"], 12035)
         self.assertEqual(a["memPeakKB"], 12035)
         self.assertEqual(s["addons"]["DBM-Core"]["memKB"], 5000)
-        self.assertGreaterEqual(g.ev("mock.memUpdates"), 1)
+        self.assertEqual(g.ev("mock.memUpdates"), 1)
 
     def test_no_memory_scan_in_combat(self):
         g = self.game()
         g.run("mock.combat = true; mock.fire('PLAYER_REGEN_DISABLED')")
         g.advance(1800)
+        g.logout()
         self.assertEqual(g.ev("mock.memUpdates"), 0)
-        self.assertNotIn("memKB", g.session["addons"].get("Details", {}))
-        g.run("mock.combat = false; mock.fire('PLAYER_REGEN_ENABLED')")
-        g.advance(5)
-        self.assertEqual(g.ev("mock.memUpdates"), 1)
+        self.assertNotIn("memKB", g.db["sessions"][0]["addons"].get("Details", {}))
 
     def test_cpu_deferred_out_of_combat(self):
         g = self.game()
@@ -321,6 +324,7 @@ class TestPerf(LuaTestCase):
     def test_memory_interval_zero_means_never(self):
         g = self.game(data="WFACompanionData = { format = 1, defaults = { memoryMinutes = 0 } }")
         g.advance(3600)
+        g.logout()
         self.assertEqual(g.ev("mock.memUpdates"), 0)
 
     def test_combat_encounters_loading(self):
@@ -800,6 +804,14 @@ class TestGearData(LuaTestCase):
         g.run("mock.talents = {0, 0, 0}; mock.fire('TRAIT_CONFIG_UPDATED')")     # zurueckgesetzt
         g.advance(10)
         self.assertNotIn("talents", self.char(g))
+
+    def test_talent_trees_without_points_are_missing(self):
+        """Das Spiel nennt nur Baeume mit Punkten; das Talentfenster zeigt fuer die anderen 0."""
+        g = self.game(pre="""mock.talents = { 0, 9, 0 }
+            C_Traits.GetGroupCurrencyInfo = function()
+                return { { traitNodeGroupID = 32, currencyInfos = { { spent = 9 } } } } end""")
+        g.advance(10)
+        self.assertEqual(self.char(g)["talents"], [0, 9, 0])
 
     def test_secret_and_missing_values(self):
         g = self.game(pre="""function UnitStat() error('x') end

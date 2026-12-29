@@ -37,7 +37,7 @@ class PerilDialog(_Base):
         pick = Gtk.Box(spacing=8)
         self.who = Gtk.ComboBoxText()
         for c in self.chars:
-            self.who.append_text(_("{name} – {realm}").format(name=c["name"], realm=c["realm"]))
+            self.who.append_text(_("{name} – {realm}").format(name=c["name"], realm=c["realm"]).rstrip(" –"))
         self.who.append_text(_("Ohne Charakter"))
         self.klass = Gtk.ComboBoxText()
         for cls in P.CLASSES:

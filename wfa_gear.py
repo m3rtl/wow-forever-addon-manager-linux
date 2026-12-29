@@ -579,8 +579,9 @@ def load_tips(cache, keys, lang, enabled, progress=None) -> dict:
 
 
 def _same_home(a, b) -> bool:
-    """Gleicher Realm und gleiche Fraktion. Unbekanntes zaehlt nicht; verbundene Realms sind nicht erkennbar."""
-    return bool(a.realm and a.faction) and (a.realm, a.faction) == (b.realm, b.faction)
+    """Gleicher Realm und gleiche Fraktion; ohne bekannte Fraktion nie. Forever hat keine Realms, der Name ist dort
+    ueberall leer. Verbundene Realms sind nicht erkennbar."""
+    return bool(a.faction) and (a.realm or "", a.faction) == (b.realm or "", b.faction)
 
 
 def binding(copy, info, char, owner) -> tuple:

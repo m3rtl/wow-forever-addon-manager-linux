@@ -10,7 +10,7 @@ ns.UI = UI
 local panel, category, content
 local built = false
 local widgets = {}
-local MEM_CHOICES = { 0, 5, 15, 30, 60 }
+local MEM_CHOICES = { 0, 15 }   -- aus, beim Abmelden (die Zahl war frueher ein Takt in Minuten)
 
 ----------------------------------------------------------------------
 -- Bausteine
@@ -55,7 +55,7 @@ end
 
 local function memLabel(m)
     if m == 0 then return L["Measure memory: only on button press"] end
-    return string.format(L["Measure memory: every %d min"], m)
+    return L["Measure memory: at logout"]
 end
 
 function UI.Refresh()

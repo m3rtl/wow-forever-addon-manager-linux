@@ -148,6 +148,16 @@ class TestRules(OfflineCase):
                     self.assertFalse(G.binding(what, info(bind=bind), other, alt)[0])
         self.assertTrue(G.binding(copy, info(bind="boe"), mk("C"), alt)[0])
 
+    def test_forever_has_no_realms(self):
+        """GetRealmName liefert in Forever ueberall "": Zweitcharaktere und Kontobank zaehlen trotzdem."""
+        me, alt = mk("A", realm=""), mk("B", realm="")
+        copy = G.Copy((1, 0, ""), "x", G.BAGS, alt.key, False)
+        self.assertTrue(G.binding(copy, info(bind="boe"), me, alt)[0])
+        self.assertFalse(G.binding(copy, info(bind="boe"), mk("C", realm="", faction=""), alt)[0])
+        tips = {1: tip("Ring", ("Finger", ""), "+9 Intelligenz")}
+        bank = box(A.BagItem(1, "Ring"), account="k", realm="", faction="Horde")
+        self.assertEqual(names(plan_of(tips, mk(realm=""), banks=[bank])), {(11, "Ring")})
+
     def test_account_bank_only_same_account(self):
         tips = {1: tip("Ring", ("Finger", ""), "+9 Intelligenz")}
         bank = box(A.BagItem(1, "Ring"), account="k", realm="R", faction="Horde")
