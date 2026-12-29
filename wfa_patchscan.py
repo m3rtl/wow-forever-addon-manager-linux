@@ -650,8 +650,8 @@ class _Scan:
                 if scope.safe or scope.protected or self.cond is not None or name in scope.guards:
                     self.add(SAFE, name, j, "event", self.events[name])
                 else:
-                    self.add(RISK if scope.branch else BROKEN, name, j, "event", self.events[name],
-                             why="branch" if scope.branch else "")
+                    why = "branch" if scope.branch else "seen" if self.events[name].get("seen") else ""
+                    self.add(RISK if why else BROKEN, name, j, "event", self.events[name], why=why)
                 return
 
     def template_call(self, i):

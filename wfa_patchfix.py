@@ -14,7 +14,7 @@ from pathlib import Path
 
 import wfa_patchapi as api
 import wfa_patchscan as ps
-from wfa_base import Result
+from wfa_base import KEEP_MARK, Result
 from wfa_i18n import N_, _, ngettext
 from wfa_toc import parse_toc
 
@@ -129,8 +129,13 @@ _TEMPLATES = [("MIT", re.escape(_normal(_PERMISSION))), ("ISC", re.escape(_norma
 
 # Kopfzeilen, die vor dem Text stehen duerfen: Titel und eine reine Urheberzeile mit Jahr
 _TITLE = re.compile(r"^\W*((the )?(mit|isc|zlib)( license)?( \(mit\))?|(the )?unlicense|bsd [23][ -]clause( \S+){0,2} license)\W*$", re.I)
-_HOLDER = re.compile(r"^\W*(copyright\b|\(c\)|©).{0,100}$", re.I)
-_CONDITION = re.compile(r"\b(not?|only|permi\w*|modif\w*|reserved|except|nur|nicht|kein\w*|ohne)\b", re.I)
+# Zeichen, Jahr(e), Name (hoechstens sechs Woerter, Punkt nur nach Initialen), allenfalls eine Mailadresse
+_YEAR = r"(19|20)\d\d"
+_HOLDER = re.compile(r"^\W*(copyright|\(c\)|©)(\s*(\(c\)|©))?\s*" + _YEAR + r"(\s*[-–,]\s*(" + _YEAR + r"|present))*,?"
+                     r"(\s+by)?(\s+(\w\.|[\w'&_-]+,?)){0,6}(\s*<[^<>\s]+@[^<>\s]+>)?\.?$", re.I)
+_CONDITION = re.compile(r"\b(not?|only|permi\w*|modif\w*|reserved|except|prohibit\w*|forbid\w*|use\w*|personal|private|"
+                        r"\w*distribut\w*|commercial|cop(y|ies|ying|ied)|sell|sale|upload\w*|without|must|may|keep|ask|"
+                        r"nur|nicht|kein\w*|ohne|verboten|privat\w*)\b", re.I)
 
 
 def _match_license(text):
@@ -143,7 +148,7 @@ def _match_license(text):
     body = []
     for line in text.lstrip("\ufeff").splitlines():
         line = line.strip()
-        holder = _HOLDER.match(line) and re.search(r"\b(19|20)\d\d\b", line) and not _CONDITION.search(line)
+        holder = _HOLDER.match(line) and not _CONDITION.search(line)
         if not holder and not _TITLE.match(line):
             body.append(line)
     words = _normal("\n".join(body))
@@ -548,7 +553,32 @@ def fix_line(line, finding):
 
 
 GUARD_NOTE = N_("Absicherung: Die Fehlermeldung wird verhindert, die Funktion entfällt.")
-_EMBEDDED = re.compile(r"^(lib.*|externals?|embeds?|ace3|ace\w*-3\.0.*)$", re.I)
+# "Name-1.0" ist die uebliche Benennung eingebetteter Bibliotheken
+_EMBEDDED = re.compile(r"^(lib.*|externals?|embeds?|ace3|herebedragons.*|.*-\d+\.\d+(\.lua)?)$", re.I)
+_NOTICE = re.compile(r"copyright|©|\(c\)\s*\d{4}|licen[cs]|all\s+rights|spdx", re.I)
+_BARRED = re.compile(r"do\s+not|don'?t\s|not\s+(be\s+)?(allowed|permitted)|prohibit|forbid|permission|redistribut|"
+                     r"personal\s+use|reserved|nicht\s+(erlaubt|gestattet|ändern|verändern)|verboten", re.I)
+_SPDX_LINE = re.compile(r"^\W*SPDX-License-Identifier:\s*(\S+)\s*\W*$", re.I)
+HEAD_LINES = 60
+
+
+def foreign_file(data, license_name):
+    """Gehoert der Inhalt womoeglich jemand anderem als dem Addon (Bibliothek, eigener Vermerk)? Unklar = ja."""
+    text = data.decode("utf-8", "replace")
+    if "NewLibrary" in text:
+        return True
+    for m in api._TOKEN.finditer(text):
+        if m.lastgroup not in ("c", "lc", "lq"):
+            continue
+        first = text.count("\n", 0, m.start())
+        for k, line in enumerate(m.group().split("\n")):
+            line = line.strip().lstrip("-[= ")
+            spdx = _SPDX_LINE.match(line)
+            if spdx and _SPDX.get(spdx[1].lower()) == license_name:
+                continue
+            if _NOTICE.search(line) or first + k < HEAD_LINES and _BARRED.search(line):
+                return True
+    return False
 
 
 def safe_file(addons_dir, folder, rel):
@@ -567,7 +597,8 @@ def safe_file(addons_dir, folder, rel):
             # eingebettete Bibliotheken und Ordner mit eigener Lizenz deckt die Lizenz des Addons nicht ab
             if i and _EMBEDDED.match(part):
                 return None
-            if 0 < i < len(parts) - 1 and any(_OTHER_LICENSE.match(n) for n in os.listdir(cur)):
+            if 0 < i < len(parts) - 1 and any(_OTHER_LICENSE.match(n) or n.lower().endswith(".toc")
+                                              for n in os.listdir(cur)):
                 return None
         if not stat.S_ISREG(os.lstat(cur).st_mode):
             return None
@@ -584,7 +615,8 @@ def _read_lines(path):
 def plan(addons_dir, result):
     """Alle eindeutigen Reparaturen eines Addon-Ordners. Ohne freie Lizenz: keine."""
     addons_dir = Path(addons_dir)
-    if not license_of(addons_dir / result.folder):
+    license_name = license_of(addons_dir / result.folder)
+    if not license_name:
         return []
     fixes, seen, texts = [], set(), {}
     for f in result.findings:
@@ -593,6 +625,8 @@ def plan(addons_dir, result):
         if f.file not in texts:
             path = safe_file(addons_dir, result.folder, f.file)
             try:
+                if path and foreign_file(path.read_bytes(), license_name):
+                    path = None
                 texts[f.file] = _read_lines(path) if path else ("", [])
             except OSError:
                 texts[f.file] = ("", [])
@@ -683,6 +717,14 @@ def applied(mgr):
     return out
 
 
+def _release_backups(mgr):
+    """Gibt Saetze frei, deren Reparatur nicht mehr aktiv ist (zurueckgenommen oder vom Update ersetzt)."""
+    needed = {rec["backup"] for rec in applied(mgr).values()}
+    for mark in Path(mgr.paths.backups).glob("*/" + KEEP_MARK):
+        if mark.parent.name not in needed and mgr._mine(mark.parent):
+            mark.unlink(missing_ok=True)
+
+
 def _fail(message):
     return Result("patchfix", _("Patch-Reparatur"), False, message)
 
@@ -722,7 +764,7 @@ def apply(mgr, fixes, wow_ok=False):
             for rel in sorted({f.file for f in fixes}):
                 mine = [f for f in fixes if f.file == rel]
                 path = safe_file(mgr.addons_dir, mine[0].folder, rel)
-                if path is None:
+                if path is None or foreign_file(path.read_bytes(), license_of(mgr.addons_dir / mine[0].folder)):
                     raise OSError(_("Diese Datei wird nicht verändert: {file}").format(file=rel))
                 paths[rel], before[rel] = path, path.read_bytes()
                 new = _patched(before[rel].decode("utf-8", errors="surrogateescape"), mine)
@@ -745,6 +787,8 @@ def apply(mgr, fixes, wow_ok=False):
                 rec = store[rel.split("/")[0]]
                 rec["files"][rel], rec["orig"][rel] = _sha(raw), _sha(before[rel])
             api._save_json(_store(mgr), data)
+            _release_backups(mgr)
+            (bdir / KEEP_MARK).write_text("", "utf-8")     # nicht von neueren Sicherungen verdraengen lassen
             for rel, raw in changed.items():
                 if paths[rel].read_bytes() != before[rel]:
                     raise OSError(_("Die Datei hat sich inzwischen geändert: {file}").format(file=rel))
@@ -752,11 +796,17 @@ def apply(mgr, fixes, wow_ok=False):
                 written[paths[rel]] = before[rel]
             mgr._prune_backups()
         except OSError as e:
+            stuck = []
             for path, raw in written.items():
                 try:
                     _write_bytes(path, raw)
                 except OSError:
-                    pass
+                    stuck.append(path.relative_to(mgr.addons_dir).as_posix())
+            if stuck:
+                return _fail(_("Die Reparatur ist fehlgeschlagen und ließ sich nicht ganz zurückrollen. Noch geändert: "
+                               "{files}. Wähle „Reparatur zurücknehmen“ oder kopiere die Dateien aus der Sicherung "
+                               "{backup} zurück. Ursache: {error}")
+                             .format(files=", ".join(stuck), backup=bdir, error=e))
             return _fail(str(e))
     text = ngettext("1 Stelle repariert.", "{n} Stellen repariert.", len(fixes)).format(n=len(fixes))
     if any(f.guard for f in fixes):
@@ -796,6 +846,7 @@ def undo(mgr, folder, wow_ok=False):
                     raise OSError(_("Die Datei ließ sich nicht wiederherstellen: {file}").format(file=path.name))
             data[str(mgr.addons_dir)].pop(folder)
             api._save_json(_store(mgr), data)
+            _release_backups(mgr)
         except OSError as e:
             return _fail(str(e))
     if other:

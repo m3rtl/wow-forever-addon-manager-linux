@@ -150,14 +150,14 @@ class AnalyzeTest(unittest.TestCase):
         for text in ("--[[" * 200_000, "a, " * 270_000 + "OldGlobal()", "OldGlobal " + "a, " * 270_000,
                      "if x then " * 80_000 + "OldGlobal()", "OldGlobal(" * 80_000, "\n" * 800_000 + "OldGlobal()",
                      "x = " + " " * 800_000 + "OldGlobal", "local " + "a," * 400_000 + "b = OldGlobal"):
-            start = time.time()
+            start = time.process_time()
             ps.analyze({"A/a.lua": text}, DIFF)
             api.strip_comments(text)
             api.lua_defs(text)
-            self.assertLess(time.time() - start, 2, text[:20])
-        start = time.time()
+            self.assertLess(time.process_time() - start, 2, text[:20])
+        start = time.process_time()
         ps.analyze({"A/a.xml": "<!--" * 200_000 + "OldTemplate"}, DIFF)
-        self.assertLess(time.time() - start, 2)
+        self.assertLess(time.process_time() - start, 2)
 
     def test_words(self):
         self.assertEqual([ps._(ps.LABELS[v]) for v in (ps.BROKEN, ps.RISK, ps.UNKNOWN, ps.FINE)],
@@ -441,6 +441,80 @@ class FixTest(OfflineCase):
         self.assertFalse(fx.undo(self.mgr, "A").ok)
         self.assertFalse(fx.apply(self.mgr, fixes).ok)
         self.assertEqual(self.lua.read_text(), "-- neue Version\n")
+
+
+class SecondReviewTest(OfflineCase):
+    def setUp(self):
+        super().setUp()
+        self.addons = make_wow(self.tmp)
+        self.mgr = Manager(addons_dir=self.addons, log=lambda _s: None)
+        self.dir = make_addon(self.addons, "A", files={"A.lua": "OldGlobal()\n", "LICENSE": MIT})
+        write(self.dir / "A.toc", "## Interface: 16001\nA.lua\n")
+
+    def plan(self):
+        return fx.plan(self.addons, ps.scan_addon(self.dir, diff({"OldGlobal": {"k": "removed"}})))
+
+    def test_foreign_files_stay_untouched(self):
+        self.assertTrue(self.plan())
+        for rel in ("HereBeDragons/a.lua", "CallbackHandler-1.0/a.lua", "DRList-1.0.lua", "Sub/a.lua"):
+            write(self.dir / rel, "OldGlobal()\n")
+            write(self.dir / "Sub" / "Other.toc", "")
+            self.assertIsNone(fx.safe_file(self.addons, "A", "A/" + rel), rel)
+        for head in ("-- Copyright 2020 Someone Else\n", "--[[\n Do not modify.\n]]\n", "-- License: ARR\n",
+                     'local l = LibStub:NewLibrary("X", 1)\n'):
+            write(self.dir / "A.lua", head + "OldGlobal()\n")
+            self.assertEqual(self.plan(), [], head)
+        write(self.dir / "A.lua", "-- SPDX-License-Identifier: MIT\nOldGlobal()\n")
+        self.assertTrue(self.plan())
+
+    def test_copyright_line_only_year_and_name(self):
+        for line in ("Copyright 2024 Bob. Redistribution prohibited.", "Copyright 2024 Bob, personal use",
+                     "Copyright 2024 Bob - ask first", "(c) 2024 Bob. Private server folks stay away."):
+            write(self.dir / "LICENSE", MIT.replace("Copyright (c) 2024 Example", line))
+            self.assertIsNone(fx.license_of(self.dir), line)
+        for line in ("Copyright (c) 2019-2024 J. R. Smith <j@example.org>", "© 2024 Example Team"):
+            write(self.dir / "LICENSE", MIT.replace("Copyright (c) 2024 Example", line))
+            self.assertEqual(fx.license_of(self.dir), "MIT", line)
+
+    def test_failed_rollback_is_said(self):
+        write(self.dir / "B.lua", "OldGlobal()\n")
+        write(self.dir / "A.toc", "## Interface: 16001\nA.lua\nB.lua\n")
+        real, calls = fx._write_bytes, []
+
+        def broken(path, data):
+            calls.append(path)
+            if len(calls) > 1:
+                raise OSError("voll")
+            real(path, data)
+
+        with mock.patch.object(fx, "_write_bytes", broken):
+            res = fx.apply(self.mgr, self.plan())
+        self.assertFalse(res.ok)
+        self.assertIn("A/A.lua", res.message)
+        self.assertIn("zurücknehmen", res.message)
+        self.assertTrue(fx.undo(self.mgr, "A").ok)
+        self.assertEqual((self.dir / "A.lua").read_text(), "OldGlobal()\n")
+
+    def test_backup_of_an_active_repair_survives_pruning(self):
+        res = fx.apply(self.mgr, self.plan())
+        for _i in range(8):
+            self.mgr._new_backup_dir()
+        self.mgr._prune_backups()
+        self.assertTrue((self.mgr.paths.backups / res.backup_set / "A" / "A.lua").is_file())
+        self.assertTrue(fx.undo(self.mgr, "A").ok)
+        self.assertEqual(list(self.mgr.paths.backups.glob("*/.wfa-keep")), [])
+
+    def test_mentioned_event_and_broken_archive(self):
+        d = diff(events=["OLD_EVENT"])
+        d["events"]["OLD_EVENT"]["seen"] = True
+        self.assertEqual(ps.judge(ps.analyze({"A/a.lua": 'f:RegisterEvent("OLD_EVENT")'}, d)), ps.RISK)
+        src = api.GitHubSource(self.tmp / "cache")
+        src._trees["r"] = {f"p{i}.lua": "x" for i in range(api.ARCHIVE_FROM)}
+        for content in (b"kaputt", b"\x1f\x8b\x08\x00kaputt"):
+            with mock.patch.object(api.wfa_http, "download_file",
+                                   lambda url, dest, **_k: Path(dest).write_bytes(content)), \
+                    self.assertRaises(api.ApiError):
+                src.prefetch("r", list(src._trees["r"]))
 
 
 class LuaTest(unittest.TestCase):

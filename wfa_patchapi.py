@@ -11,6 +11,7 @@ import tarfile
 import tempfile
 import time
 import urllib.parse
+import zlib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -423,6 +424,10 @@ def build_diff(src, old_ref, new_ref, game_types=GAME_TYPES, progress=None, upco
 
 # ---------------------------------------------------------------- GitHub
 
+def _bad_archive():
+    return _("Das Archiv von Blizzards Oberfläche ist unbrauchbar. Bitte später neu prüfen.")
+
+
 class GitHubSource:
     """Liest Baum und Dateien von GitHub. Viele Dateien kommen als ein Archiv; behalten wird nichts auf der Platte,
     das Ergebnis des Vergleichs genuegt."""
@@ -459,13 +464,16 @@ class GitHubSource:
                         raw = tar.extractfile(member).read()
                         if hashlib.sha1(b"blob %d\0" % len(raw) + raw).hexdigest() == tree[path]:
                             self._texts[ref, path] = raw.decode("utf-8", "replace")
-        except (tarfile.TarError, OSError, EOFError):
-            pass        # dann einzeln laden
+        except (tarfile.TarError, zlib.error, OSError, EOFError) as e:
+            raise ApiError(_bad_archive(), "other") from e
         finally:
             try:
                 os.unlink(tmp)
             except OSError:
                 pass
+        # nie ersatzweise hunderte Dateien einzeln holen
+        if sum((ref, p) not in self._texts for p in wanted) >= ARCHIVE_FROM:
+            raise ApiError(_bad_archive(), "other")
 
     def read(self, ref, path):
         if (ref, path) in self._texts:
