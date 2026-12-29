@@ -17,10 +17,12 @@ from pathlib import Path
 from wfa_i18n import _
 from wfa_base import (ApiError, BROWSER_UA, CF_CDNS, CF_SITE, Candidate, DL_ATTEMPTS, DL_BACKOFF, DL_PARALLEL, IMAGE_CACHE_DAYS,
                       IMAGE_CACHE_MAX, IMAGE_HOSTS, InstallPlan, MAX_IMAGE, Package, STAGE_MAX_AGE)
+from wfa_altsources import (by_folder as alt_by_folder, by_repo as alt_by_repo, check_identity, check_owner, gh_remote,
+                            page_of as alt_page, release_info, source_entry)
 from wfa_files import _expand, find_addon_dirs, safe_extract
 from wfa_http import _Redirect, _open, check_zip, download_file, fmt_size
 from wfa_pins import _pin_record
-from wfa_sources import CurseForge, _html_to_text, channel_types, gh_latest, gh_releases, is_zip_url, parse_github
+from wfa_sources import CurseForge, _html_to_text, channel_types, gh_releases, is_zip_url, parse_github
 from wfa_toc import forever_toc
 from wfa_wowi import page_url as wi_page_url, parse_wowi
 
@@ -48,6 +50,9 @@ class PlanMixin:
     def browse(self, query="", sort="downloads", page=0, page_size=20, category=None, author=None, desc=None):
         """Eine Seite Forever-Addons; -> (Kandidaten, has_more). category/author: CF-IDs zum Eingrenzen."""
         page_size = max(1, min(int(page_size), 49))
+        if not self.api_key:   # ohne Schluessel: Addons mit Quelle beim Autor statt leerer Liste
+            res, start = self.alt_search(query), max(0, int(page)) * page_size
+            return res[start:start + page_size], len(res) > start + page_size
         try:
             res = self._cf().browse((query or "").strip(), self._tid(), sort, max(0, int(page)), page_size,
                                     category=category, author=author, desc=desc)
@@ -107,15 +112,27 @@ class PlanMixin:
         try:
             if rem.source == "CF" and rem.cf_id:
                 text = _html_to_text(self._cf().changelog(rem.cf_id, rem.ident))
+            elif rem.source == "GH" and not (rem.notes or "").strip() and pkg.meta.get("gh") and rem.page_url:
+                # Ohne API gefunden: Text und Datum erst holen, wenn jemand sie sehen will
+                rem.notes, date = release_info(pkg.meta["gh"], rem.ident)
+                rem.file_date = rem.file_date or date
+                text = rem.notes or self._changelog_link(rem)
             elif rem.source in ("GH", "WI"):
                 text = (rem.notes or "").strip()
         except ApiError:
-            return ""  # nicht cachen, naechster Versuch moeglich
+            # nicht cachen, naechster Versuch moeglich
+            return self._changelog_link(rem) if rem.source == "GH" and rem.page_url else ""
         cache[ck] = text
         return text
 
+    @staticmethod
+    def _changelog_link(rem):
+        return _("Die Änderungen stehen auf der Release-Seite: {url}").format(url=rem.page_url)
+
     def categories(self):
         """CurseForge-Addon-Kategorien (einmal je Sitzung geladen) -> [dict(id, name, parent)]."""
+        if not self.api_key:
+            return []
         cats = self.__dict__.get("_categories")
         if cats is None:
             cats = self.__dict__["_categories"] = self._cf().categories()
@@ -128,6 +145,12 @@ class PlanMixin:
             for spec in self._specs():
                 if self._spec_cf_id(spec) == cand.ident:
                     key, meta = spec["key"], {k: spec.get(k) for k in ("vfolder", "gh") if spec.get(k)}
+            alt = self.alt_entry(cand.ident)
+            if alt and alt.get("source"):
+                kind, ident = alt["source"].split(":", 1)
+                meta = dict(meta, **{kind: ident})
+                return Package(key, cand.name, [], source=kind.upper(), cf_mod_id=int(cand.ident),
+                               page_url=alt_page(alt), meta=meta)
             return Package(key, cand.name, [], source="CF", cf_mod_id=int(cand.ident), page_url=cand.page_url, meta=meta)
         if cand.source == "WI":
             uid = str(cand.ident)
@@ -145,9 +168,17 @@ class PlanMixin:
         return Package(key, cand.name, [], source="GH", page_url=cand.page_url or f"https://github.com/{repo}", meta=meta)
 
     def featured(self):
+        if not self.api_key:
+            return self.alt_search()
         return [self._candidate(m) for m in {m["id"]: m for m in self._cf().featured(self._tid())}.values()]
 
     def search(self, q):
+        if not self.api_key:
+            found = self.alt_search(q)
+            known = {c.page_url for c in found}   # dieselbe Datei nicht doppelt anbieten
+            with contextlib.suppress(ApiError):
+                found += [c for c in self._wi_search(q) if c.page_url not in known]
+            return found
         try:
             res = self._cf().search(q, self._tid())
         except ApiError as e:
@@ -169,6 +200,11 @@ class PlanMixin:
         if repo:
             return [Candidate("GH", repo, repo.split("/")[1], repo.split("/")[0], "", 0, None,
                               False, f"https://github.com/{repo}")]
+        if t.isdigit() and self.use_alt():
+            e = self.alt_entry(int(t))
+            if not e:
+                raise self.alt_missing_error(int(t))
+            return [self.alt_candidate(e)]
         if t.isdigit():
             return [self._candidate(self._cf().get(f"/v1/mods/{int(t)}")["data"])]
         if re.match(r"^https?://", t):
@@ -319,6 +355,8 @@ class PlanMixin:
             for spec in self._specs():
                 if self._spec_cf_id(spec) == cand.ident:
                     key, meta = spec["key"], {k: spec.get(k) for k in ("vfolder", "gh") if spec.get(k)}
+            if self.use_alt():
+                return self.plan_alt(int(cand.ident), cand.name, channel=channel)
             rem = self._cf().latest(int(cand.ident), self._tid(), channel or self.allowed_types(key))
             if not rem:
                 raise ApiError(_("Keine Forever-Datei bei CurseForge."), "nofile")
@@ -339,7 +377,11 @@ class PlanMixin:
         for spec in self._specs():
             if spec.get("gh") == repo:
                 key, meta = spec["key"], {k: spec.get(k) for k in ("vfolder", "gh", "tag_prefix", "asset_regex") if spec.get(k)}
-        rem = gh_latest(repo, dict(meta), channel_types(channel) if channel else self.allowed_types(key))
+        known = alt_by_repo(repo)
+        if known and self.use_alt():   # gleiche Kennung wie ueber die CurseForge-ID
+            return self.plan_alt(known["cf"], cand.name, channel=channel)
+        rem = gh_remote(repo, dict(meta), channel_types(channel) if channel else self.allowed_types(key),
+                        self.gh_prefer_api(repo))
         if not rem:
             raise ApiError(_("Kein GitHub-Release mit Forever-Zip gefunden."), "nofile")
         meta.setdefault("gh", repo)
@@ -406,6 +448,10 @@ class PlanMixin:
         return out
 
     def _plan_remote(self, rem, key, name, meta, mod_id, save_package=False, pin=None, channel=None):
+        known = source_entry(rem.source, meta)
+        if known and rem.source == "GH":
+            check_owner(meta["gh"], rem.url)
+            check_owner(meta["gh"], rem.page_url)
         ways = self._download_ways(rem)
         if not ways:
             raise ApiError(_("Kein Download-Link verfügbar (Browser-Download nötig)."), "download")
@@ -505,11 +551,39 @@ class PlanMixin:
             skipped = [n for n in dirs if n not in chosen]
             if skipped:
                 warnings.append(_("Übersprungen (werden von WoW: Forever nicht geladen): ") + ", ".join(skipped))
+            extra = self._verify_identity(key, name, source, meta, {n: dirs[n] for n in chosen})
+            if extra:
+                warnings.append(_("Neu dabei, bisher nicht Teil dieses Addons: ") + ", ".join(extra))
             vfold = vf if vf in chosen else min(chosen, key=len)
             old = forever_toc(self.addons_dir / vfold, self.client_interface)[1] if (self.addons_dir / vfold).exists() else None
             new = forever_toc(dirs[vfold], self.client_interface)[1] or info.get("version")
             info = dict(info, vfolder=vfold, dirs={n: str(dirs[n]) for n in chosen}, meta=meta)
-            return InstallPlan(key, name, source, old, new, chosen, skipped, warnings, strong, st, info)
+            return InstallPlan(key, name, source, old, new, chosen, skipped, warnings, strong or bool(extra), st, info)
         except BaseException:
             shutil.rmtree(st, ignore_errors=True)
             raise
+
+    def _verify_identity(self, key, name, source, meta, dirs):
+        """Downloads aus zugeordneten Quellen vor jedem Schreiben pruefen (Erstinstallation wie Update).
+        -> neue Zusatzordner, die eine Rueckfrage brauchen; sonst leer. Abweichung: ApiError."""
+        e = source_entry(source, meta)
+        if not e:
+            return []
+        packages = self._group(self._folders, self._fps) if getattr(self, "_folders", None) else []
+        known = set((self.cfg["installed"].get(key) or {}).get("folders") or [])
+        owners = {}
+        for q in packages:
+            if q.key == key:
+                known.update(q.folders)
+            elif not q.meta.get("unassigned"):
+                owners.update((f.lower(), q.name) for f in q.folders)
+        tocs = {n: [f.read_text("utf-8-sig", "replace") for f in d.glob("*.toc")] for n, d in dirs.items()}
+        reason, extra = check_identity(e, tocs, known)
+        if reason:
+            raise ApiError(_("{name}: Der Download passt nicht zum erwarteten Addon ({reason}). Nichts wurde geändert; "
+                             "eine vorhandene Version bleibt installiert.").format(name=name, reason=reason), "identity")
+        for n in extra:
+            if n.lower() in owners:
+                raise ApiError(_("Ordner „{folder}“ gehört bereits zu {package} – nicht überschrieben.").format(
+                    folder=n, package=owners[n.lower()]), "conflict")
+        return extra

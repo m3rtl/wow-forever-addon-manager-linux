@@ -8086,3 +8086,113 @@ msgstr "Forever Peril was removed."
 #: wfa_peril.py
 msgid "Stufe in den Daten unsicher"
 msgstr "level in the data is doubtful"
+#: wfa_altsources.py
+msgid "„{name}“ gibt es nur bei CurseForge. Gleichwertig und ohne Schlüssel: {other}."
+msgstr "“{name}” is only available on CurseForge. Equivalent without a key: {other}."
+
+#: wfa_altsources.py
+msgid "„{name}“ gibt es nur bei CurseForge. Bitte dort im Browser laden."
+msgstr "“{name}” is only available on CurseForge. Please download it there in your browser."
+
+#: wfa_altsources.py
+msgid "{name}: keine Forever-Version bei der Quelle des Autors gefunden."
+msgstr "{name}: no Forever version found at the author's source."
+
+#: wfa_cli.py
+msgid "Nur bei CurseForge: {names}"
+msgstr "Only on CurseForge: {names}"
+
+#: wfa_gui.py
+msgid "Ohne CurseForge-Schlüssel: Addons kommen direkt von ihren Autoren (Schlüssel freiwillig)."
+msgstr "Without a CurseForge key: addons come straight from their authors (a key is optional)."
+
+#: wfa_manager.py
+msgid "Addons, die es nur bei CurseForge gibt, sind ohne Schlüssel nicht prüfbar."
+msgstr "Addons that are only on CurseForge cannot be checked without a key."
+
+#: wfa_newaddon.py
+msgid "Ohne CurseForge-Schlüssel siehst du hier die Addons, die ihre Autoren selbst bereitstellen. Mit Schlüssel (Einstellungen) kannst du alle durchsuchen."
+msgstr "Without a CurseForge key you see the addons their authors publish themselves. With a key (Settings) you can browse all of them."
+
+#: wfa_packs.py
+msgid "Nur bei CurseForge. Gleichwertig und ohne Schlüssel: {other}."
+msgstr "Only on CurseForge. Equivalent without a key: {other}."
+
+#: wfa_packs.py
+msgid "Nur bei CurseForge. Bitte dort im Browser laden."
+msgstr "Only on CurseForge. Please download it there in your browser."
+
+#: wfa_packs_ui.py
+msgid "nur bei CurseForge"
+msgstr "only on CurseForge"
+
+#: wfa_packs_ui.py
+msgid "Ersatz installiert"
+msgstr "alternative installed"
+
+#: wfa_packs_ui.py
+msgid "Du brauchst dafür keinen CurseForge-Schlüssel: Die Addons kommen direkt von ihren Autoren. Einen Schlüssel kannst du später in den Einstellungen ergänzen."
+msgstr "You don't need a CurseForge key for this: the addons come straight from their authors. You can add a key later in Settings."
+
+#: wfa_packs_ui.py
+msgid "Ersatz installieren"
+msgstr "Install alternative"
+
+#: wfa_packs_ui.py
+msgid "Ersatz: {other}"
+msgstr "Alternative: {other}"
+
+#: wfa_packs_ui.py
+msgid "{n} Addon gibt es nur bei CurseForge (Zeile anklicken)."
+msgid_plural "{n} Addons gibt es nur bei CurseForge (Zeile anklicken)."
+msgstr[0] "{n} addon is only on CurseForge (click the row)."
+msgstr[1] "{n} addons are only on CurseForge (click the row)."
+
+#: assets/altsources.json
+msgid "Segen im Griff"
+msgstr "keeps blessings under control"
+
+msgid "Raidfenster für Heiler"
+msgstr "raid frames for healers"
+
+msgid "Teleports der Ingenieure auf der Karte"
+msgstr "engineering teleports on the map"
+
+msgid "übersichtliches Herstellungsfenster"
+msgstr "a clear crafting window"
+
+msgid "Buffs bequem verwalten"
+msgstr "manage buffs comfortably"
+
+msgid "Hilfe beim Siegel-Wechsel"
+msgstr "helps with seal twisting"
+
+msgid "meldet Überwältigen"
+msgstr "announces Overpower"
+
+msgid "zeigt im Tooltip, welche Rezepte einen Gegenstand brauchen"
+msgstr "shows in the tooltip which recipes need an item"
+
+msgid "zeigt Erz- und Kräuterfunde als Radar"
+msgstr "shows ore and herb finds as a radar"
+
+msgid "der Hauptordner „{folder}“ fehlt"
+msgstr "the main folder “{folder}” is missing"
+
+msgid "die Projekt-ID in der Addon-Datei stimmt nicht"
+msgstr "the project ID in the addon file does not match"
+
+msgid "er enthält den fremden Ordner „{folder}“"
+msgstr "it contains the unrelated folder “{folder}”"
+
+msgid "Die Download-Quelle {repo} wurde an das GitHub-Konto „{owner}“ weitergeleitet. Aus Sicherheitsgründen wurde nichts geändert."
+msgstr "The download source {repo} was redirected to the GitHub account “{owner}”. For safety, nothing was changed."
+
+msgid "Die Änderungen stehen auf der Release-Seite: {url}"
+msgstr "The changes are listed on the release page: {url}"
+
+msgid "Neu dabei, bisher nicht Teil dieses Addons: "
+msgstr "New, not part of this addon before: "
+
+msgid "{name}: Der Download passt nicht zum erwarteten Addon ({reason}). Nichts wurde geändert; eine vorhandene Version bleibt installiert."
+msgstr "{name}: The download does not match the expected addon ({reason}). Nothing was changed; an existing version stays installed."

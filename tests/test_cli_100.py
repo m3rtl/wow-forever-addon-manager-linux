@@ -2,6 +2,7 @@
 import contextlib
 import io
 import json
+import os
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -130,7 +131,8 @@ class Commands(Cli100Case):
         sub = {"url": "https://example.invalid/p.json", "name": "Gilde", "mode": "report", "approved": ["cf:111@"]}
         with mock.patch("wfa_packs.list_subs", return_value=[sub]), mock.patch("wfa_packs.cached_pack", return_value=pack), \
                 mock.patch("wfa_packs.check_subscriptions", return_value=[]), \
-                mock.patch("wfa_packs.apply", return_value=mock.Mock(ok=True, summary=lambda: "ok")) as ap:
+                mock.patch("wfa_packs.apply", return_value=mock.Mock(ok=True, summary=lambda: "ok")) as ap, \
+                mock.patch.dict(os.environ, {"CF_API_KEY": "test"}):   # ohne Schluessel waeren beide nur im Browser ladbar
             code, out, _e = self.cli("--packs", "status")
             self.assertEqual(code, 0)
             self.assertIn("2 fehlen", out)
