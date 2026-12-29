@@ -312,6 +312,9 @@ class FixTest(OfflineCase):
         super().setUp()
         self.addons = make_wow(self.tmp)
         self.mgr = Manager(addons_dir=self.addons, log=lambda _s: None)
+        run = mock.patch.object(self.mgr, "wow_running", return_value=False)     # sonst zaehlt ein echtes WoW auf dem Rechner
+        run.start()
+        self.addCleanup(run.stop)
         code = ('local x = 1\r\nOldGlobal(x)\r\nC_Old.Gone(x)\r\nlocal y = C_Old.Gone()\r\n'
                 'f:RegisterEvent("OLD_EVENT")\r\n')
         self.dir = make_addon(self.addons, "A", files={"A.lua": code.encode()})
@@ -448,6 +451,9 @@ class SecondReviewTest(OfflineCase):
         super().setUp()
         self.addons = make_wow(self.tmp)
         self.mgr = Manager(addons_dir=self.addons, log=lambda _s: None)
+        run = mock.patch.object(self.mgr, "wow_running", return_value=False)     # sonst zaehlt ein echtes WoW auf dem Rechner
+        run.start()
+        self.addCleanup(run.stop)
         self.dir = make_addon(self.addons, "A", files={"A.lua": "OldGlobal()\n", "LICENSE": MIT})
         write(self.dir / "A.toc", "## Interface: 16001\nA.lua\n")
 

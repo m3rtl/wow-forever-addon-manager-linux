@@ -2,6 +2,14 @@
 
 Alle nennenswerten Änderungen am WoW: Forever Addon-Manager. Die Abschnitte dienen zugleich als Text der GitHub-Releases.
 
+## 1.1.1 – 2026-12-29
+
+### Behoben
+
+- **Ruckler alle 15 Minuten**: Das Begleit-Addon hielt das Spiel beim Messen des Addon-Speichers kurz an, je nach Addons bis zu einer halben Sekunde. Es misst jetzt erst beim Abmelden oder Neuladen (Begleit-Addon 1.4.1, aktualisiert sich von selbst).
+- **Beste Ausrüstung**: Teile von deinen anderen Charakteren und aus der Kontobank wurden nie vorgeschlagen, weil der Manager einen Realm-Namen erwartete. In Forever gibt es keinen.
+- Talente wurden nicht erkannt, wenn in einem Talentbaum noch kein Punkt steckt.
+
 ## 1.1.0 – 2026-12-29
 
 ### Neu
