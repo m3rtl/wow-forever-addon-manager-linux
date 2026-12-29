@@ -8,6 +8,7 @@ import re
 import time
 
 from wfa_i18n import _
+from wfa_altsources import by_folder as alt_by_folder
 from wfa_base import ApiError, Candidate, DepNeed, Suggestion, __version__
 from wfa_sources import CurseForge, parse_github
 from wfa_toc import _slug, clean_title, display_version, toc_dependency_names, toc_meta
@@ -93,6 +94,12 @@ class AssignMixin:
                 continue
             need = self._find_dep_folder(cf, tid, dep, seen) if not cf_only and cf else None
             reason = _("benötigt von {name}").format(name=von)
+            alt = alt_by_folder(dep) if not cf and self.use_alt() else None
+            if alt and alt["cf"] not in seen:
+                seen.add(alt["cf"])
+                provided |= {x.lower() for x in alt.get("folders") or []}
+                out.append(DepNeed(alt["name"], reason, self.alt_candidate(alt)))
+                continue
             if need:
                 seen.add(need.ident)
                 out.append(DepNeed(need.name, reason, need, via="toc"))

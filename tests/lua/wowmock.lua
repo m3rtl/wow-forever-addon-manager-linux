@@ -278,7 +278,7 @@ C_Container = {
         local it = mock.bags[b] and mock.bags[b].items[s]
         if not it then return nil end
         return { itemID = it.id, itemName = it.name, stackCount = it.count, quality = it.quality, iconFileID = it.icon,
-            hyperlink = it.link or string.format("|cffffffff|Hitem:%d::::::::60:::::|h[%s]|h|r", it.id, it.name) }
+            isBound = it.bound, hyperlink = it.link or string.format("|cffffffff|Hitem:%d::::::::60:::::|h[%s]|h|r", it.id, it.name) }
     end,
 }
 C_Bank = {
@@ -319,6 +319,22 @@ C_SpecializationInfo = {
     GetSpecializationInfo = function(i)
         if not mock.spec then return nil end
         return 262, mock.spec.name, "desc", 1, mock.spec.role, mock.player.class
+    end,
+}
+
+-- Talente wie im Forever-Client: ein Trait-Baum mit drei Gruppen. mock.talents = Punkte je Gruppe (nil = nicht geladen)
+mock.talents = nil
+C_SpecializationInfo.GetActiveSpecGroup = function() return 1 end
+C_SpecializationInfo.GetCombatConfigIDForSpecGroup = function() return mock.talents and 7 or nil end
+C_Traits = {
+    GetConfigInfo = function() return { treeIDs = { 90 } } end,
+    GetGroupDisplayInfoByTreeID = function()
+        return { { groupID = 33, orderIndex = 3 }, { groupID = 31, orderIndex = 1 }, { groupID = 32, orderIndex = 2 } }
+    end,
+    GetGroupCurrencyInfo = function()
+        local out = {}
+        for i = 1, 3 do out[i] = { traitNodeGroupID = 30 + i, currencyInfos = { { spent = mock.talents[i] } } } end
+        return out
     end,
 }
 

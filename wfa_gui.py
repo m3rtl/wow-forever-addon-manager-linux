@@ -619,6 +619,7 @@ class App:
                                             (_("Patch-Übersicht …"), self.on_patchday),
                                             (_("Patch-Vorhersage …"), self.on_patchscan),
                                             (_("Spiel & Leistung …"), self.on_companion),
+                                            (_("Todesgefahr …"), self.on_peril),
                                             (_("Protokoll …"), self.show_log)]),
                    Gtk.SeparatorMenuItem(),
                    entry(_("Einstellungen …"), self.on_settings, (Gdk.KEY_comma, ctrl)),
@@ -913,8 +914,8 @@ class App:
                  if m.client_version
                  else _("Client-Interface {interface} (aus den Addons geschätzt)").format(interface=m.client_interface)]
         if state == "fehlt":
-            parts.append(colored(ORANGE, _("CurseForge: kein API-Key – kostenlos unter {url} erzeugen.").format(
-                url=core.CF_KEY_URL)))
+            parts.append(GLib.markup_escape_text(_(
+                "Ohne CurseForge-Schlüssel: Addons kommen direkt von ihren Autoren (Schlüssel freiwillig).")))
         elif state == "ungültig":
             parts.append(colored(RED, _("CurseForge: Key ungültig oder abgelehnt.")))
         else:
@@ -2332,13 +2333,13 @@ class App:
         self.bg(lambda: self.plan_all(planners), planned, _("Lade Abhängigkeiten …"))
 
     def confirm_strong(self, plans, col):
-        """Pakete ohne Forever-Hauptdatei brauchen eine eigene Bestätigung; -> Liste der weiter zu installierenden."""
+        """Auffaellige Pakete (keine Forever-Hauptdatei, neue Zusatzordner) brauchen eine eigene Bestaetigung;
+        -> Liste der weiter zu installierenden."""
         keep = []
         for p in plans:
             if p.needs_strong_confirm and not ask(
-                    self.win, _("{name}: nicht für WoW: Forever gedacht").format(name=p.name),
-                    _("Das Hauptpaket enthält keine kompatible Forever-Datei (Interface 16xxx). "
-                      "Es wird möglicherweise nicht geladen oder verursacht Fehler."), _("Trotzdem installieren"),
+                    self.win, _("{name}: bitte vor dem Installieren prüfen").format(name=p.name),
+                    "\n\n".join(p.warnings) or _("Dieses Paket weicht vom Erwarteten ab."), _("Trotzdem installieren"),
                     kind=Gtk.MessageType.WARNING):
                 self.mgr.discard(p)
                 if col is not None:
@@ -2629,6 +2630,10 @@ class App:
         import wfa_companion_ui
         wfa_companion_ui.open_companion(self, tab)
 
+    def on_peril(self, *_a):
+        import wfa_peril_ui
+        wfa_peril_ui.open_peril(self)
+
     def open_errors_for(self, key):
         """Fehleranalyse mit vorgewaehltem Addon (Hinweiszeile, Tray)."""
         import wfa_expert
@@ -2731,6 +2736,8 @@ class App:
 
         def companion():
             wfa_companion.update_if_needed(m)
+            import wfa_peril
+            wfa_peril.update_if_needed(m)
             wtf = m.wtf_dir()
             db = wfa_companion.read_db(wtf) if wtf else None
             ex["requests"] = len(wfa_companion.pending_requests(m, db))
@@ -2809,7 +2816,10 @@ class App:
             wfa_companion_ui.offer_install(self)
         except Exception:  # noqa: BLE001
             traceback.print_exc()
-        if first and sum(1 for p in self.pkgs if p.source in SOURCE_NAMES) < STARTER_MIN_ADDONS:
+        few = sum(1 for p in self.pkgs if p.source in SOURCE_NAMES) < STARTER_MIN_ADDONS
+        if first and few and not mgr.api_key:   # Erststart ohne Schluessel: Paket waehlen und los
+            self.on_packs()
+        elif first and few:
             self.set_hint("starter", _("Neu hier? Die Starterpakete bringen eine gute Auswahl an Addons mit."),
                           self.on_packs, _("Pakete ansehen"))
         return False

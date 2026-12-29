@@ -81,6 +81,7 @@ class GearItem:
     ench: int = 0               # Verzauberungsnummer
     bonus: str = ""             # Bonusnummern „1:2“ (Zufallswerte wie „des Tigers“)
     icon: int = 0               # Bildnummer aus dem Spiel
+    bound: bool | None = None   # None = nicht erfasst
 
     @property
     def slot_name(self):
@@ -98,6 +99,15 @@ class BagItem:
     bonus: str = ""
     icon: int = 0
     ilvl: int = 0
+    bound: bool | None = None
+
+
+@dataclass
+class Recipe:
+    """Ein erlerntes Rezept, dessen Ergebnis man anlegen kann."""
+    item_id: int
+    name: str = ""
+    profession: str = ""
 
 
 @dataclass
@@ -108,6 +118,9 @@ class Storage:
     used: int = 0
     items: list = field(default_factory=list)
     money: int = 0              # nur Kontobank
+    account: str = ""           # Kennung des Spielkontos (nur Kontobank), samt Realm und Fraktion beim Lesen
+    realm: str = ""
+    faction: str = ""
 
 
 @dataclass
@@ -173,6 +186,11 @@ class Character:
     portrait_shot: float = 0.0  # Zeitpunkt des letzten Heldenbilds; 0 = nie
     bags: Storage | None = None
     bank: Storage | None = None
+    recipes: list = field(default_factory=list)   # erfasst beim Oeffnen des Berufefensters
+    talents: list = field(default_factory=list)   # Punkte je Talentbaum
+    base: dict = field(default_factory=dict)      # Charakterwerte laut Spiel (str, agi, …, hit, exp)
+    account: str = ""           # Kennung des Spielkontos aus dem Begleit-Addon
+    dual_wield: bool = False    # das Spiel meldet, dass er beidhaendig kaempfen kann
 
     @property
     def class_label(self):
@@ -245,13 +263,39 @@ def _gear(c) -> list:
             continue
         q = _i(g.get("quality"))
         out.append(GearItem(slot, _s(g.get("name")), _i(g.get("id")), _i(g.get("ilvl")), q if 0 <= q <= 7 else 1,
-                            _count(g.get("ench")), _bonus(g.get("bonus")), _count(g.get("icon"))))
+                            _count(g.get("ench")), _bonus(g.get("bonus")), _count(g.get("icon")),
+                            _bound(g.get("bound"))))
     return sorted(out, key=lambda g: g.slot)
 
 
 def _bonus(v) -> str:
     s = _s(v)
     return s if re.fullmatch(r"\d{1,9}(:\d{1,9}){0,15}", s) else ""
+
+
+def _bound(v):
+    return v if isinstance(v, bool) else None
+
+
+STAT_KEYS = ("str", "agi", "sta", "int", "spi", "armor", "hit", "sphit")
+
+
+def _base_stats(v) -> dict:
+    d = v if isinstance(v, dict) else {}
+    return {k: round(C._num(d[k]), 2) for k in STAT_KEYS if isinstance(d.get(k), (int, float)) and 0 <= C._num(d[k]) < 1e6}
+
+
+def _recipes(v) -> list:
+    """Rezepte je Beruf: {Berufsnummer: {name, items: [{id, name}]}}."""
+    out = []
+    for block in (v.values() if isinstance(v, dict) else C._listify(v)):
+        if not isinstance(block, dict):
+            continue
+        prof = _s(block.get("name"), 60)
+        for d in C._dicts(block.get("items"))[:MAX_ITEMS]:
+            if _count(d.get("id")):
+                out.append(Recipe(_count(d.get("id")), _s(d.get("name"), 80), prof))
+    return out
 
 
 def _storage(raw) -> Storage | None:
@@ -263,9 +307,11 @@ def _storage(raw) -> Storage | None:
         iid, q = _count(d.get("id")), _i(d.get("quality"))
         if iid:
             items.append(BagItem(iid, _s(d.get("name"), 80), max(1, _i(d.get("count"))), q if 0 <= q <= 7 else 1,
-                                 _count(d.get("ench")), _bonus(d.get("bonus")), _count(d.get("icon"))))
+                                 _count(d.get("ench")), _bonus(d.get("bonus")), _count(d.get("icon")), 0,
+                                 _bound(d.get("bound"))))
     items.sort(key=lambda x: (-x.quality, x.name.lower(), x.item_id))
-    return Storage(C._num(raw.get("at")), _count(raw.get("slots")), _count(raw.get("used")), items, _count(raw.get("money")))
+    return Storage(C._num(raw.get("at")), _count(raw.get("slots")), _count(raw.get("used")), items, _count(raw.get("money")),
+                   _s(raw.get("account"), 40), _s(raw.get("realm")), _s(raw.get("faction")))
 
 
 def account_banks(src) -> list:
@@ -342,7 +388,9 @@ def characters(src) -> list:
             ilvl=C._num(c.get("ilvl")), ilvl_max=C._num(c.get("ilvlMax")), last=C._num(c.get("last")),
             professions=_professions(c), gear=_gear(c), played_total=_count(c.get("playedTotal")),
             played_level=_count(c.get("playedLevel")), stats=_stats(c.get("stats")), sessions=_sessions(c.get("sessions")),
-            portrait_shot=max(0.0, C._num(c.get("portraitShot"))), bags=_storage(c.get("bags")), bank=_storage(c.get("bank"))))
+            portrait_shot=max(0.0, C._num(c.get("portraitShot"))), bags=_storage(c.get("bags")), bank=_storage(c.get("bank")), recipes=_recipes(c.get("recipes")),
+            talents=[_count(x) for x in C._listify(c.get("talents"))[:3]], base=_base_stats(c.get("base")),
+            account=_s(c.get("account"), 40), dual_wield=c.get("dualWield") is True))
     out.sort(key=lambda c: -c.last)
     import wfa_insights
     for c in out:
@@ -975,8 +1023,13 @@ def cli_arsenal(mgr, name=None, out=print) -> int:
                 mgr.scan()
             except Exception:  # noqa: BLE001 - ohne Scan gelten alle Empfehlungen als fehlend
                 pass
+        import wfa_gear
         import wfa_insights as N
-        tips = N.visible_tips(N.advise(c, chars), load_settings(mgr))
+        try:
+            plan = wfa_gear.compute(mgr, chars, account_banks(mgr.wtf_dir()), enabled=False).plan(c.key)
+        except Exception:  # noqa: BLE001 - die Ausruestung ist nur ein Zusatz zu den Tipps
+            plan = None
+        tips = N.visible_tips(N.advise(c, chars, gear=plan), load_settings(mgr))
         _details(c, region(mgr), recommend(c, installed_keys(mgr)), out, tips)
         return 0
     except Exception as e:  # noqa: BLE001

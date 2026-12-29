@@ -1,0 +1,30 @@
+## Interface: 16001
+## Title: Culprit
+## Notes: Names the addon behind errors and stutter, and lets you switch it off. Everything stays on this computer.
+## Notes-deDE: Nennt das Addon, das Fehler oder Ruckler verursacht, und schaltet es auf Wunsch ab. Alles bleibt auf diesem Computer.
+## Notes-frFR: Désigne l'addon à l'origine des erreurs et des saccades et permet de le désactiver. Tout reste sur cet ordinateur.
+## Notes-esES: Señala el addon que causa errores y tirones y permite desactivarlo. Todo se queda en este equipo.
+## Notes-esMX: Señala el addon que causa errores y tirones y permite desactivarlo. Todo se queda en esta computadora.
+## Notes-ptBR: Aponta o addon que causa erros e travadas e permite desativá-lo. Tudo fica neste computador.
+## Notes-ruRU: Называет аддон, из-за которого возникают ошибки и подтормаживания, и позволяет его отключить. Всё остаётся на этом компьютере.
+## Notes-itIT: Indica l'addon che causa errori e scatti e permette di disattivarlo. Tutto resta su questo computer.
+## Notes-koKR: 오류와 끊김을 일으키는 애드온을 알려 주고 끌 수 있게 해 줍니다. 모든 정보는 이 컴퓨터에만 남습니다.
+## Notes-zhCN: 指出导致报错和卡顿的插件，并可将其关闭。所有数据都只保存在本机。
+## Notes-zhTW: 指出造成錯誤和卡頓的插件，並可將其停用。所有資料只保留在本機。
+## Author: m3rtl
+## Version: 1.0.0
+## X-License: MIT
+## X-Website: https://github.com/m3rtl/wow-forever-addon-manager-linux
+## IconTexture: Interface\Icons\INV_Misc_Spyglass_03
+## OptionalDeps: !BugGrabber
+## SavedVariables: CulpritDB
+## AddonCompartmentFunc: Culprit_OnCompartmentClick
+
+Locale.lua
+Blame.lua
+Core.lua
+Errors.lua
+Updates.lua
+Stutter.lua
+Report.lua
+UI.lua

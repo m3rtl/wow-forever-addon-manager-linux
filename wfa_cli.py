@@ -1084,6 +1084,8 @@ def packs_cmd(mgr, action):
         print(_("{name} ({mode}): {n} fehlen, {m} optional").format(name=pack.name, mode=mode, n=len(miss), m=len(st.missing_optional)))
         for r in miss:
             print("    " + r.name)
+        if st.of("browser"):
+            print("  " + _("Nur bei CurseForge: {names}").format(names=", ".join(r.name for r in st.of("browser"))))
         if action != "apply" or not miss:
             continue
         allowed, ask = wfa_packs.auto_installable(sub, st)
@@ -1326,8 +1328,12 @@ def main(argv=None):
                     help=_("Starterpakete auflisten, mit NAME den Inhalt zeigen; mit --yes die fehlenden Pflicht-Addons installieren"))
     ap.add_argument("--companion", choices=("status", "install", "remove", "perf"),
                     help=_("Begleit-Addon: Stand, einrichten, entfernen oder Leistungsübersicht; Exit-Code 0 ok, 1 Fehler"))
+    ap.add_argument("--peril", nargs="?", const="list", metavar="list|status|install|remove|KLASSE:STUFE",
+                    help=_("Todesgefahr: gefährliche Gegner je Charakter oder Klasse:Stufe, Addon Forever Peril einrichten oder entfernen; mit :gefahr nach Gefahrenstufe sortiert; Exit-Code 0 ok, 1 Fehler"))
     ap.add_argument("--chars", nargs="?", const="", metavar="NAME",
                     help=_("Charaktere (Arsenal): Liste; mit NAME Berufe, Ausrüstung und empfohlene Addons; Exit-Code 0 ok, 1 Fehler"))
+    ap.add_argument("--gear", metavar="NAME",
+                    help=_("stärkste Ausrüstung eines Charakters aus Taschen, Banken und Zweitcharakteren; Exit-Code 0 ok, 1 Fehler"))
     ap.add_argument("--status", action="store_true", help=_("Gesamtstand (mit --json maschinenlesbar, z. B. für Steam-Deck-Plugins)"))
     ap.add_argument("--json", action="store_true", help=_("mit --status: Ausgabe als JSON"))
     ap.add_argument("--sets", action="store_true", help=_("Addon-Sets auflisten"))
@@ -1374,7 +1380,8 @@ def main(argv=None):
                bool(args.use), args.sets, bool(args.set), args.errors is not None, args.snapshot is not None,
                args.snapshots, bool(args.restore_snapshot), bool(args.sync), args.weakauras, args.cleanup,
                bool(args.export), bool(args.import_list), args.patchday, bool(args.packs), args.starter is not None,
-               bool(args.companion), args.chars is not None, args.status, args.patchcheck]
+               bool(args.companion), args.chars is not None, args.status,
+               args.gear is not None, bool(args.peril), args.patchcheck]
     if sum(map(bool, actions)) > 1:   # sonst liefe nur die erste still, der Rest wuerde verschluckt
         ap.error(_("Bitte nur eine Aktion je Aufruf (erlaubt sind --update mit --run oder --launch)."))
     if args.use and args.addons_dir:
@@ -1421,6 +1428,9 @@ def main(argv=None):
                 return 1
             if not setup_flow(mgr):
                 return 1
+        if args.peril:
+            import wfa_peril
+            return wfa_peril.cli_peril(mgr, args.peril)
         if args.sets:
             return sets_cmd(mgr)
         if args.set:
@@ -1453,6 +1463,9 @@ def main(argv=None):
         if args.chars is not None:
             import wfa_arsenal
             return wfa_arsenal.cli_arsenal(mgr, args.chars or None, out=print)
+        if args.gear is not None:
+            import wfa_gear
+            return wfa_gear.cli_gear(mgr, args.gear, out=print)
         if args.companion:
             import wfa_companion
             return wfa_companion.cli_companion(mgr, args.companion)

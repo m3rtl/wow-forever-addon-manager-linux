@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from http.client import HTTPException
 from pathlib import Path
 
+import wfa_altsources as A
 import wfa_http
 import wfa_wago as W
 from wfa_assign import parse_import
@@ -105,9 +106,11 @@ class Row:
     ident: str                  # cf:123 / wa:<wago>
     name: str
     optional: bool
-    state: str                  # installed | missing | declined | queued | fork_missing | unlisted
+    state: str                  # installed | missing | declined | queued | fork_missing | unlisted | browser | replaced
     why: str = ""
     channel: str = ""
+    other: str = ""             # gleichwertiges Addon (Kennung), wenn es dieses nur bei CurseForge gibt
+    other_name: str = ""
 
 
 @dataclass
@@ -786,19 +789,38 @@ def _aura_state(mgr):
     return bool(profiles), have, queued
 
 
+def _use_alt(mgr):
+    return bool(getattr(mgr, "use_alt", lambda: False)())
+
+
+def _alt_state(mgr, source):
+    """Ohne Schluessel: -> (Zustand, Ersatz-Kennung, Ersatz-Name), wenn es das Addon nur bei CurseForge gibt, sonst None."""
+    kind, ident = source.split(":", 1)
+    if kind != "cf" or not _use_alt(mgr) or A.entry(int(ident)):
+        return None
+    rep = A.replacement(int(ident))
+    if not rep:
+        return "browser", "", ""
+    other = f"cf:{rep['cf']}"
+    return ("replaced" if addon_installed(mgr, other) else "browser"), other, rep["name"]
+
+
 def status(mgr, pack) -> PackStatus:
     """Was vom Paket schon da ist und was fehlt. Liest nur lokal. Der Manager muss vorher gescannt haben (scan())."""
     sub = get_sub(mgr, pack.origin) if pack.origin and not pack.builtin else None
     declined = set((sub or {}).get("declined") or [])
     st = PackStatus()
     for a in pack.addons:
+        other, other_name = "", ""
         if addon_installed(mgr, a.source):
             state = "installed"
+        elif (alt := _alt_state(mgr, a.source)):
+            state, other, other_name = alt
         elif a.optional and a.ident in declined:
             state = "declined"
         else:
             state = "missing"
-        st.rows.append(Row("addon", a.ident, a.name or a.source, a.optional, state, a.why, a.channel))
+        st.rows.append(Row("addon", a.ident, a.name or a.source, a.optional, state, a.why, a.channel, other, other_name))
     fork, have, queued = _aura_state(mgr) if pack.auras else (False, set(), set())
     for a in pack.auras:
         low = a.wago.lower()
@@ -884,6 +906,11 @@ def apply(mgr, pack, include_optional=(), log=None, wago_http=None, wow_ok=False
         ok_ids = {r.ident for r in st.rows if r.kind == "addon" and (r.state == "installed" or r.ident in want)}
         approve(mgr, pack, [approval_key(a) for a in pack.addons
                             if a.ident in ok_ids and (shown is None or a.ident in set(shown))])
+    for r in st.rows:   # ehrlich benennen statt still auslassen
+        if r.state == "browser" and not r.optional and (only is None or r.ident in only):
+            msg = _("Nur bei CurseForge. Gleichwertig und ohne Schlüssel: {other}.").format(other=r.other_name) \
+                if r.other_name else _("Nur bei CurseForge. Bitte dort im Browser laden.")
+            res.items.append(ResultItem("addon", r.ident, r.name, "skipped", msg))
     by_addon = {a.ident: a for a in pack.addons}
     by_aura = {a.ident: a for a in pack.auras}
     todo = [by_addon[i] for i in by_addon if i in want]
@@ -920,7 +947,9 @@ def _install_addons(mgr, todo, res, log, wow_ok=False):
         for a in todo:
             res.items.append(ResultItem("addon", a.ident, a.name or a.source, "skipped", why))
         return []
-    items = [dict(source=a.source, name=a.name or a.source, channel=a.channel or None) for a in todo]
+    wanted = {a.source for a in todo}
+    items = [dict(source=a.source, name=a.name or a.source, channel=a.channel or None) for a in todo
+             if not _comes_along(mgr, a.source, wanted)]
     plans = []
     try:
         plans, errs = mgr.plan_many([(it["name"], (lambda it=it: mgr.plan_candidate(mgr.import_candidate(it), it.get("channel"))), it)
@@ -960,6 +989,13 @@ def _install_addons(mgr, todo, res, log, wow_ok=False):
             if not any(i.ident == a.ident for i in res.items):
                 res.items.append(ResultItem("addon", a.ident, a.name or a.source, "ok"))
     return out
+
+
+def _comes_along(mgr, source, wanted):
+    """Datenpaket, das ohne Schluessel im Download eines ohnehin gewaehlten Addons steckt?"""
+    kind, ident = source.split(":", 1)
+    e = A.entry(int(ident)) if kind == "cf" and _use_alt(mgr) else None
+    return bool(e and e.get("included_in") and f"cf:{e['included_in']}" in wanted)
 
 
 def _stage_auras(mgr, auras, res, log, http):

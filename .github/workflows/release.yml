@@ -30,7 +30,7 @@ jobs:
       - name: Build
         run: |
           pyinstaller --noconfirm --clean --onefile --name wow-forever-addon-manager \
-            --add-data assets:assets --add-data CHANGELOG.md:. \
+            --add-data assets:assets --add-data addons:addons --add-data CHANGELOG.md:. \
             --hidden-import wfa_gui --hidden-import wfa_cli --hidden-import wfa_core \
             --hidden-import wfa_base --hidden-import wfa_paths --hidden-import wfa_http --hidden-import wfa_toc --hidden-import wfa_sources --hidden-import wfa_files --hidden-import wfa_pins \
             --hidden-import wfa_manager --hidden-import wfa_plan --hidden-import wfa_apply --hidden-import wfa_savedvars --hidden-import wfa_assign \
@@ -40,6 +40,7 @@ jobs:
             --hidden-import wfa_wowi --hidden-import wfa_wago --hidden-import wfa_wago_ui --hidden-import wfa_sync --hidden-import wfa_sync_ui \
             --hidden-import wfa_guard --hidden-import wfa_patchday --hidden-import wfa_patchday_ui --hidden-import wfa_packs --hidden-import wfa_packs_ui --hidden-import wfa_companion --hidden-import wfa_companion_ui \
             --hidden-import wfa_armory --hidden-import wfa_arsenal --hidden-import wfa_arsenal_ui --hidden-import wfa_insights --hidden-import wfa_icons \
+            --hidden-import wfa_gear --hidden-import wfa_gear_ui --hidden-import wfa_peril --hidden-import wfa_peril_ui --hidden-import wfa_altsources --hidden-import wfa_patchapi --hidden-import wfa_patchscan --hidden-import wfa_patchfix --hidden-import wfa_patchscan_ui \
             --hidden-import cairo --hidden-import gi._gi_cairo \
             wow-forever-addon-manager.py
 
@@ -53,6 +54,8 @@ jobs:
           ./dist/wow-forever-addon-manager --selftest-gfx
           # Changelog fuer ☰ → Neuigkeiten liegt in der Datei
           grep -qa "CHANGELOG.md" dist/wow-forever-addon-manager
+          # mitgeliefertes Addon fuer ☰ → Werkzeuge → Todesgefahr
+          grep -qa "ForeverPeril.toc" dist/wow-forever-addon-manager
           # Uebersetzungskatalog liegt in der Datei
           WFA_LANG=en ./dist/wow-forever-addon-manager --help | grep -q "Addon manager"
           # ohne AddOns-Ordner: sauberer Exit mit Code 1, kein Absturz
@@ -60,7 +63,7 @@ jobs:
           test "$rc" -eq 1
           # neue Module sind im Binary: diese Optionen importieren sie (Exit-Code darf 1 sein)
           # (Exit-Code darf 1 sein, nur ein fehlendes Modul ist ein Fehler)
-          for flag in "--sync status" "--weakauras" "--patchday" "--packs" "--starter" "--companion status" "--chars"; do
+          for flag in "--sync status" "--weakauras" "--patchday" "--packs" "--starter" "--companion status" "--chars" "--peril status" "--gear x" "--patchcheck"; do
             out=$(./dist/wow-forever-addon-manager $flag 2>&1) || true
             echo "$out"
             if echo "$out" | grep -Eq "ModuleNotFoundError|No module named"; then exit 1; fi
@@ -70,11 +73,16 @@ jobs:
         run: |
           cp dist/wow-forever-addon-manager wow-forever-addon-manager-x86_64-linux
           chmod +x wow-forever-addon-manager-x86_64-linux
+          # Eigenstaendige Addons (auch fuer Windows und Mac) als installierbare ZIPs
+          rm -rf dist && python tools/release_addons.py
+          cp dist/*.zip .
 
       - uses: actions/upload-artifact@v4
         with:
           name: binary
-          path: wow-forever-addon-manager-x86_64-linux
+          path: |
+            wow-forever-addon-manager-x86_64-linux
+            *.zip
 
   # Vorerst abgeschaltet. Wieder einschalten: "if: false" entfernen, unten "flatpak" in needs und die Datei
   # wow-forever-addon-manager-x86_64.flatpak bei sha256sum und gh release create ergaenzen.
@@ -133,7 +141,7 @@ jobs:
           ver="${GITHUB_REF_NAME#v}"
           awk -v v="$ver" '/^## /{p = (index($0, "## " v " ") == 1)} p' CHANGELOG.md | tail -n +2 > notes.md
           chmod +x wow-forever-addon-manager-x86_64-linux
-          sha256sum wow-forever-addon-manager-x86_64-linux > SHA256SUMS
+          sha256sum wow-forever-addon-manager-x86_64-linux *.zip > SHA256SUMS
           if [ -s notes.md ]; then
             printf '\nPrüfen: `sha256sum -c SHA256SUMS`\n' >> notes.md
             notes=(--notes-file notes.md)
@@ -141,4 +149,4 @@ jobs:
             notes=(--generate-notes)
           fi
           gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" "${notes[@]}" \
-            wow-forever-addon-manager-x86_64-linux SHA256SUMS
+            wow-forever-addon-manager-x86_64-linux *.zip SHA256SUMS

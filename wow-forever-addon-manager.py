@@ -9,7 +9,8 @@ from wfa_i18n import _  # noqa: E402
 
 CLI_FLAGS = {"--cli", "--check", "--update", "--quiet", "--run", "--addons-dir", "--export", "--import", "--snapshot", "--snapshots", "--restore-snapshot",
              "--cleanup", "--weakauras", "--sync", "--yes", "--apply", "--sets", "--set", "--char", "--errors", "--installations", "--use", "--launch",
-             "--no-wait", "--patchday", "--patchcheck", "--packs", "--starter", "--companion", "--chars", "--status", "--json", "--version", "-h", "--help"}
+             "--no-wait", "--patchday", "--patchcheck", "--packs", "--starter", "--companion", "--chars", "--gear", "--peril", "--status", "--json",
+             "--version", "-h", "--help"}
 
 
 def _wants_cli(argv):

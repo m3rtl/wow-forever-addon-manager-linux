@@ -10,6 +10,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from wfa_i18n import N_, _
+from wfa_altsources import AltMixin, gh_remote, by_repo, meta_of as alt_meta, page_of as alt_page
 from wfa_apply import ApplyMixin
 from wfa_assign import AssignMixin
 from wfa_base import COMPANION_FOLDER, ApiError, CATALOG, CURRENT, DEFAULT_CLIENT, ERROR, FOREVER_TYPE_FALLBACK, HELD, NEWER, NOKEY, NO_FOREVER, Package, SKIPPED, UNASSIGNED, UNCHECKED, UPDATE
@@ -19,11 +20,11 @@ from wfa_paths import Config, Paths
 from wfa_pins import _pin_record, _remote_newer
 from wfa_plan import PlanMixin
 from wfa_savedvars import SavedVarsMixin
-from wfa_sources import CurseForge, channel_types, gh_latest, gh_repo_info, mod_info, parse_github
+from wfa_sources import CurseForge, channel_types, gh_repo_info, mod_info, parse_github
 from wfa_wowi import WowiMixin, page_url as wi_page_url
 from wfa_toc import _file_hash, clean_title, client_interface, client_version, compare, fingerprint, forever_toc, parse_toc, toc_dependency_names, toc_files
 
-class Manager(PlanMixin, ApplyMixin, SavedVarsMixin, AssignMixin, WowiMixin):
+class Manager(PlanMixin, ApplyMixin, SavedVarsMixin, AssignMixin, WowiMixin, AltMixin):
     def __init__(self, home=None, addons_dir=None, log=None, progress=None):
         self.log = log or (lambda s: None)
         # progress(**ereignis) aus dem Worker-Thread, siehe _fetch
@@ -494,6 +495,9 @@ class Manager(PlanMixin, ApplyMixin, SavedVarsMixin, AssignMixin, WowiMixin):
             vf = min(folders, key=len)
         st, ver, _t = forever_toc(self.addons_dir / vf, self.client_interface)
         meta = dict(g["meta"], vfolder=vf)
+        alt = self.alt_entry(g["cf"])   # ohne Schluessel laufen Updates ueber die Quelle des Autors weiter
+        if alt and alt.get("source") and not (meta.get("gh") or meta.get("wi")):
+            meta.update(alt_meta(alt))
         best = None
         for f in folders:
             e = self.cfg["cf_fp_cache"].get(f)
@@ -501,7 +505,7 @@ class Manager(PlanMixin, ApplyMixin, SavedVarsMixin, AssignMixin, WowiMixin):
                 if best is None or (e.get("file_date") or "") > (best.get("file_date") or ""):
                     best = e
         mid = g["cf"]
-        page = self._mod_url(mid) if mid else (f"https://github.com/{meta['gh']}/releases" if meta.get("gh") else (
+        page = alt_page(alt) if alt and alt.get("source") else self._mod_url(mid) if mid else (f"https://github.com/{meta['gh']}/releases" if meta.get("gh") else (
             wi_page_url(meta["wi"]) if meta.get("wi") else None))
         return Package(g["key"], g["name"], folders, ver, st, "–", None, UNCHECKED, mid,
                        best.get("file_id") if best else None, page, "", meta,
@@ -564,6 +568,7 @@ class Manager(PlanMixin, ApplyMixin, SavedVarsMixin, AssignMixin, WowiMixin):
         self._installed_ids = {p.cf_mod_id for p in pkgs if p.cf_mod_id}
         self._installed_gh = {p.meta["gh"].lower() for p in pkgs if p.meta.get("gh")}
         self._installed_wi = {str(p.meta["wi"]) for p in pkgs if p.meta.get("wi")}
+        self.alt_add_included()
         self._meta = {p.key: p.meta for p in pkgs}
         self._mark_ignored(pkgs)
         self._mark_missing(pkgs)
@@ -679,6 +684,7 @@ class Manager(PlanMixin, ApplyMixin, SavedVarsMixin, AssignMixin, WowiMixin):
                     p.name = self._mod_name(p.cf_mod_id) or p.name
         self._installed_ids = {p.cf_mod_id for p in packages if p.cf_mod_id}
         self._installed_wi = {str(p.meta["wi"]) for p in packages if p.meta.get("wi")}
+        self.alt_add_included()
         try:
             self._wi_prefetch(packages)
         except ApiError as e:   # fetch_details meldet Fehler je Block; hier nur Unerwartetes
@@ -701,8 +707,8 @@ class Manager(PlanMixin, ApplyMixin, SavedVarsMixin, AssignMixin, WowiMixin):
 
         with ThreadPoolExecutor(max_workers=6) as ex:
             list(ex.map(work, packages))
-        if not self.api_key and any(p.cf_mod_id and not p.meta.get("gh") for p in packages):
-            self.notes.append(_("Ohne CurseForge-Key sind reine CF-Pakete nicht prüfbar."))
+        if not self.api_key and any(p.cf_mod_id and not (p.meta.get("gh") or p.meta.get("wi")) for p in packages):
+            self.notes.append(_("Addons, die es nur bei CurseForge gibt, sind ohne Schlüssel nicht prüfbar."))
         self._mark_ignored(packages)
         self._mark_missing(packages)
         try:   # vorgemerktes „Version auslassen“ (nach einem Zuruecksetzen) jetzt, wo die Remote-Versionen bekannt sind
@@ -738,8 +744,10 @@ class Manager(PlanMixin, ApplyMixin, SavedVarsMixin, AssignMixin, WowiMixin):
                 errs.append(f"CF: {e}")
         if rem is None and p.meta.get("gh"):
             try:
-                rem = gh_latest(p.meta["gh"], p.meta, allowed)
-                self._fill_gh_info(p.meta["gh"])
+                prefer = self.gh_prefer_api(p.meta["gh"])
+                rem = gh_remote(p.meta["gh"], p.meta, allowed, prefer)
+                if prefer or not by_repo(p.meta["gh"]):   # spart die wenigen Anfragen ohne Anmeldung
+                    self._fill_gh_info(p.meta["gh"])
                 if rem is None:
                     errs.append(_("GH: kein Forever-Release"))
                     nofile += 1
@@ -774,7 +782,7 @@ class Manager(PlanMixin, ApplyMixin, SavedVarsMixin, AssignMixin, WowiMixin):
             return st
         if p.pin["mode"] == "hold":
             return HELD
-        return UPDATE if _remote_newer(rem, p.pin.get("ref")) else SKIPPED
+        return UPDATE if _remote_newer(rem, p.pin.get("ref"), p.pin.get("source")) else SKIPPED
 
     def _status(self, p, rem):
         rec = self.cfg["installed"].get(p.key) or {}

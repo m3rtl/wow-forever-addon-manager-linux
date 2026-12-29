@@ -163,9 +163,35 @@ def _slots(slots) -> str:
     return ", ".join(_(A.SLOT_NAMES[s]) for s in slots)
 
 
-def _gear_tips(c, chars, add):
-    if c.ilvl_max - c.ilvl >= 0.3:
-        add("better", HIGH, "gear", _("Bessere Ausrüstung liegt schon bereit"),
+def _better_tip(c, plan, add) -> bool:
+    """Tipp aus der berechneten Ausruestung: nennt das Teil und den Grund. False = die Rechnung ist dazu nicht
+    verlaesslich, dann gilt der Tipp nach Gegenstandsstufe."""
+    import wfa_gear as G
+    ready = sorted((x for x in plan.changes if x.name and x.source != G.CRAFT), key=lambda x: -x.gain)
+    if not ready:
+        # „nichts Besseres“ gilt nur, wenn alles bekannt war und nichts als zu unklar wegfiel
+        return not (plan.unknown or plan.guess or plan.unsure or "nobags" in plan.notes)
+    best = ready[0]
+    text = G.change_text(best, _(A.SLOT_NAMES[best.slot]))
+    reason = G.reason_text(best, plan.profile, 3)
+    if reason:
+        text += f" ({reason})"
+    if len(ready) > 1:
+        text += " " + _("und {n} weitere").format(n=len(ready) - 1)
+    text = ". ".join([text] + G.loss_lines(plan))
+    if c.level < LEVEL_CAP:
+        text += " – " + _("Richtwert: Die Gewichte gelten für Stufe 60.")
+    elif "heal" in plan.notes or "borrowed" in plan.notes:
+        text += " – " + _("Richtwert.")
+    add("better", HIGH, "gear", _("Bessere Ausrüstung liegt schon bereit"), text, "gear")
+    return True
+
+
+def _gear_tips(c, chars, add, plan=None):
+    known = plan is not None and _better_tip(c, plan, add)
+    if not known and c.ilvl_max - c.ilvl >= 0.3:
+        # ohne bekannte Spielweise ist offen, ob „stärker“ auch besser ist
+        add("better", MEDIUM if plan is not None and plan.guess else HIGH, "gear", _("Bessere Ausrüstung liegt schon bereit"),
             _("In den Taschen liegen stärkere Teile: Gegenstandsstufe {a} → {b} ist sofort möglich.").format(
                 a=A._ilvl(c.ilvl), b=A._ilvl(c.ilvl_max)), "bags")
     empty = empty_slots(c)
@@ -265,14 +291,15 @@ def _bag_tips(c, chars, add):
                     n=_num(n), what=_(label), name=t.name, prof=p.name), "bags")
 
 
-def advise(c, chars=(), recs=()) -> list:
-    """Tipps fuer einen Charakter, wichtigste zuerst. `chars`: alle Charaktere (fuer Hilfe untereinander)."""
+def advise(c, chars=(), recs=(), gear=None) -> list:
+    """Tipps fuer einen Charakter, wichtigste zuerst. `chars`: alle Charaktere (fuer Hilfe untereinander); `gear`:
+    berechnete Ausruestung dieses Charakters (wfa_gear.CharPlan)."""
     out = []
 
     def add(ident, prio, kind, title, text="", tab=""):
         out.append(Tip(ident, prio, kind, title, text, tab, c.key))
     chars = list(chars) or [c]
-    _gear_tips(c, chars, add)
+    _gear_tips(c, chars, add, gear)
     _prof_tips(c, chars, add)
     _bag_tips(c, chars, add)
     missing = [r for r in recs if not r.installed]

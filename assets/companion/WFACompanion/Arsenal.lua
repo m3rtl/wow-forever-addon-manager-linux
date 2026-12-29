@@ -235,6 +235,67 @@ local function readGear(c)
     return missing
 end
 
+-- Werte, wie das Charakterfenster sie zeigt. Der Manager rechnet daraus, was Talente beisteuern (Trefferwertung)
+-- und wie sich die Werte mit anderer Ausruestung aendern. Unbekanntes bleibt weg.
+local function readStats(c)
+    local out = {}
+    local function put(key, v)
+        v = number(v)
+        if v and v >= 0 then out[key] = ns.round(v, 2) end
+    end
+    for i, key in ipairs({ "str", "agi", "sta", "int", "spi" }) do
+        local base, effective = call(UnitStat, "player", i)
+        put(key, effective or base)
+    end
+    local _, armor = call(UnitArmor, "player")
+    put("armor", armor)
+    -- Treffer: aus Talenten/Effekten und aus der Wertung der Ausruestung (CR 6 Nahkampf, 8 Zauber).
+    local function hit(modifier, rating)
+        local a = number(call(modifier))
+        local b = number(call(GetCombatRatingBonus, rating))
+        if a or b then return (a or 0) + (b or 0) end
+    end
+    put("hit", hit(GetHitModifier, 6))
+    put("sphit", hit(GetSpellHitModifier, 8))
+    if next(out) then c.base = out end
+end
+
+-- Punkte je Talentbaum; daraus folgt die Spielweise. Der Forever-Client fuehrt die drei Baeume als Knotengruppen
+-- eines Trait-Baums (wie die Kopfzeilen im Talentfenster).
+local function readTalents(c)
+    local S, T = C_SpecializationInfo, C_Traits
+    if not (S and S.GetActiveSpecGroup and S.GetCombatConfigIDForSpecGroup and T and T.GetConfigInfo
+        and T.GetGroupDisplayInfoByTreeID and T.GetGroupCurrencyInfo) then return end
+    local group = number(call(S.GetActiveSpecGroup))
+    local config = group and number(call(S.GetCombatConfigIDForSpecGroup, group))
+    local info = config and call(T.GetConfigInfo, config)
+    local tree = type(info) == "table" and type(info.treeIDs) == "table" and number(info.treeIDs[1])
+    local shown = tree and call(T.GetGroupDisplayInfoByTreeID, tree)
+    if type(shown) ~= "table" or #shown ~= 3 then return end
+    local trees, ids = {}, {}
+    for i = 1, 3 do
+        local d = shown[i]
+        local id, order = type(d) == "table" and number(d.groupID), type(d) == "table" and number(d.orderIndex)
+        if not (id and order) then return end
+        trees[i], ids[i] = { id = id, order = order }, id
+    end
+    table.sort(trees, function(a, b) return a.order < b.order end)
+    local currencies = call(T.GetGroupCurrencyInfo, config, ids)
+    if type(currencies) ~= "table" then return end
+    local spent = {}
+    for _, g in ipairs(currencies) do
+        local first = type(g) == "table" and type(g.currencyInfos) == "table" and g.currencyInfos[1]
+        if type(first) == "table" and number(g.traitNodeGroupID) then spent[g.traitNodeGroupID] = number(first.spent) end
+    end
+    local out, total = {}, 0
+    for i = 1, 3 do
+        local v = spent[trees[i].id]
+        if not v then return end      -- noch nicht geladen: alten Stand behalten
+        out[i], total = v, total + v
+    end
+    c.talents = total > 0 and out or nil
+end
+
 ----------------------------------------------------------------------
 -- Eintrag und Planung
 ----------------------------------------------------------------------
@@ -273,6 +334,10 @@ local function collect(group)
     if all or group == "gear" then
         readBasic(c) -- Gegenstandsstufe haengt an der Ausruestung
         local missing = readGear(c)
+        readStats(c)
+        readTalents(c)
+        local dual = call(CanDualWield)
+        if dual ~= nil then c.dualWield = dual and true or false end
         -- Daten kommen direkt nach dem Login manchmal erst spaeter: hoechstens zweimal nachfassen.
         if missing and gearRetries < 2 then
             gearRetries = gearRetries + 1
@@ -320,6 +385,9 @@ ns.On("PLAYER_ENTERING_WORLD", function(_, isInitial, isReload)
 end)
 ns.On("SKILL_LINES_CHANGED", function() A.Mark("prof") end)
 ns.On("PLAYER_EQUIPMENT_CHANGED", function() A.Mark("gear") end)
+ns.On("CHARACTER_POINTS_CHANGED", function() A.Mark("gear") end)
+ns.On("PLAYER_TALENT_UPDATE", function() A.Mark("gear") end)
+ns.On("TRAIT_CONFIG_UPDATED", function() A.Mark("gear") end)
 ns.On("PLAYER_AVG_ITEM_LEVEL_UPDATE", function() A.Mark("gear") end)
 ns.On("PLAYER_GUILD_UPDATE", function() A.Mark("guild") end)
 ns.On("PLAYER_LEVEL_UP", function() A.Mark("basic") end)
