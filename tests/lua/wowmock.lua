@@ -278,7 +278,7 @@ C_Container = {
         local it = mock.bags[b] and mock.bags[b].items[s]
         if not it then return nil end
         return { itemID = it.id, itemName = it.name, stackCount = it.count, quality = it.quality, iconFileID = it.icon,
-            hyperlink = it.link or string.format("|cffffffff|Hitem:%d::::::::60:::::|h[%s]|h|r", it.id, it.name) }
+            isBound = it.bound, hyperlink = it.link or string.format("|cffffffff|Hitem:%d::::::::60:::::|h[%s]|h|r", it.id, it.name) }
     end,
 }
 C_Bank = {

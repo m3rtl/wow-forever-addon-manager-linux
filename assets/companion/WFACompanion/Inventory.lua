@@ -1,4 +1,5 @@
--- WFACompanion: Taschen, Bank, Kontobank. Haelt je Charakter `bags` und `bank` aktuell, je Konto `accountBank`.
+-- WFACompanion: Taschen, Bank, Kontobank und Rezepte. Haelt je Charakter `bags`, `bank` und `recipes` aktuell, je
+-- Konto `accountBank`. Rezepte kennt der Client nur bei offenem Berufefenster.
 -- Regel wie im Kern: nichts hier wirft je einen Fehler; jede API wird vorher geprueft und per pcall gerufen.
 -- Bankinhalte kennt der Client nur, solange das Bankfenster offen ist; danach bleibt der letzte Stand stehen.
 local ADDON, ns = ...
@@ -11,6 +12,8 @@ local call, text, number = A.call, A.text, A.number
 local MAX_ITEMS = 500      -- verschiedene Gegenstaende je Behaelterart
 local MAX_SLOTS = 200      -- Plaetze je Tasche (Schutz vor unsinnigen Werten)
 local bankOpen = false
+local craftOpen = false
+local MAX_RECIPES = 400
 
 local function bagIndex(name, fallback)
     local e = type(Enum) == "table" and Enum.BagIndex
@@ -34,18 +37,23 @@ local function readContainers(ids)
             local id = type(info) == "table" and number(info.itemID)
             if id then
                 used = used + 1
-                local ench, bonus
+                local ench, bonus, link
                 if type(info.hyperlink) == "string" and not ns.isSecret(info.hyperlink) then
                     ench, bonus = A.LinkExtras(info.hyperlink)
+                    link = A.ItemString(info.hyperlink)
                 end
+                local bound
+                if not ns.isSecret(info.isBound) and type(info.isBound) == "boolean" then bound = info.isBound end
                 local count = number(info.stackCount) or 1
-                local key = id .. ":" .. (ench or "") .. ":" .. (bonus or "")
+                -- Gebundene und freie Exemplare bleiben getrennt: nur freie kann man verschicken.
+                local key = id .. ":" .. (ench or "") .. ":" .. (bonus or "") .. ":" .. tostring(bound)
                 local it = seen[key]
                 if it then
                     it.count = it.count + count
                 elseif #items < MAX_ITEMS then
                     it = { id = id, name = text(info.itemName, 80) or "", count = count,
-                        quality = number(info.quality), icon = number(info.iconFileID), ench = ench, bonus = bonus }
+                        quality = number(info.quality), icon = number(info.iconFileID), ench = ench, bonus = bonus,
+                        link = link, bound = bound }
                     seen[key] = it
                     tinsert(items, it)
                 end
@@ -105,6 +113,71 @@ function I.ReadBank(c)
         db.accountBank = got
     end
 end
+
+-- Anlegbares Ergebnis eines Rezepts: Gegenstandsnummer und Name, sonst nil.
+local function craftedItem(link)
+    if type(link) ~= "string" or ns.isSecret(link) then return nil end
+    local id = tonumber(link:match("item:(%d+)"))
+    if not id then return nil end
+    local instant = C_Item and C_Item.GetItemInfoInstant or GetItemInfoInstant
+    local _, _, _, where = call(instant, id)
+    where = text(where, 40)
+    if not where or where == "INVTYPE_BAG" or where:find("NON_EQUIP") then return nil end
+    return { id = id, name = text(link:match("%[(.-)%]"), 80) or "" }
+end
+
+local function learnedRecipes()
+    local T = C_TradeSkillUI
+    local out = {}
+    if T and T.GetAllRecipeIDs and T.GetRecipeInfo and T.GetRecipeItemLink then
+        -- Fremde Berufefenster (Gildenkollege, verlinkt, NPC) sagen nichts ueber diesen Charakter.
+        if call(T.IsTradeSkillLinked) or call(T.IsTradeSkillGuild) or call(T.IsNPCCrafting) then return nil end
+        local info = call(T.GetBaseProfessionInfo)
+        if type(info) ~= "table" then return nil end
+        local line, name = number(info.professionID), text(info.professionName, 60)
+        local ids = call(T.GetAllRecipeIDs)
+        if not (line and line > 0 and name and type(ids) == "table") then return nil end
+        for i = 1, #ids do
+            if #out >= MAX_RECIPES then break end
+            local r = call(T.GetRecipeInfo, ids[i])
+            if type(r) == "table" and r.learned == true then
+                local item = craftedItem(call(T.GetRecipeItemLink, ids[i]))
+                if item then tinsert(out, item) end
+            end
+        end
+        return out, tostring(line), name, #ids
+    end
+    if not (GetNumTradeSkills and GetTradeSkillItemLink and GetTradeSkillLine) then return nil end
+    if IsTradeSkillLinked and call(IsTradeSkillLinked) then return nil end
+    local name = text((call(GetTradeSkillLine)), 60)
+    local n = number(call(GetNumTradeSkills)) or 0
+    if not name or name == "UNKNOWN" then return nil end
+    for i = 1, math.min(n, 2000) do
+        if #out >= MAX_RECIPES then break end
+        local item = craftedItem(call(GetTradeSkillItemLink, i))
+        if item then tinsert(out, item) end
+    end
+    return out, name, name, n
+end
+
+function I.ReadRecipes(c)
+    if not craftOpen then return end
+    local items, key, name, total = learnedRecipes()
+    if not items or total == 0 then return end   -- Liste laedt noch: alten Stand behalten
+    if type(c.recipes) ~= "table" then c.recipes = {} end
+    c.recipes[key] = { name = name, at = ns.now(), items = items }
+end
+
+A.Readers.recipes = I.ReadRecipes
+ns.On("TRADE_SKILL_SHOW", function()
+    craftOpen = true
+    A.Mark("recipes", 1)
+end)
+ns.On("TRADE_SKILL_LIST_UPDATE", function() if craftOpen then A.Mark("recipes", 2) end end)
+ns.On("TRADE_SKILL_CLOSE", function()
+    craftOpen = false
+    A.pending.recipes = nil
+end)
 
 A.Readers.bags = I.ReadBags
 A.Readers.bank = I.ReadBank

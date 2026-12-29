@@ -28,6 +28,8 @@ import wfa_armory as R  # noqa: E402
 import wfa_arsenal as A  # noqa: E402
 import wfa_companion as C  # noqa: E402
 import wfa_expert as X  # noqa: E402
+import wfa_gear as E  # noqa: E402
+import wfa_gear_ui  # noqa: E402
 import wfa_gui as G  # noqa: E402
 import wfa_icons as I  # noqa: E402
 import wfa_insights as N  # noqa: E402
@@ -954,6 +956,7 @@ class ArsenalView(Gtk.Box):
         self.hver = {}           # Charakterschlüssel -> Zähler; veraltete Worker-Ergebnisse werden verworfen
         self.portrait_hint = ""
         self.banks = []          # Kontobanken (meist eine)
+        self.gear = E.Result()   # berechnete Ausrüstung je Charakter (nur aus gemerkten Werten)
         self.looks = {}          # Charakterschlüssel -> Stand aus dem Online-Arsenal
         self.scenes = {}         # Charakterschlüssel -> (Stand, Figur, Landschaft), höchstens drei gemerkt
         self.tips = {}           # (Nummer, Verzauberung, Bonus) -> Tooltip von Wowhead oder None (nicht zu holen)
@@ -1431,6 +1434,7 @@ class ArsenalView(Gtk.Box):
     def build_footer(self):
         """Feste Fußleiste: die Knöpfe sind immer sichtbar, auch bei kleinem Fenster."""
         self.footer = Gtk.Box(spacing=8, no_show_all=True)
+        self.gear_btn = self.button(self.footer, _("Beste Ausrüstung"), self.on_gear)
         self.armory_btn = self.button(self.footer, _("Im Arsenal öffnen"), self.on_armory)
         self.look_btn = Gtk.MenuButton(label=_("Bild und Symbole"), direction=Gtk.ArrowType.UP)
         pop = Gtk.Popover()
@@ -1471,6 +1475,7 @@ class ArsenalView(Gtk.Box):
         """Installieren gehört zum Reiter Addons, Arsenal-Link und Bild zur Charakterseite; sonst gibt es keine Fußleiste."""
         tab = "" if self.account else self.stack.get_visible_child_name()
         self.armory_btn.set_visible(tab == "char" and bool(getattr(self, "url", None)))
+        self.gear_btn.set_visible(tab == "char")
         self.look_btn.set_visible(tab == "char")
         self.portrait_note.set_visible(tab == "char")
         self.clear_btn.set_sensitive(self.cur is not None and self.cur.key in self.portraits)
@@ -1507,7 +1512,7 @@ class ArsenalView(Gtk.Box):
             banks = A.account_banks(db) if db is not None else []
             paths, crests = self.scan_portraits(chars, wtf)
             looks = self.scan_looks(chars, crests)
-            return chars, (paths, crests), banks, looks
+            return chars, (paths, crests), banks, looks, self.gear_plans(chars, banks)
 
         def done(res, err):
             if not self.alive:
@@ -1518,13 +1523,28 @@ class ArsenalView(Gtk.Box):
                 self.fail(err)
             else:
                 self.portraits, self.crests = res[1]
-                self.banks, self.looks = res[2], res[3]
+                self.banks, self.looks, self.gear = res[2], res[3], res[4]
                 for k in list(self.heroes):
                     if self.hero_pix(k) is None:      # Bild hat sich geändert: laufende Worker verwerfen
                         self.hver[k] = self.hver.get(k, 0) + 1
                 self.show(res[0])
                 self.refresh_looks()
         self.work(read, done, _("Lese Spieldaten …"))
+
+    def gear_plans(self, chars, banks):
+        """Ausrüstung für die Tipps: nur aus gemerkten Werten, ohne Netz. Fehler dürfen die Ansicht nicht verhindern."""
+        try:
+            return E.compute(self.mgr, chars, banks, enabled=False)
+        except Exception:  # noqa: BLE001
+            return E.Result()
+
+    def on_gear(self):
+        wfa_gear_ui.open_gear(self.app, self.chars, self.banks, self.cur.key if self.cur else None)
+        if self.alive and self.chars:          # Werte, Spielweise oder Vorrang können sich geändert haben
+            self.gear = self.gear_plans(self.chars, self.banks)
+            self.advice = {c.key: N.advise(c, self.chars, gear=self.gear.plan(c.key)) for c in self.chars}
+            if self.cur is not None and not self.account:
+                self.fill_tips()
 
     def reload_if_changed(self):
         """Lädt neu, wenn seit dem letzten Laden neue Spieldaten da sind (oder noch nie geladen wurde)."""
@@ -1899,7 +1919,7 @@ class ArsenalView(Gtk.Box):
         _reveal(self.main)
         _reveal(self.footer)
         self.settings = A.load_settings(self.mgr)
-        self.advice = {c.key: N.advise(c, chars) for c in chars}
+        self.advice = {c.key: N.advise(c, chars, gear=self.gear.plan(c.key)) for c in chars}
         self.sync_icons_ui()
         for w in self.listbox.get_children():
             self.listbox.remove(w)
@@ -2367,7 +2387,7 @@ class ArsenalView(Gtk.Box):
         self.clear(self.tips_box)
         own = N.todos(self.settings, c.key)
         # Hinweis auf fehlende Addons nur hier: Er braucht die Empfehlungen des gezeigten Charakters.
-        every = N.advise(c, self.chars, self.recs)
+        every = N.advise(c, self.chars, self.recs, self.gear.plan(c.key))
         tips = N.visible_tips(every, self.settings)
         for text in own:
             self.tips_box.pack_start(self.todo_row(c.key, text), False, False, 0)
@@ -2431,7 +2451,10 @@ class ArsenalView(Gtk.Box):
         if self.cur is None or self.cur.key != key:
             self.select(key)
         self.set_filter(None)
-        self.show_tab(tab)
+        if tab == "gear":
+            self.on_gear()
+        else:
+            self.show_tab(tab)
 
     # -- Statistik
     def tile(self, kind, caption, value_markup, sub="", sub_markup=""):

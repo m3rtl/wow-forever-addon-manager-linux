@@ -163,8 +163,26 @@ def _slots(slots) -> str:
     return ", ".join(_(A.SLOT_NAMES[s]) for s in slots)
 
 
-def _gear_tips(c, chars, add):
-    if c.ilvl_max - c.ilvl >= 0.3:
+def _better_tip(plan, add) -> bool:
+    """Tipp aus der berechneten Ausruestung: nennt das Teil und den Grund. False = die Rechnung sagt nichts dazu."""
+    import wfa_gear as G
+    ready = sorted((x for x in plan.changes if x.name and x.source != G.CRAFT), key=lambda x: -x.gain)
+    if not ready:
+        return bool(plan.changes) or not plan.unknown      # ohne unbekannte Teile ist „nichts Besseres“ verlaesslich
+    best = ready[0]
+    text = G.change_text(best, _(A.SLOT_NAMES[best.slot]))
+    reason = G.stats_text(best.diff, plan.profile, 3)
+    if reason:
+        text += f" ({reason})"
+    if len(ready) > 1:
+        text += " " + _("und {n} weitere").format(n=len(ready) - 1)
+    add("better", HIGH, "gear", _("Bessere Ausrüstung liegt schon bereit"), text, "gear")
+    return True
+
+
+def _gear_tips(c, chars, add, plan=None):
+    known = plan is not None and _better_tip(plan, add)
+    if not known and c.ilvl_max - c.ilvl >= 0.3:
         add("better", HIGH, "gear", _("Bessere Ausrüstung liegt schon bereit"),
             _("In den Taschen liegen stärkere Teile: Gegenstandsstufe {a} → {b} ist sofort möglich.").format(
                 a=A._ilvl(c.ilvl), b=A._ilvl(c.ilvl_max)), "bags")
@@ -265,14 +283,15 @@ def _bag_tips(c, chars, add):
                     n=_num(n), what=_(label), name=t.name, prof=p.name), "bags")
 
 
-def advise(c, chars=(), recs=()) -> list:
-    """Tipps fuer einen Charakter, wichtigste zuerst. `chars`: alle Charaktere (fuer Hilfe untereinander)."""
+def advise(c, chars=(), recs=(), gear=None) -> list:
+    """Tipps fuer einen Charakter, wichtigste zuerst. `chars`: alle Charaktere (fuer Hilfe untereinander); `gear`:
+    berechnete Ausruestung dieses Charakters (wfa_gear.CharPlan)."""
     out = []
 
     def add(ident, prio, kind, title, text="", tab=""):
         out.append(Tip(ident, prio, kind, title, text, tab, c.key))
     chars = list(chars) or [c]
-    _gear_tips(c, chars, add)
+    _gear_tips(c, chars, add, gear)
     _prof_tips(c, chars, add)
     _bag_tips(c, chars, add)
     missing = [r for r in recs if not r.installed]

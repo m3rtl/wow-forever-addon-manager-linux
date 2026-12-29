@@ -188,6 +188,12 @@ local function itemLevelAndQuality(link, id)
     return ilvl, quality
 end
 
+-- Der ganze Gegenstandslink ohne Farbe und Name: Zufallswerte, Verzauberung und Edelsteine bleiben darin.
+function A.ItemString(link)
+    local s = type(link) == "string" and link:match("item:[%-%d:]+")
+    if s and #s <= 200 then return s end
+end
+
 -- Verzauberung und Bonusnummern aus einem Gegenstandslink; damit zeigt der Manager die echten Werte
 -- (z. B. „des Tigers“). Aufbau: item:id:enchant:gem1-4:suffix:unique:level:spec:mask:context:numBonus:b1:b2...
 function A.LinkExtras(link)
@@ -225,7 +231,7 @@ local function readGear(c)
                     slot = slot, id = id,
                     name = text(name, 80) or "",
                     ilvl = ilvl, quality = quality,
-                    ench = ench, bonus = bonus,
+                    ench = ench, bonus = bonus, link = A.ItemString(link),
                     icon = number(call(GetInventoryItemTexture, "player", slot)),
                 })
             end
@@ -233,6 +239,47 @@ local function readGear(c)
     end
     c.gear = out
     return missing
+end
+
+-- Werte, wie das Charakterfenster sie zeigt. Der Manager rechnet daraus, was Talente beisteuern (Trefferwertung)
+-- und wie sich die Werte mit anderer Ausruestung aendern. Unbekanntes bleibt weg.
+local function readStats(c)
+    local out = {}
+    local function put(key, v)
+        v = number(v)
+        if v and v >= 0 then out[key] = ns.round(v, 2) end
+    end
+    for i, key in ipairs({ "str", "agi", "sta", "int", "spi" }) do
+        local base, effective = call(UnitStat, "player", i)
+        put(key, effective or base)
+    end
+    local _, armor = call(UnitArmor, "player")
+    put("armor", armor)
+    -- Treffer: aus Talenten/Effekten und aus der Wertung der Ausruestung (CR 6 Nahkampf, 8 Zauber).
+    local function hit(modifier, rating)
+        local a = number(call(modifier))
+        local b = number(call(GetCombatRatingBonus, rating))
+        if a or b then return (a or 0) + (b or 0) end
+    end
+    put("hit", hit(GetHitModifier, 6))
+    put("sphit", hit(GetSpellHitModifier, 8))
+    if next(out) then c.base = out end
+end
+
+-- Punkte je Talentbaum; daraus folgt die Spielweise.
+local function readTalents(c)
+    if not (GetNumTalentTabs and GetNumTalents and GetTalentInfo) then return end
+    local tabs = number(call(GetNumTalentTabs)) or 0
+    local out, total = {}, 0
+    for tab = 1, math.min(tabs, 3) do
+        local sum = 0
+        for i = 1, math.min(number(call(GetNumTalents, tab)) or 0, 60) do
+            local _, _, _, _, rank = call(GetTalentInfo, tab, i)
+            sum = sum + (number(rank) or 0)
+        end
+        out[tab], total = sum, total + sum
+    end
+    if total > 0 then c.talents = out end
 end
 
 ----------------------------------------------------------------------
@@ -273,6 +320,8 @@ local function collect(group)
     if all or group == "gear" then
         readBasic(c) -- Gegenstandsstufe haengt an der Ausruestung
         local missing = readGear(c)
+        readStats(c)
+        readTalents(c)
         -- Daten kommen direkt nach dem Login manchmal erst spaeter: hoechstens zweimal nachfassen.
         if missing and gearRetries < 2 then
             gearRetries = gearRetries + 1
@@ -320,6 +369,8 @@ ns.On("PLAYER_ENTERING_WORLD", function(_, isInitial, isReload)
 end)
 ns.On("SKILL_LINES_CHANGED", function() A.Mark("prof") end)
 ns.On("PLAYER_EQUIPMENT_CHANGED", function() A.Mark("gear") end)
+ns.On("CHARACTER_POINTS_CHANGED", function() A.Mark("gear") end)
+ns.On("PLAYER_TALENT_UPDATE", function() A.Mark("gear") end)
 ns.On("PLAYER_AVG_ITEM_LEVEL_UPDATE", function() A.Mark("gear") end)
 ns.On("PLAYER_GUILD_UPDATE", function() A.Mark("guild") end)
 ns.On("PLAYER_LEVEL_UP", function() A.Mark("basic") end)
