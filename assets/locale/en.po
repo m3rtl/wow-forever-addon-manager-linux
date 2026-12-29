@@ -8446,3 +8446,45 @@ msgstr[1] "{n} places fixed."
 #: wfa_patchscan
 msgid "{name} benutzt Blizzard selbst nicht mehr – möglicherweise fällt die Funktion weg."
 msgstr "Blizzard itself no longer uses {name} – the function may be going away."
+
+msgid "nutzt Entferntes"
+msgstr "uses removed things"
+
+msgid "nach dem Patch testen"
+msgstr "test after the patch"
+
+msgid "teilweise nicht prüfbar"
+msgstr "partly not checkable"
+
+msgid "nichts gefunden"
+msgstr "nothing found"
+
+msgid "Vorwarnung, keine Garantie. Nichts gefunden heißt nicht, dass das Addon läuft; ein Treffer heißt nicht, dass es ausfällt."
+msgstr "Early warning, not a guarantee. Nothing found does not mean the addon works; a hit does not mean it fails."
+
+msgid "{name} ist nach dem Patch nicht mehr vollständig vorhanden, Blizzards Code nennt den Namen aber noch."
+msgstr "{name} is no longer fully there after the patch, but Blizzard's code still mentions the name."
+
+msgid "Noch kein neuer Patch zum Vergleichen (Stand {version})."
+msgstr "No new patch to compare yet (version {version})."
+
+msgid "Absicherung: Die Fehlermeldung wird verhindert, die Funktion entfällt."
+msgstr "Safeguard: the error message is prevented, the feature is lost."
+
+msgid "Diese Datei wird nicht verändert: {file}"
+msgstr "This file will not be changed: {file}"
+
+msgid "Für {folder} ist schon eine Reparatur eingespielt. Nimm sie zuerst zurück."
+msgstr "A fix is already applied to {folder}. Undo it first."
+
+msgid "Die Sicherung ist unvollständig. Nichts wurde geändert."
+msgstr "The backup is incomplete. Nothing was changed."
+
+msgid "Die Datei ließ sich nicht wiederherstellen: {file}"
+msgstr "The file could not be restored: {file}"
+
+msgid "Nicht vollständig zurückgenommen. Seit der Reparatur geändert und unverändert gelassen: {files}"
+msgstr "Not fully undone. Changed since the fix and left as is: {files}"
+
+msgid "Repariert. Eine weitere Reparatur geht erst nach dem Zurücknehmen."
+msgstr "Fixed. Another fix is possible only after undoing."

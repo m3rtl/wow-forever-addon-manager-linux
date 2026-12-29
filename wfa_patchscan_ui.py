@@ -9,7 +9,7 @@ from gi.repository import GLib, Gtk, Pango  # noqa: E402
 import wfa_gui as G  # noqa: E402
 import wfa_patchfix  # noqa: E402
 import wfa_patchscan as ps  # noqa: E402
-from wfa_expert import _Base, _scroller  # noqa: E402
+from wfa_expert import _Base, _scroller, wow_guard  # noqa: E402
 from wfa_i18n import _, ngettext  # noqa: E402
 
 _ICON = {ps.BROKEN: "✗", ps.RISK: "!", ps.UNKNOWN: "?", ps.FINE: "✓", ps.NOTE: "i"}
@@ -79,7 +79,7 @@ class PatchScanDialog(_Base):
         self.results, self.fixes, self.applied = results, fixes, applied
         self.head.set_text(ps.headline(refs))
         counts = ps.summary(results)
-        self.sub.set_text(ngettext("1 Addon-Ordner geprüft: ", "{n} Addon-Ordner geprüft: ", len(results))
+        self.sub.set_text("" if not results else ngettext("1 Addon-Ordner geprüft: ", "{n} Addon-Ordner geprüft: ", len(results))
                           .format(n=len(results))
                           + " · ".join(f"{n} {ps.verdict_label(v)}" for v, n in counts.items()))
         self.store.clear()
@@ -109,12 +109,15 @@ class PatchScanDialog(_Base):
     def on_select(self):
         folder, where, text = self.selected()
         fixes = self.fixes.get(folder) if folder else None
-        self.fix_btn.set_sensitive(bool(fixes))
+        done = folder in getattr(self, "applied", {})
+        self.fix_btn.set_sensitive(bool(fixes) and not done)
         self.undo_btn.set_sensitive(bool(folder) and folder in getattr(self, "applied", {}))
         if not folder:
             self.detail.set_text("")
         elif where != folder:
             self.detail.set_text(f"{where}\n{text}")
+        elif done:
+            self.detail.set_text(_("Repariert. Eine weitere Reparatur geht erst nach dem Zurücknehmen."))
         elif fixes:
             self.detail.set_text(_("Für dieses Addon liegt eine Reparatur bereit."))
         elif self.results[folder].verdict in (ps.BROKEN, ps.RISK):
@@ -134,11 +137,12 @@ class PatchScanDialog(_Base):
         except OSError as e:
             self.fail(e)
             return
-        d = preview_dialog(self.d, folder, text)
+        d = preview_dialog(self.d, folder, text, any(f.guard for f in fixes))
         while True:
             answer = d.run()
             if answer == Gtk.ResponseType.APPLY:
-                self.finish(wfa_patchfix.apply(self.mgr, fixes))
+                if wow_guard(d, self.mgr):
+                    self.finish(wfa_patchfix.apply(self.mgr, fixes, wow_ok=True))
             elif answer == Gtk.ResponseType.ACCEPT:
                 self.export(d, folder, fixes)
                 continue
@@ -160,18 +164,17 @@ class PatchScanDialog(_Base):
 
     def on_undo(self):
         folder = self.selected()[0]
-        if folder:
-            self.finish(wfa_patchfix.undo(self.mgr, folder))
+        if folder and wow_guard(self.d, self.mgr):
+            self.finish(wfa_patchfix.undo(self.mgr, folder, wow_ok=True))
 
     def finish(self, res):
         self.app.log(res.message)
         if not res.ok:
             G.message(self.d, _("Das hat nicht geklappt"), res.message, Gtk.MessageType.ERROR)
-            return
         self.load()
 
 
-def preview_dialog(parent, folder, text):
+def preview_dialog(parent, folder, text, guard=False):
     d = G.make_dialog(_("Reparatur für {folder}").format(folder=folder), parent, 760, 500)
     d.add_button(_("Abbrechen"), Gtk.ResponseType.CANCEL)
     d.add_button(_("Als Datei speichern …"), Gtk.ResponseType.ACCEPT)
@@ -181,6 +184,10 @@ def preview_dialog(parent, folder, text):
                      label=_("Rot fällt weg, Grün kommt dazu. Vorher wird gesichert. Das nächste Update des Addons "
                              "ersetzt die Reparatur."))
     box.pack_start(note, False, False, 6)
+    if guard:
+        warn = Gtk.Label(xalign=0, wrap=True, max_width_chars=80, label=_(wfa_patchfix.GUARD_NOTE))
+        warn.get_style_context().add_class("heading")
+        box.pack_start(warn, False, False, 0)
     view = Gtk.TextView(editable=False, monospace=True, cursor_visible=False)
     buf = view.get_buffer()
     tags = {"-": buf.create_tag("weg", foreground="#c01c28"), "+": buf.create_tag("neu", foreground="#26803a")}

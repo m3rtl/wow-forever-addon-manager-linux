@@ -1,4 +1,9 @@
 """Patch-Vorhersage: API-Vergleich, Lua-Analyse, Reparatur. Kleine eigene Beispiele, offline."""
+import hashlib
+import io
+import os
+import tarfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -44,6 +49,30 @@ DIFF = diff({"C_Old.Gone": {"k": "removed"}, "OldGlobal": {"k": "removed", "new"
              "C_Nav": {"k": "removed"}, "C_Q.Dist": {"k": "restricted", "flags": ["RequiresX"]},
              "C_Chat.Send": {"k": "signature", "need": 3}, "GoneFrame": {"k": "frame"}},
             events=["OLD_EVENT"], templates=["OldTemplate"])
+
+
+MIT = """MIT License
+
+Copyright (c) 2024 Example
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+"""
 
 
 def states(code, d=DIFF, rel="A/a.lua"):
@@ -98,6 +127,43 @@ class AnalyzeTest(unittest.TestCase):
         self.assertEqual(worst('C_Chat.Send("a", "b")'), ps.RISK)
         self.assertEqual(worst('C_Chat.Send("a", "b", "PARTY")'), ps.FINE)
 
+    def test_locked_and_still_mentioned_names_are_only_to_be_tested(self):
+        d = diff({"Lk": {"k": "locked"}, "Old": {"k": "removed", "seen": True}})
+        for code in ("Lk()", "Old()"):
+            self.assertEqual(ps.judge(ps.analyze({"A/a.lua": code}, d)), ps.RISK, code)
+
+    def test_changed_value_kind_is_only_a_hint(self):
+        d = diff({"C_A.F": {"k": "signature", "types": [[0, "string"]]}})
+        self.assertEqual(states('C_A.F("x")', d), [(ps.NOTE, "C_A.F", 1)])
+        self.assertEqual(states("C_A.F(value)", d), [])
+
+    def test_own_definition_for_other_game_versions_does_not_count(self):
+        for code in ("if isClassic then OldGlobal = function() end end\nOldGlobal()",
+                     "if WOW_PROJECT_ID == 2 then function OldGlobal() end end\nOldGlobal()",
+                     "local t = {\n OldGlobal = 1,\n}\nOldGlobal()"):
+            self.assertNotEqual(worst(code), ps.FINE, code)
+        for code in ("function OldGlobal() end\nOldGlobal()",
+                     "if isRetail then OldGlobal = C_New.Global end\nOldGlobal()"):
+            self.assertEqual(worst(code), ps.FINE, code)
+
+    def test_broken_files_stay_fast(self):
+        for text in ("--[[" * 200_000, "a, " * 270_000 + "OldGlobal()", "OldGlobal " + "a, " * 270_000,
+                     "if x then " * 80_000 + "OldGlobal()", "OldGlobal(" * 80_000, "\n" * 800_000 + "OldGlobal()",
+                     "x = " + " " * 800_000 + "OldGlobal", "local " + "a," * 400_000 + "b = OldGlobal"):
+            start = time.time()
+            ps.analyze({"A/a.lua": text}, DIFF)
+            api.strip_comments(text)
+            api.lua_defs(text)
+            self.assertLess(time.time() - start, 2, text[:20])
+        start = time.time()
+        ps.analyze({"A/a.xml": "<!--" * 200_000 + "OldTemplate"}, DIFF)
+        self.assertLess(time.time() - start, 2)
+
+    def test_words(self):
+        self.assertEqual([ps._(ps.LABELS[v]) for v in (ps.BROKEN, ps.RISK, ps.UNKNOWN, ps.FINE)],
+                         ["nutzt Entferntes", "nach dem Patch testen", "teilweise nicht prüfbar", "nichts gefunden"])
+        self.assertIn("keine Garantie", ps.DISCLAIMER)
+
     def test_events_and_templates(self):
         self.assertEqual(worst('f:RegisterEvent("OLD_EVENT")'), ps.BROKEN)
         self.assertEqual(worst('local list = { "OLD_EVENT" }'), ps.RISK)
@@ -151,19 +217,75 @@ class ApiTest(unittest.TestCase):
                D + "b.lua": doc("C_B", func("GetThing")),
                lib + "a.lua": "local x = C_B.GetThing(1)\n", lib + "a.xml": "<Ui/>",
                lib + "b.lua": "function Both()\nend\n"}
-        src = FakeSource(old, new)
-        d = api.build_diff(src, "old", "new")
+        d = api.build_diff(FakeSource(old, new), "old", "new")
         names = d["names"]
+        # "Both" steht in einer unveraenderten Datei derselben Bibliothek noch da
         self.assertEqual({n: e["k"] for n, e in names.items()},
                          {"C_A.Gone": "removed", "C_A.Locked": "locked", "C_A.Limited": "restricted",
-                          "Helper": "removed", "Both": "removed", "OldFrame": "frame", "GetThing": "vanished"})
+                          "Helper": "removed", "OldFrame": "frame", "GetThing": "vanished"})
         self.assertEqual(names["GetThing"]["new"], "C_B.GetThing")
         self.assertIn("OLD_EVENT", d["events"])
         self.assertIn("Tmpl", d["templates"])
-        # steht in einer unveraenderten Datei derselben Bibliothek noch da
-        self.assertTrue(api.verify(src, d, "new", {"Both", "Helper"}))
-        self.assertNotIn("Both", d["names"])
-        self.assertIn("Helper", d["names"])
+
+    def test_unchanged_doc_files_count_and_mentions_prevent_certainty(self):
+        lib = "Interface/AddOns/Blizzard_Lib/a.lua"
+        same = doc("C_U", func("Get"))
+        src = FakeSource({D + "a.lua": doc("C_U", func("Get") + func("Cine")), D + "b.lua": same,
+                          D + "c.lua": doc("C_Q", func("Used"))},
+                         {D + "a.lua": doc("C_U", func("Other")), D + "b.lua": same, D + "c.lua": doc("C_Q", ""),
+                          lib: "local x = C_Q.Used(1)\n"})
+        names = api.build_diff(src, "old", "new")["names"]
+        self.assertNotIn("C_U.Get", names)
+        self.assertNotIn("seen", names["C_U.Cine"])
+        self.assertTrue(names["C_Q.Used"]["seen"])
+
+    def test_pure_type_rename_is_no_break(self):
+        arg = 'Arguments = {{ {{ Name = "a", Type = "{}", Nilable = false }} }},'
+        src = FakeSource({D + "a.lua": doc("C_A", func("F", arg.format("cstring")))},
+                         {D + "a.lua": doc("C_A", func("F", arg.format("ChatType")))})
+        self.assertEqual(api.build_diff(src, "old", "new")["names"], {})
+
+    def test_replacement_must_exist_today_and_after_the_patch(self):
+        lib = "Interface/AddOns/Blizzard_Deprecated/"
+        fallback = {lib + "Blizzard_Deprecated.toc": "d.lua\n", lib + "d.lua": "OldName = C_X.NewName\n"}
+        old = {D + "a.lua": doc("C_X", func("Other")), "Interface/AddOns/Blizzard_X/a.lua": "function OldName() end\n"}
+        new = {D + "a.lua": doc("C_X", func("Other") + func("NewName")), **fallback}
+        d = api.build_diff(FakeSource(old, new), "old", "new")
+        self.assertNotIn("exact", d["names"]["OldName"])
+        d = api.build_diff(FakeSource(old, new), "old", "new", upcoming=False)
+        self.assertTrue(d["names"]["OldName"]["exact"])
+
+    def test_no_previous_patch_is_said(self):
+        live = [((1, 60, 1), "1.60.1", "b")]
+        r = api.pick_refs(live, [])
+        self.assertEqual(r["old"], r["new"])
+        self.assertIn("Noch kein neuer Patch", ps.headline(r))
+        with mock.patch.object(api, "refs", return_value=r):
+            self.assertEqual(api.load("/nonexistent"), (r, None))
+
+    def test_many_files_come_as_one_archive_and_old_states_are_removed(self):
+        files = {f"Interface/AddOns/Blizzard_X/{i}.lua": f"x = {i}\n".encode() for i in range(api.ARCHIVE_FROM + 1)}
+        tree = {p: hashlib.sha1(b"blob %d\0" % len(b) + b).hexdigest() for p, b in files.items()}
+
+        def download(url, dest, **_kw):
+            with tarfile.open(dest, "w:gz") as tar:
+                for p, b in files.items():
+                    info = tarfile.TarInfo("repo-ref/" + p)
+                    info.size = len(b)
+                    tar.addfile(info, io.BytesIO(b))
+
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(api.wfa_http, "download_file", download):
+            src = api.GitHubSource(tmp)
+            src._trees["r"] = tree
+            src.prefetch("r", list(files))
+            self.assertEqual(src.read("r", "Interface/AddOns/Blizzard_X/3.lua"), "x = 3\n")
+            self.assertEqual(list(Path(tmp).iterdir()), [])
+            keep = Path(tmp) / "diff-new.json"
+            for p in (keep, Path(tmp) / "diff-old.json", Path(tmp) / "tree-x.json"):
+                p.write_text("{}")
+            api._cleanup(Path(tmp), keep)
+            self.assertEqual(list(Path(tmp).iterdir()), [keep])
 
     def test_function_can_leave_the_namespace_of_its_file(self):
         src = FakeSource({D + "a.lua": doc("", func("InCombat"))},
@@ -204,7 +326,7 @@ class FixTest(OfflineCase):
         self.assertIsNone(fx.license_of(self.dir))
 
     def test_preview_apply_undo(self):
-        write(self.dir / "LICENSE", "MIT License\n\nPermission is hereby granted, free of charge, ...")
+        write(self.dir / "LICENSE", MIT)
         before = self.lua.read_bytes()
         fixes = self.plan()
         self.assertEqual([(f.line, f.new) for f in fixes],
@@ -226,8 +348,92 @@ class FixTest(OfflineCase):
         self.assertEqual(self.lua.read_bytes(), before)
         self.assertEqual(fx.applied(self.mgr), {})
 
+    def test_license_positive_list(self):
+        lic, toc = self.dir / "LICENSE", self.dir / "A.toc"
+        head = toc.read_text()
+        for text in ("Nutzung nur mit Erlaubnis des Autors.", "This is NOT public domain. Do not modify.",
+                     "You may not modify this work. Not released under the GPL.", "CC BY-NC-ND 4.0",
+                     "Copyright Bob. All rights reserved. Bundled LibStub is public domain.",
+                     MIT + "\nDo not reupload.", MIT.replace("Copyright (c) 2024 Example", "Copyright 2024 X, no edits")):
+            write(lic, text)
+            self.assertIsNone(fx.license_of(self.dir), text[-40:])
+        lic.unlink()
+        write(self.dir / "LICENSE-LibDeflate.txt", "zlib License")
+        self.assertIsNone(fx.license_of(self.dir))
+        for value, want in (("MIT", "MIT"), ("GPL-3.0-or-later", "GPL"), ("MIT, but do not modify", None),
+                            ("Darf nur mit Zustimmung", None)):
+            write(toc, head + f"## X-License: {value}\n")
+            self.assertEqual(fx.license_of(self.dir), want, value)
+
+    @unittest.skipUnless(Path("/usr/share/common-licenses/GPL-3").is_file(), "Lizenztexte fehlen")
+    def test_whole_gpl_text(self):
+        text = Path("/usr/share/common-licenses/GPL-3").read_text("utf-8")
+        write(self.dir / "LICENSE", text)
+        self.assertEqual(fx.license_of(self.dir), "GPL")
+        write(self.dir / "LICENSE", "Do not modify.\n" + text)
+        self.assertIsNone(fx.license_of(self.dir))
+
+    def test_only_own_regular_files(self):
+        write(self.dir / "LICENSE", MIT)
+        other = make_addon(self.addons, "Other", files={"o.lua": "OldGlobal()"})
+        outside = self.tmp / "dev"
+        write(outside / "l.lua", "OldGlobal()")
+        write(self.dir / "libs" / "x.lua", "OldGlobal()")
+        (self.dir / "Sub").symlink_to(outside, target_is_directory=True)
+        (self.dir / "link.lua").symlink_to(outside / "l.lua")
+        for rel in ("Other/o.lua", "A/../Other/o.lua", str(other / "o.lua"), "A/Sub/l.lua", "A/link.lua",
+                    "A/libs/x.lua", "A"):
+            self.assertIsNone(fx.safe_file(self.addons, "A", rel), rel)
+            self.assertFalse(fx.apply(self.mgr, [fx.Fix("A", rel, 1, "OldGlobal()", "x()", "OldGlobal")]).ok)
+        self.assertEqual((outside / "l.lua").read_text(), "OldGlobal()")
+        write(self.dir / "A.toc", "## Interface: 16001\n..\\Other\\o.lua\nSub\\l.lua\n")
+        self.assertEqual(self.plan(), [])
+
+    def test_backup_must_contain_the_file(self):
+        write(self.dir / "LICENSE", MIT)
+        fixes, before = self.plan(), self.lua.read_bytes()
+        with mock.patch.object(fx.shutil, "copytree", lambda _a, b, **_k: write(b / "A.lua", "leer")):
+            self.assertFalse(fx.apply(self.mgr, fixes).ok)
+        self.assertEqual(self.lua.read_bytes(), before)
+
+    def test_second_repair_only_after_undo_and_partial_undo_is_no_success(self):
+        write(self.dir / "LICENSE", MIT)
+        second = self.dir / "B.lua"
+        write(second, "OldGlobal()\n")
+        write(self.dir / "A.toc", "## Interface: 16001\nA.lua\nB.lua\n")
+        fixes, before = self.plan(), self.lua.read_bytes()
+        a = [f for f in fixes if f.file == "A/A.lua"]
+        self.assertTrue(fx.apply(self.mgr, a).ok)
+        self.assertFalse(fx.apply(self.mgr, [f for f in fixes if f.file == "A/B.lua"]).ok)
+        self.assertTrue(fx.undo(self.mgr, "A").ok)
+        self.assertEqual(self.lua.read_bytes(), before)
+        self.assertTrue(fx.apply(self.mgr, fixes).ok)
+        write(second, "-- von Hand\n")
+        res = fx.undo(self.mgr, "A")
+        self.assertFalse(res.ok)
+        self.assertIn("A/B.lua", res.message)
+        self.assertEqual(self.lua.read_bytes(), before)
+
+    def test_nothing_while_wow_runs(self):
+        write(self.dir / "LICENSE", MIT)
+        fixes, before = self.plan(), self.lua.read_bytes()
+        for state in (True, None):
+            with mock.patch.object(self.mgr, "wow_running", return_value=state):
+                self.assertFalse(fx.apply(self.mgr, fixes).ok)
+        self.assertEqual(self.lua.read_bytes(), before)
+        self.assertTrue(fx.apply(self.mgr, fixes).ok)
+        with mock.patch.object(self.mgr, "wow_running", return_value=True):
+            self.assertFalse(fx.undo(self.mgr, "A").ok)
+
+    def test_locked_gets_no_repair_and_guard_is_named(self):
+        write(self.dir / "LICENSE", MIT)
+        d = diff({"C_Old.Gone": {"k": "locked"}})
+        self.assertEqual(fx.plan(self.addons, ps.scan_addon(self.dir, d)), [])
+        res = fx.apply(self.mgr, self.plan())
+        self.assertIn("die Funktion entfällt", res.message)
+
     def test_update_replaces_repair_and_stale_preview_is_refused(self):
-        write(self.dir / "LICENSE", "GNU GENERAL PUBLIC LICENSE Version 3")
+        write(self.dir / "LICENSE", MIT)
         fixes = self.plan()
         self.assertTrue(fx.apply(self.mgr, fixes).ok)
         write(self.lua, "-- neue Version\n")
@@ -237,6 +443,24 @@ class FixTest(OfflineCase):
         self.assertEqual(self.lua.read_text(), "-- neue Version\n")
 
 
+class LuaTest(unittest.TestCase):
+    def test_repaired_lines_compile_with_lua51(self):
+        try:
+            import lupa.lua51 as lua
+        except ImportError:
+            if os.environ.get("WFA_REQUIRE_LUA"):
+                raise
+            self.skipTest("lupa fehlt")
+        load = lua.LuaRuntime().eval("function(s) return loadstring(s) ~= nil end")
+        info = {"k": "removed"}
+        for line, name, use, entry in (
+                ("  Old.Gone(a, b);", "Old.Gone", "call", info), ("OldGlobal()", "OldGlobal", "call", info),
+                ('f:RegisterEvent("OLD_EVENT")', "OLD_EVENT", "event", {"k": "event"}),
+                ("local x = OldName(1)", "OldName", "call", {"k": "deprecated", "new": "C_X.New", "exact": True})):
+            new = fx.fix_line(line, ps.Finding(ps.BROKEN, name, "A/a.lua", 1, use, info=entry))
+            self.assertTrue(new and load(new), line)
+
+
 class SyntaxTest(unittest.TestCase):
     def test_valid_and_broken(self):
         good = ('local a, b = 1, {x = 1, [2] = "y"; 3}\nfunction t.a:b(...) return ... end\n'
@@ -244,6 +468,11 @@ class SyntaxTest(unittest.TestCase):
                 'if a then elseif b then else end\nf"x" f{1} (f)() a.b[1]:c().d = "x" .. 2\n')
         self.assertIsNone(fx.syntax_error(good))
         for bad in ("if a then", "a b", "x = ", "f(", "end", "local = 1", "a.b", "if x then OldGlobal( end"):
+            self.assertIsNotNone(fx.syntax_error(bad), bad)
+        # von Lua 5.1 abgelehnt
+        for bad in (";x()", "x();;", "do ; end", "f\n(g)()", "break", "while x do break x() end", "for i do end",
+                    "for i = 1 do end", "function a:b.c() end", 'x = "abc', "x = [[abc", "--[[ abc", "x = 3a",
+                    "function f() return ... end"):
             self.assertIsNotNone(fx.syntax_error(bad), bad)
 
 

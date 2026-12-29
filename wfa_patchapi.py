@@ -1,10 +1,13 @@
 """API-Stand aus Blizzards Oberflaechen-Code (Gethe/wow-ui-source): was sich zwischen zwei Spielstaenden fuer Addons
-aendert. GUI-frei. Geladen werden nur die Dateien, die sich unterscheiden, nie das ganze Repo."""
+aendert. GUI-frei. Vom neuen Stand wird alles gelesen: "weg" gilt nur, wenn ein Name nirgends mehr vorkommt."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
+import shutil
+import tarfile
 import tempfile
 import time
 import urllib.parse
@@ -19,9 +22,11 @@ REPO = "Gethe/wow-ui-source"
 LIVE, PTR = "forever", "forever_ptr"
 ROOT = "Interface/AddOns/"
 DOCS = ROOT + "Blizzard_APIDocumentationGenerated/"
-FORMAT = 4                  # erhoehen, wenn sich der Inhalt des Zwischenspeichers aendert
+FORMAT = 5                  # erhoehen, wenn sich der Inhalt des Zwischenspeichers aendert
 REFS_AGE = 6 * 3600         # so lange gelten die Zweigstaende ohne neue Abfrage
 PARALLEL = 8
+ARCHIVE_FROM = 40           # ab so vielen Dateien ist ein Archiv kleiner und schneller als Einzelabrufe
+ARCHIVE_LIMIT = 128 << 20
 # Forever ist der Spieltyp "camelot" aus der Familie "mainline"
 GAME_TYPES = frozenset({"camelot", "mainline"})
 
@@ -68,11 +73,14 @@ def tokenize(text):
     return out
 
 
-_COMMENTS = re.compile(r"--\[(=*)\[.*?\]\1\]|--[^\n]*", re.S)
+# Zeichenketten mitlesen, damit "--" darin keinen Kommentar beginnt; jeder Treffer verbraucht seinen Text, auch
+# ohne Ende, sonst waechst die Laufzeit bei kaputten Dateien quadratisch
+_COMMENTS = re.compile(r"""("(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?|\[(=*)\[.*?(?:\]\2\]|\Z))"""
+                       r"""|--\[(=*)\[.*?(?:\]\3\]|\Z)|--[^\n]*""", re.S)
 
 
 def strip_comments(text):
-    return _COMMENTS.sub("", text)
+    return _COMMENTS.sub(lambda m: m.group(1) or "", text)
 
 
 # ---------------------------------------------------------------- Dokumentationsdateien (Lua-Tabellen)
@@ -167,26 +175,27 @@ def doc_entries(docs):
 # ---------------------------------------------------------------- Definitionen im Blizzard-Code
 
 _DEF_FUNC = re.compile(r"^function\s+([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\s*\(", re.M)
-_DEF_SET = re.compile(r"^(?:_G\.)?([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?)[ \t]*=(?!=)[ \t]*(.*?)[ \t]*;?[ \t]*$", re.M)
+_DEF_SET = re.compile(r"^(?:_G\.)?([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?)[ \t]*=(?!=)(.*)$", re.M)
 _DEF_FUNC_IN = re.compile(r"^[ \t]*function\s+([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\s*\(", re.M)
-_DEF_SET_IN = re.compile(r"^[ \t]*(?:_G\.)?([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?)[ \t]*=(?!=)[ \t]*(.*?)[ \t]*;?[ \t]*$", re.M)
-_XML_COMMENT = re.compile(r"<!--.*?-->", re.S)
+_DEF_SET_IN = re.compile(r"^[ \t]*(?:_G\.)?([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?)[ \t]*=(?!=)(.*)$", re.M)
+_XML_COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.S)
 _XML_NAMED = re.compile(r'<(\w+)\b([^<>]*?\bname="([A-Za-z_]\w*)"[^<>]*)>')
 _NOT_FRAMES = frozenset("Texture FontString Font Animation AnimationGroup Binding Attribute KeyValue".split())
 _PLAIN = re.compile(r"^[A-Za-z_]\w*\.[A-Za-z_]\w*$")
 _CALL_BARE = re.compile(r"(?<![\w.:])(C_\w+\.\w+|[A-Z]\w{2,})[ \t]*\(")
-_WORD_BARE = re.compile(r"(?<![\w.:])(?:C_\w+\.\w+|[A-Z]\w{2,})")
+# jede Nennung eines globalen Namens, auch in Zeichenketten
+_REF = re.compile(r"(?<![\w.:])(?:_G\.)?([A-Za-z_]\w*(?:\.[A-Za-z_]\w*){0,2})")
 
 
 def lua_defs(text, indented=False):
     """-> {Name: Zuweisungstext ('' bei function)} der globalen Definitionen. indented: auch eingerueckte Zeilen
     (Ersatzdateien von Blizzard definieren in do-Bloecken)."""
     out = {}
-    local = set(re.findall(r"^\s*local\s+(?:function\s+)?([A-Za-z_]\w*)", text, re.M))
+    local = set(re.findall(r"^[ \t]*local\s+(?:function\s+)?([A-Za-z_]\w*)", text, re.M))
     for m in (_DEF_FUNC_IN if indented else _DEF_FUNC).finditer(text):
         out[m.group(1)] = ""
     for m in (_DEF_SET_IN if indented else _DEF_SET).finditer(text):
-        out[m.group(1)] = m.group(2)
+        out[m.group(1)] = m.group(2).strip(" \t\r;")
     return {k: v for k, v in out.items() if k.split(".")[0] not in local and k not in ("self", "_")}
 
 
@@ -242,20 +251,46 @@ def _fallbacks(src, ref, tree, game_types):
     return out
 
 
-def build_diff(src, old_ref, new_ref, game_types=GAME_TYPES, progress=None):
-    """Vergleicht zwei Staende. src liefert tree(ref) -> {Pfad: Blob-ID} und read(ref, Pfad) -> Text."""
+_PRIMITIVE = {"number": "number", "cstring": "string", "string": "string", "stringView": "string", "bool": "bool"}
+
+
+def _prefetch(src, ref, paths):
+    fetch = getattr(src, "prefetch", None)
+    if fetch:
+        fetch(ref, paths)
+
+
+class _OldSource:
+    """Alter Stand: unveraenderte Dateien kommen aus dem schon geladenen neuen."""
+    parallel = 1
+
+    def __init__(self, src, old_tree, new_tree, new):
+        self.src, self.old, self.same, self.new = src, old_tree, new_tree, new
+
+    def read(self, ref, path):
+        if path in self.new and self.old.get(path) == self.same.get(path):
+            return self.new[path]
+        return self.src.read(ref, path)
+
+
+def build_diff(src, old_ref, new_ref, game_types=GAME_TYPES, progress=None, upcoming=True):
+    """Vergleicht zwei Staende. src liefert tree(ref) -> {Pfad: Blob-ID} und read(ref, Pfad) -> Text.
+    upcoming: der neue Stand laeuft noch nicht, heute gilt der alte."""
     old_tree, new_tree = src.tree(old_ref), src.tree(new_ref)
     changed = [p for p in set(old_tree) | set(new_tree) if _is_code(p) and old_tree.get(p) != new_tree.get(p)]
     if progress:
         progress(len(changed))
+    everything = [p for p in new_tree if p.startswith(ROOT) and p.lower().endswith((".lua", ".xml", ".toc"))]
+    _prefetch(src, new_ref, everything)
+    new = _read_all(src, new_ref, (p for p in everything if _is_code(p)))
+    _prefetch(src, old_ref, [p for p in changed if p in old_tree])
     old = _read_all(src, old_ref, (p for p in changed if p in old_tree))
-    new = _read_all(src, new_ref, (p for p in changed if p in new_tree))
 
-    def entries(files):
-        return doc_entries([parse_doc(t) for p, t in files.items() if p.startswith(DOCS)])
-
-    of, oe, on = entries(old)
-    nf, ne, nn = entries(new)
+    new_docs = {p: parse_doc(t) for p, t in new.items() if p.startswith(DOCS)}
+    old_docs = [parse_doc(t) for p, t in old.items() if p.startswith(DOCS)]
+    old_docs += [d for p, d in new_docs.items() if old_tree.get(p) == new_tree.get(p)]
+    of, oe, on = doc_entries(old_docs)
+    nf, ne, nn = doc_entries(list(new_docs.values()))
 
     def code(files):
         defs, frames, templates, called, words = {}, {}, {}, {}, set()
@@ -267,19 +302,25 @@ def build_diff(src, old_ref, new_ref, game_types=GAME_TYPES, progress=None):
                 fr, tp = xml_defs(t)
                 frames.update({n: folder for n in fr})
                 templates.update({n: folder for n in tp})
-                continue
-            t = strip_comments(t)
-            for n in lua_defs(t, indented="deprecat" in p.lower()):
-                defs[n] = folder
-            for n in _CALL_BARE.findall(t):
-                called.setdefault(n, folder)
-            words.update(_WORD_BARE.findall(t))
+                t = _XML_COMMENT.sub("", t)
+            else:
+                t = strip_comments(t)
+                for n in lua_defs(t, indented="deprecat" in p.lower()):
+                    defs[n] = folder
+                for n in _CALL_BARE.findall(t):
+                    called.setdefault(n, folder)
+            for n in _REF.findall(t):
+                if n not in words:
+                    parts = n.split(".")
+                    words.update(".".join(parts[:k]) for k in range(1, len(parts) + 1))
         return defs, frames, templates, called, words
 
     od, ofr, otp, ocall, _ow = code(old)
     nd, nfr, ntp, _nc, nwords = code(new)
-    fallbacks = _fallbacks(src, new_ref, new_tree, game_types)
-    old_fallbacks = _fallbacks(src, old_ref, old_tree, game_types)
+    fallbacks = _fallbacks(src, new_ref, new_tree, game_types) if not new else \
+        _fallbacks(_OldSource(src, new_tree, new_tree, new), new_ref, new_tree, game_types)
+    old_fallbacks = _fallbacks(_OldSource(src, old_tree, new_tree, new), old_ref, old_tree, game_types)
+    today = of if upcoming else nf
     names, events, templates = {}, {}, {}
 
     new_by_short = {}
@@ -299,8 +340,9 @@ def build_diff(src, old_ref, new_ref, game_types=GAME_TYPES, progress=None):
         t = target(name)
         if t and t != name:
             e["new"] = t
-            if fallbacks.get(name) == t:
-                e["exact"] = True     # Blizzard setzt den alten Namen selbst gleich dem neuen
+            # Blizzard setzt den alten Namen selbst gleich dem neuen, und den neuen gibt es heute wie nach dem Patch
+            if fallbacks.get(name) == t and t in nf and t in today and today[t]["open"]:
+                e["exact"] = True
         if name in fallbacks:
             e["k"] = "deprecated"
         if folder:
@@ -323,7 +365,9 @@ def build_diff(src, old_ref, new_ref, game_types=GAME_TYPES, progress=None):
                 sig["need"] = g["need"]
             if len(g["args"]) < len(f["args"]):
                 sig["max"] = len(g["args"])
-            retyped = [[i, b[0]] for i, (a, b) in enumerate(zip(f["args"], g["args"])) if a[1] != b[1]]
+            # umbenannte oder genauere Typen (cstring -> ChatType) brechen nichts: nur ein Wechsel der Grundart zaehlt
+            retyped = [[i, _PRIMITIVE[a[1]]] for i, (a, b) in enumerate(zip(f["args"], g["args"]))
+                       if a[1] in _PRIMITIVE and b[1] in _PRIMITIVE and _PRIMITIVE[a[1]] != _PRIMITIVE[b[1]]]
             if retyped:
                 sig["types"] = retyped
             if added:
@@ -369,77 +413,69 @@ def build_diff(src, old_ref, new_ref, game_types=GAME_TYPES, progress=None):
     live_ns = {n.split(".")[0] for n in nf if "." in n} | {n.split(".")[0] for n in nd}
     for ns in {n.split(".")[0] for n in of if "." in n} - live_ns:
         names[ns] = {"k": "removed"}
+    # noch irgendwo in Blizzards neuem Code genannt: dann ist nicht sicher, dass es den Namen nicht mehr gibt
+    for table, prefix in ((names, ""), (events, "")):
+        for n, e in table.items():
+            if prefix + n in nwords:
+                e["seen"] = True
     return {"format": FORMAT, "names": names, "events": events, "templates": templates, "changed": len(changed)}
-
-
-def verify(src, diff, new_ref, wanted):
-    """Prueft fuer die wirklich benutzten Namen, ob eine unveraenderte Datei derselben Blizzard-Bibliothek sie noch
-    definiert (gleiche Funktion in mehreren Spielzweigen), und streicht sie dann."""
-    todo = {}
-    for n in wanted:
-        e = diff["names"].get(n) or diff["templates"].get(n)
-        if e and e.get("folder") and not e.get("checked"):
-            todo.setdefault(e["folder"], []).append(n)
-    if not todo:
-        return False
-    tree = src.tree(new_ref)
-    for folder, wanted_names in todo.items():
-        prefix = ROOT + folder + "/"
-        files = _read_all(src, new_ref, (p for p in tree if p.startswith(prefix) and _is_code(p)))
-        defined = set()
-        for p, t in files.items():
-            if p.lower().endswith(".xml"):
-                fr, tp = xml_defs(t)
-                defined |= fr | tp
-            else:
-                defined |= set(lua_defs(strip_comments(t)))
-        for n in wanted_names:
-            for table in (diff["names"], diff["templates"]):
-                if n in table:
-                    if n in defined:
-                        del table[n]
-                    else:
-                        table[n]["checked"] = True
-    return True
 
 
 # ---------------------------------------------------------------- GitHub
 
 class GitHubSource:
-    """Liest Baum und einzelne Dateien von GitHub; geladene Dateien bleiben unter ihrer Blob-ID im Zwischenspeicher."""
+    """Liest Baum und Dateien von GitHub. Viele Dateien kommen als ein Archiv; behalten wird nichts auf der Platte,
+    das Ergebnis des Vergleichs genuegt."""
     parallel = PARALLEL
 
     def __init__(self, cache_dir):
         self.cache = Path(cache_dir)
         self._trees = {}
+        self._texts = {}        # (ref, Pfad) -> Text
 
     def tree(self, ref):
         if ref not in self._trees:
-            path = self.cache / f"tree-{ref}.json"
-            data = _load_json(path)
-            if not data:
-                r = wfa_http.http_json(f"https://api.github.com/repos/{REPO}/git/trees/{ref}?recursive=1")
-                if not isinstance(r, dict) or r.get("truncated"):
-                    raise ApiError(_("Die Dateiliste von Blizzards Oberfläche ist unvollständig."), "other")
-                data = {e["path"]: e["sha"] for e in r.get("tree", []) if e.get("type") == "blob"}
-                _save_json(path, data)
-            self._trees[ref] = data
+            r = wfa_http.http_json(f"https://api.github.com/repos/{REPO}/git/trees/{ref}?recursive=1")
+            if not isinstance(r, dict) or r.get("truncated"):
+                raise ApiError(_("Die Dateiliste von Blizzards Oberfläche ist unvollständig."), "other")
+            self._trees[ref] = {e["path"]: e["sha"] for e in r.get("tree", []) if e.get("type") == "blob"}
         return self._trees[ref]
 
-    def read(self, ref, path):
-        sha = self.tree(ref).get(path)
-        if not sha:
-            return ""
-        cached = self.cache / "blobs" / sha
+    def prefetch(self, ref, paths):
+        tree = self.tree(ref)
+        wanted = {p for p in paths if p in tree and (ref, p) not in self._texts}
+        if len(wanted) < ARCHIVE_FROM:
+            return
+        self.cache.mkdir(parents=True, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=self.cache, prefix=".tmp-")
+        os.close(fd)
         try:
-            return cached.read_text("utf-8")
-        except (OSError, UnicodeDecodeError):
-            pass
+            wfa_http.download_file(f"https://codeload.github.com/{REPO}/tar.gz/{ref}", tmp, limit=ARCHIVE_LIMIT)
+            # nur in den Speicher lesen, nichts entpacken
+            with tarfile.open(tmp, "r|gz") as tar:
+                for member in tar:
+                    path = member.name.partition("/")[2]
+                    if path in wanted and member.isreg() and member.size <= 16 << 20:
+                        raw = tar.extractfile(member).read()
+                        if hashlib.sha1(b"blob %d\0" % len(raw) + raw).hexdigest() == tree[path]:
+                            self._texts[ref, path] = raw.decode("utf-8", "replace")
+        except (tarfile.TarError, OSError, EOFError):
+            pass        # dann einzeln laden
+        finally:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+
+    def read(self, ref, path):
+        if (ref, path) in self._texts:
+            return self._texts[ref, path]
+        if path not in self.tree(ref):
+            return ""
         url = f"https://raw.githubusercontent.com/{REPO}/{ref}/{urllib.parse.quote(path)}"
-        # hunderte kleine Dateien: ueber offene Verbindungen ist das um ein Vielfaches schneller
         raw = wfa_http._keepalive(url)
         text = raw.decode("utf-8", "replace") if raw is not None else wfa_http.http_text(url, limit=16 << 20)
-        _write(cached, text)
+        self._texts[ref, path] = text
         return text
 
 
@@ -494,7 +530,8 @@ def pick_refs(live, ptr):
         return {"old": cur[2], "old_version": cur[1], "new": ptr[0][2], "new_version": ptr[0][1], "upcoming": True}
     prev = next((b for b in live if b[0] < cur[0]), None)
     if prev is None:   # noch kein Patch auf diesem Zweig
-        return {"old": cur[2], "old_version": cur[1], "new": cur[2], "new_version": cur[1], "upcoming": False}
+        return {"old": cur[2], "old_version": cur[1], "new": cur[2], "new_version": cur[1], "upcoming": False,
+                "none": True}
     return {"old": prev[2], "old_version": prev[1], "new": cur[2], "new_version": cur[1], "upcoming": False}
 
 
@@ -516,21 +553,33 @@ def refs(cache_dir, force=False, now=None):
 
 
 def load(cache_dir, force=False, progress=None, source=None):
-    """-> (Staende, Aenderungen, Quelle) fuer die Pruefung; Ergebnis wird je Paar von Staenden gespeichert."""
+    """-> (Staende, Aenderungen) fuer die Pruefung; das Ergebnis wird gespeichert, bis sich die Staende aendern.
+    Gibt es noch keinen Patch zum Vergleichen, sind die Aenderungen None."""
     cache_dir = Path(cache_dir)
     r = refs(cache_dir, force)
-    src = source or GitHubSource(cache_dir)
+    if r["old"] == r["new"]:
+        return r, None
     path = diff_path(cache_dir, r)
     diff = _load_json(path)
     if diff.get("format") != FORMAT:
-        diff = build_diff(src, r["old"], r["new"], progress=progress)
+        diff = build_diff(source or GitHubSource(cache_dir), r["old"], r["new"], progress=progress,
+                          upcoming=bool(r.get("upcoming")))
         _save_json(path, diff)
-    return r, diff, src
+    _cleanup(cache_dir, path)
+    return r, diff
+
+
+def _cleanup(cache_dir, keep):
+    """Raeumt aeltere Staende weg, damit der Zwischenspeicher nicht mit jedem Patch waechst."""
+    shutil.rmtree(cache_dir / "blobs", ignore_errors=True)
+    for old in [*cache_dir.glob("tree-*.json"), *cache_dir.glob("diff-*.json"), *cache_dir.glob(".tmp-*")]:
+        if old != keep:
+            try:
+                old.unlink()
+            except OSError:
+                pass
 
 
 def diff_path(cache_dir, r):
-    return Path(cache_dir) / f"diff-{r['old'][:12]}-{r['new'][:12]}.json"
-
-
-def save_diff(cache_dir, r, diff):
-    _save_json(diff_path(cache_dir, r), diff)
+    today = "u" if r.get("upcoming") else "l"
+    return Path(cache_dir) / f"diff-{r['old'][:12]}-{r['new'][:12]}-{today}.json"

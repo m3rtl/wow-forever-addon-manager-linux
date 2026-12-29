@@ -16,9 +16,12 @@ BROKEN, RISK, UNKNOWN, FINE = "bricht", "gefaehrdet", "unbekannt", "laeuft"
 SAFE = "abgesichert"        # nur an Fundstellen: betroffener Name, aber vorher geprueft
 NOTE = "hinweis"            # nur an Fundstellen: trifft nicht mit diesem Patch, aendert das Urteil nicht
 ORDER = {BROKEN: 0, RISK: 1, UNKNOWN: 2, FINE: 3, NOTE: 4, SAFE: 5}
-LABELS = {BROKEN: N_("bricht"), RISK: N_("gefährdet"), UNKNOWN: N_("nicht prüfbar"), FINE: N_("läuft")}
+LABELS = {BROKEN: N_("nutzt Entferntes"), RISK: N_("nach dem Patch testen"), UNKNOWN: N_("teilweise nicht prüfbar"),
+          FINE: N_("nichts gefunden")}
 MAX_FILE = 16 << 20
-SCAN_FORMAT = 2
+SCAN_FORMAT = 3
+MAX_DEPTH = 250             # tiefer verschachtelt laedt auch das Spiel nicht
+MAX_ARGS = 4000             # so weit wird hoechstens nach dem Ende eines Aufrufs gesucht
 
 
 @dataclass
@@ -187,6 +190,10 @@ class _Scan:
         self.affected_ns = {n.split(".")[0] for n in self.names if "." in n}
         self.alias_rhs = set()     # "local f = X": erst die Verwendung von f zaehlt
         self.out = []
+        self.defs = set()          # globale Namen, die das Addon selbst fuer dieses Spiel setzt
+        self.braces = 0
+        self.lists = {}            # Komma einer Namensliste -> gehoert zu einer Zuweisung?
+        self.too_deep = False
 
     def v(self, i):
         return self.t[i][1] if 0 <= i < len(self.t) else ""
@@ -290,8 +297,10 @@ class _Scan:
         if kind == "fallback":
             self.add(NOTE, name, i, use, info, via)
             return
-        if kind in ("removed", "moved", "locked", "vanished"):
-            if use == "index" and not whole and kind != "locked":
+        if kind == "locked":        # gesperrt, nicht entfernt: nie "nutzt Entferntes"
+            why = "other" if use == "call" else "ref"
+        elif kind in ("removed", "moved", "vanished"):
+            if use == "index" and not whole:
                 state = BROKEN
             elif use == "call":
                 state = BROKEN if kind != "vanished" or info.get("new") else RISK
@@ -304,12 +313,17 @@ class _Scan:
         elif kind in ("restricted", "signature"):
             if use != "call":
                 return
-            if kind == "signature" and not self.signature_hit(end, info):
-                return
+            if kind == "signature":
+                hit = self.signature_hit(end, info)
+                if not hit:
+                    return
+                state = hit
         elif kind == "enumfield":
             why = "other"
         if state == BROKEN and scope.branch:
             state, why = RISK, "branch"
+        if state == BROKEN and info.get("seen"):
+            state, why = RISK, "seen"
         self.add(state, name, i, use, info, via, why)
 
     def pcall_arg(self, i):
@@ -320,7 +334,7 @@ class _Scan:
         if self.v(i) != "(":
             return ([i], False) if self.k(i) == "s" or self.v(i) == "{" else ([], True)
         starts, depth, j = [], 0, i
-        while j < len(self.t):
+        while j < min(len(self.t), i + MAX_ARGS):
             v = self.v(j) if self.k(j) != "s" else ""
             if v in ("(", "{", "[") or v == "function":
                 depth += 1
@@ -337,13 +351,18 @@ class _Scan:
         return starts, opened
 
     def signature_hit(self, i, info):
+        """-> RISK bei falscher Anzahl, NOTE bei einem Wert der alten Grundart, sonst ""."""
         starts, opened = self.args(i)
         if "need" in info and len(starts) < info["need"] and not opened:
-            return True
+            return RISK
         if "max" in info and len(starts) > info["max"]:
-            return True
-        return any(p < len(starts) and self.k(starts[p]) != "s" and self.v(starts[p]) not in ("Enum", "nil")
-                   for p, _new in info.get("types", ()))
+            return RISK
+        for p, old in info.get("types", ()):
+            if p < len(starts):
+                kind, v = self.k(starts[p]), self.v(starts[p])
+                if old == {"s": "string", "d": "number"}.get(kind) or (old == "bool" and v in ("true", "false")):
+                    return NOTE
+        return ""
 
     # -- Bedingungen
     def flavor(self, start, end, scope):
@@ -401,6 +420,9 @@ class _Scan:
         loops = 0                 # for/while, deren "do" noch kommt
         i = 0
         while i < n:
+            if len(self.stack) > MAX_DEPTH:
+                self.too_deep = True
+                break
             kind, v, _line = t[i]
             scope = self.stack[-1]
             if kind == "n":
@@ -452,8 +474,8 @@ class _Scan:
                 elif v == "local":
                     i = self.local(i)
                     continue
-            elif v == "[" and self.v(i - 1) == "_G":
-                pass
+            elif v in ("{", "}"):
+                self.braces += 1 if v == "{" else -1
             i += 1
         return self.out
 
@@ -477,11 +499,23 @@ class _Scan:
                 j += 2
             if is_local:
                 self.stack[-1].locals[name] = None
+            else:
+                self.define([self.v(x) for x in range(i + 1, j + 1, 2)], self.v(j - 1) == ":")
             j += 1
         scope = _Scope("function", self.stack[-1])
         scope.protected = scope.protected or protected
         self.stack.append(scope)
         return self.params(j, scope)
+
+    def define(self, parts, method=False):
+        """Eigene Definition merken, ausser sie steht in einem Zweig fuer andere Spielversionen."""
+        scope = self.stack[-1]
+        if scope.safe or scope.branch or method or self.braces > 0:
+            return
+        if parts[0] == "_G" and len(parts) > 1:
+            parts = parts[1:]
+        if not self.lookup(parts[0])[0]:
+            self.defs.add(".".join(parts[:2]))
 
     def for_vars(self, i):
         j = i + 1
@@ -530,12 +564,12 @@ class _Scan:
                 break
             k = after + 1
         values += [None] * (len(names) - len(values))
-        for name, value in zip(names, values):
+        for index, (name, value) in enumerate(zip(names, values)):
             if value is not None:
                 hit = self.match(value)
                 if hit:     # Alias auf einen betroffenen Namen: Zuweisung selbst ist noch kein Fehler
                     scope.locals[name] = value
-                    self.alias_rhs.add(starts[names.index(name)])
+                    self.alias_rhs.add(starts[index])
                     continue
                 if len(value) == 1 and (value[0] in self.affected_ns):
                     scope.locals[name] = value
@@ -563,8 +597,10 @@ class _Scan:
         nxt = self.v(end)
         # Tabellenschluessel und Zuweisungsziele sind keine Verwendung
         if nxt == "=" and (len(parts) == 1 or self.v(i - 1) not in ("=",)):
+            self.define(parts)
             return end
         if nxt == "," and self.assign_target(end):
+            self.define(parts)
             return end
         target, via = self.resolve(parts)
         if target is None:
@@ -578,11 +614,16 @@ class _Scan:
 
     def assign_target(self, i):
         """"a, b = ..." am Anfang einer Anweisung?"""
-        while self.v(i) == "," and self.k(i + 1) == "n":
+        commas = []
+        while i not in self.lists and self.v(i) == "," and self.k(i + 1) == "n":
+            commas.append(i)
             _parts, i = self.chain(i + 1)
-        if self.v(i) != "=":
-            return False
-        return not any(self.v(j) in ("(", "{") for j in range(max(0, i - 8), i))
+        hit = self.lists.get(i)
+        if hit is None:     # jede Liste nur einmal ablaufen
+            hit = self.v(i) == "=" and not any(self.v(j) in ("(", "{") for j in range(max(0, i - 8), i))
+        for c in commas:
+            self.lists[c] = hit
+        return hit
 
     def dynamic_global(self, i):
         prefix = self.v(i + 2) if self.k(i + 2) == "s" and self.v(i + 3) == ".." else ""
@@ -645,39 +686,32 @@ def _keys(diff):
     return keys
 
 
-def _definitions(text):
-    """Globale Namen, die das Addon selbst definiert (Ersatzfunktionen, eigene Vorlagen)."""
-    text = api.strip_comments(text)
-    local = set(re.findall(r"\blocal\s+(?:function\s+)?([A-Za-z_]\w*)", text))
-    out = set(re.findall(r"\bfunction\s+(?:_G\.)?([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?)\s*\(", text, re.M))
-    out |= set(re.findall(r"^[ \t]*(?:_G\.)?([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?)\s*=(?!=)", text, re.M))
-    out |= set(re.findall(r'\b_G\[["\']([A-Za-z_]\w*)["\']\]\s*=(?!=)', text))
-    return {n for n in out if n.split(".")[0] not in local}
-
-
-def analyze(sources, diff):
-    """sources: {relativer Pfad: Text}. -> Liste der Fundstellen (auch abgesicherte)."""
+def analyze(sources, diff, deep=None):
+    """sources: {relativer Pfad: Text}. -> Liste der Fundstellen (auch abgesicherte). deep: sammelt Dateien, die zu
+    tief verschachtelt sind."""
     keys = _keys(diff)
     hits = {rel: text for rel, text in sources.items() if not keys.isdisjoint(_WORD.findall(text))
             or _RUNTIME.search(text)}
-    defined = set()
+    defined, findings = set(), []
     for rel, text in hits.items():
         if rel.lower().endswith(".lua"):
-            defined |= _definitions(text)
-        else:
-            defined |= set(_XML_VIRTUAL.findall(text))
-    findings = []
-    for rel, text in hits.items():
-        if rel.lower().endswith(".lua"):
-            findings += _Scan(api.tokenize(text), rel, diff, defined).run()
+            scan = _Scan(api.tokenize(text), rel, diff, set())
+            findings += scan.run()
+            defined |= scan.defs
+            if scan.too_deep and deep is not None:
+                deep.append(rel)
             continue
+        defined |= set(_XML_VIRTUAL.findall(api._XML_COMMENT.sub("", text)))
         clean = api._XML_COMMENT.sub(lambda m: "\n" * m.group().count("\n"), text)
         for m in _INHERITS.finditer(clean):
             for tpl in m.group(1).split(","):
                 tpl = tpl.strip()
-                if tpl in diff["templates"] and tpl not in defined:
+                if tpl in diff["templates"]:
                     findings.append(Finding(BROKEN, tpl, rel, clean.count("\n", 0, m.start()) + 1, "template",
                                             info={"k": "template"}))
+    # was das Addon selbst bereitstellt, zaehlt nicht
+    findings = [f for f in findings if f.use in ("event", "dynamic")
+                or f.name not in defined and f.name.split(".")[0] not in defined]
     findings.sort(key=lambda f: (ORDER[f.state], f.file, f.line, f.name))
     return findings
 
@@ -705,7 +739,9 @@ def scan_addon(folder, diff, game_types=api.GAME_TYPES, suffixes=("_Forever", "-
             res.skipped += 1
             continue
         sources[os.path.relpath(path, folder.parent).replace(os.sep, "/")] = text
-    res.findings = analyze(sources, diff)
+    deep = []
+    res.findings = analyze(sources, diff, deep)
+    res.skipped += len(deep)
     res.verdict = judge(res.findings, res.skipped)
     return res
 
@@ -789,6 +825,8 @@ def reason(f):
         text = _("Das Fenster {name} gibt es nach dem Patch nicht mehr.").format(name=n)
     else:
         text = _("{name} gibt es nach dem Patch nicht mehr.").format(name=n)
+    if f.why == "seen":
+        text = _("{name} ist nach dem Patch nicht mehr vollständig vorhanden, Blizzards Code nennt den Namen aber noch.").format(name=n)
     if f.why == "branch":
         text += " " + _("Die Stelle läuft nur bei bestimmten Spielversionen.")
     return text
@@ -821,25 +859,19 @@ def as_json(results):
 
 def check(mgr, force=False, progress=None, source=None):
     """Prueft alle installierten Addons gegen den kommenden (sonst den letzten) Patch.
-    -> (Staende, {Ordner: AddonResult}). force: Zweigstaende neu abfragen."""
+    -> (Staende, {Ordner: AddonResult}), ohne Patch zum Vergleichen mit leerem Ergebnis.
+    force: Zweigstaende neu abfragen."""
     cache = Path(mgr.paths.cache) / "patchscan"
-    refs, diff, src = api.load(cache, force, source=source)
-    results = scan_all(mgr.addons_dir, diff, cache / "scan.json", progress, refs["old"][:12] + refs["new"][:12])
-    used = {f.name for r in results.values() for f in r.findings}
-    try:
-        if api.verify(src, diff, refs["new"], used):
-            api.save_diff(cache, refs, diff)
-    except api.ApiError:
-        pass        # ungeprueft bleiben die Funde stehen; beim naechsten Mal wird nachgeholt
-    live = set(diff["names"]) | set(diff["templates"]) | set(diff["events"])
-    for r in results.values():
-        r.findings = [f for f in r.findings if f.info.get("k") == "dynamic" or f.name in live]
-        if r.findings or r.verdict != UNKNOWN:
-            r.verdict = judge(r.findings, r.skipped)
-    return refs, results
+    refs, diff = api.load(cache, force, source=source)
+    if diff is None:
+        return refs, {}
+    return refs, scan_all(mgr.addons_dir, diff, cache / "scan.json", progress, refs["old"][:12] + refs["new"][:12]
+                          + str(bool(refs.get("upcoming"))))
 
 
 def headline(refs):
+    if refs.get("old") and refs.get("old") == refs.get("new"):
+        return _("Noch kein neuer Patch zum Vergleichen (Stand {version}).").format(version=refs["new_version"])
     if refs.get("upcoming"):
         return _("Kommender Patch {new} (jetzt {old})").format(new=refs["new_version"], old=refs["old_version"])
     return _("Letzter Patch {new} (davor {old})").format(new=refs["new_version"], old=refs["old_version"])
@@ -858,8 +890,8 @@ def shown(result):
     return sorted((f for f in result.findings if f.state != SAFE), key=lambda f: (ORDER[f.state], f.file, f.line))
 
 
-DISCLAIMER = N_("Gesucht werden verschwundene, gesperrte und geänderte Funktionen. Anderes, das der Patch ändert, "
-                "bleibt unerkannt – „läuft“ ist keine Garantie.")
+DISCLAIMER = N_("Vorwarnung, keine Garantie. Nichts gefunden heißt nicht, dass das Addon läuft; ein Treffer heißt "
+                "nicht, dass es ausfällt.")
 
 
 def cli_check(mgr, out=print):
@@ -870,6 +902,8 @@ def cli_check(mgr, out=print):
         out(_("Die Prüfung ging nicht: {error}").format(error=e))
         return 1
     out(headline(refs))
+    if refs.get("old") and refs.get("old") == refs.get("new"):
+        return 0
     counts = summary(results)
     out("  ".join(f"{verdict_label(v)}: {n}" for v, n in counts.items()))
     for folder, r in sorted(results.items(), key=lambda x: (ORDER[x[1].verdict], x[0].lower())):
