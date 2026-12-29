@@ -8443,14 +8443,6 @@ msgid_plural "{n} Stellen repariert."
 msgstr[0] "1 place fixed."
 msgstr[1] "{n} places fixed."
 
-#: wfa_peril.py
-msgid "insgesamt mindestens {n} Tode"
-msgstr "at least {n} deaths in total"
-
-#: wfa_peril.py
-msgid "Tode: So viele Charaktere dieser Stufe sind laut Classic-Hardcore-Aufzeichnungen (Deathlog) mindestens an dem Gegner gestorben. Häufig getroffene Gegner stehen deshalb weiter oben, auch wenn der einzelne Kampf leichter ist."
-msgstr "Deaths: at least this many characters of this level died to the enemy according to the Classic Hardcore records (Deathlog). Enemies that players meet often therefore rank higher, even if the single fight is easier."
-
 #: wfa_patchscan
 msgid "{name} benutzt Blizzard selbst nicht mehr – möglicherweise fällt die Funktion weg."
 msgstr "Blizzard itself no longer uses {name} – the function may be going away."
