@@ -27,6 +27,7 @@ STAGE_MAX_AGE = 86400     # Sekunden; aeltere Entpack-Ordner (stage-*) im Cache 
 IMAGE_CACHE_DAYS = 90     # Bilder des Addon-Browsers, die so lange nicht gebraucht wurden, werden geloescht
 IMAGE_CACHE_MAX = 100 * 1024 * 1024   # darueber fliegen die am laengsten nicht gebrauchten Bilder zuerst
 KEEP_BACKUPS = 5
+KEEP_MARK = ".wfa-keep"     # Sicherungssatz mit dieser Datei wird nicht aufgeraeumt
 HISTORY_MAX = 500
 # Forever zaehlt ab 1.60 hoch; Classic Era bleibt bei 1.1x, Burning Crusade beginnt bei 2.0.
 FOREVER_RE = re.compile(r"^1\.[6-9]\d\.")

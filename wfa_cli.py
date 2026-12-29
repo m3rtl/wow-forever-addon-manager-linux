@@ -1318,6 +1318,8 @@ def main(argv=None):
                     help=_("nach dem Update CMD starten (impliziert --update), z. B. Steam-Startoption: wfa --update --run %%command%%"))
     ap.add_argument("--no-wait", dest="no_wait", action="store_true",
                     help=_("mit --update: die eingestellte Wartezeit für neue Versionen übergehen"))
+    ap.add_argument("--patchcheck", action="store_true",
+                    help=_("prüfen, welche Addons der nächste WoW-Patch trifft (Datei und Zeile)"))
     ap.add_argument("--patchday", action="store_true",
                     help=_("Patch-Übersicht: welche Addons passen zur Spielversion; mit --apply die veralteten abschalten; Exit-Code 0 ok, 1 Fehler, 2 übersprungen (WoW läuft)"))
     ap.add_argument("--packs", nargs="?", const="status", choices=("status", "apply"), metavar="status|apply",
@@ -1379,7 +1381,7 @@ def main(argv=None):
                args.snapshots, bool(args.restore_snapshot), bool(args.sync), args.weakauras, args.cleanup,
                bool(args.export), bool(args.import_list), args.patchday, bool(args.packs), args.starter is not None,
                bool(args.companion), args.chars is not None, args.status,
-               args.gear is not None, bool(args.peril)]
+               args.gear is not None, bool(args.peril), args.patchcheck]
     if sum(map(bool, actions)) > 1:   # sonst liefe nur die erste still, der Rest wuerde verschluckt
         ap.error(_("Bitte nur eine Aktion je Aufruf (erlaubt sind --update mit --run oder --launch)."))
     if args.use and args.addons_dir:
@@ -1451,6 +1453,9 @@ def main(argv=None):
             return cleanup_cmd(mgr, args.apply)
         if args.patchday:
             return patchday_cmd(mgr, args.apply)
+        if args.patchcheck:
+            import wfa_patchscan
+            return wfa_patchscan.cli_check(mgr)
         if args.packs:
             return packs_cmd(mgr, args.packs)
         if args.starter is not None:

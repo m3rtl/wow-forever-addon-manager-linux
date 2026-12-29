@@ -13,7 +13,7 @@ from datetime import datetime
 from pathlib import Path
 
 from wfa_i18n import N_, _, ngettext
-from wfa_base import ApiError, BackupSet, Candidate, KEEP_BACKUPS, Package, Result, UninstallPlan, host_spawn_available, in_flatpak
+from wfa_base import ApiError, BackupSet, Candidate, KEEP_BACKUPS, KEEP_MARK, Package, Result, UninstallPlan, host_spawn_available, in_flatpak
 from wfa_files import _remove
 from wfa_paths import browser_download_dirs, tilde, xdg_user_dir
 from wfa_sources import CurseForge
@@ -179,7 +179,7 @@ class ApplyMixin:
         for p in sets:
             groups.setdefault(self._set_owner(p), []).append(p)
         for lst in groups.values():
-            for p in lst[:-KEEP_BACKUPS]:
+            for p in [p for p in lst if not (p / KEEP_MARK).exists()][:-KEEP_BACKUPS]:
                 shutil.rmtree(p, ignore_errors=True)
 
     def _prune_backups(self):
