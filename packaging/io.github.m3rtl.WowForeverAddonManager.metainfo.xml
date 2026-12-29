@@ -82,7 +82,7 @@
   <releases>
     <release version="1.1.0" date="2026-12-29">
       <description>
-        <p>Starter packs now work without a CurseForge key: most addons come straight from their authors. New best-gear view per character across all bags and banks, a danger list for hardcore characters with an optional in-game addon (beta), and detection of game versions from 1.70 on.</p>
+        <p>Starter packs now work without a CurseForge key: most addons come straight from their authors. New best-gear view per character across all bags and banks, a danger list for hardcore characters with an optional in-game addon (beta), an early warning for addons that use functions removed by the next patch (beta), and detection of game versions from 1.70 on.</p>
       </description>
     </release>
     <release version="1.0.6" date="2026-12-24">

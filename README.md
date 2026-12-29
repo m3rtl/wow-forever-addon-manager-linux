@@ -56,6 +56,7 @@ Fast alles erreichst du per **Rechtsklick auf ein Addon** oder über das **☰-M
 - **Sicherung vor jedem Update:** Alte Versionen holst du unter **☰ → Sichern & Wiederherstellen → Backups** zurück.
 - **Fehlerwächter:** Wirft ein Addon nach seinem Update plötzlich viele Fehler, meldet der Manager das und setzt es auf Wunsch zurück.
 - **Patch-Übersicht:** Nach einem Spiel-Update siehst du, welche Addons passen und welche nicht. Veraltete lassen sich vorläufig abschalten.
+- **Patch-Vorhersage (Beta):** Zeigt vor einem Spiel-Patch, welche Addons wegfallende Funktionen nutzen. Eine Vorwarnung, keine Garantie.
 - **Wartezeit:** Automatische Updates installieren eine neue Version auf Wunsch erst nach einigen Stunden.
 
 **Rund ums Spiel**
@@ -134,7 +135,7 @@ Keine Telemetrie, kein Konto. Was das Begleit-Addon erfasst, bleibt in den Spiel
 
 | Dienst | Wofür | Was gesendet wird |
 | --- | --- | --- |
-| CurseForge, GitHub, WoWInterface | Addons suchen und laden | Addon-Kennungen, dein CurseForge-Key an CurseForge |
+| CurseForge, GitHub, WoWInterface | Addons suchen und laden, Patch-Vorhersage (GitHub) | Addon-Kennungen, dein CurseForge-Key an CurseForge |
 | wago.io | WeakAuras-Updates | Kennungen deiner Auras |
 | Blizzard (Online-Arsenal und Bilderserver) | Charakterbild, Symbole im Inventar | Region und Charaktername, Bildnummern |
 | Wowhead | Symbole und Tooltips, **erst nach deiner Zustimmung** | Nummern von Gegenstand, Verzauberung und Bonus |
@@ -144,7 +145,7 @@ Arsenal-Bild und Wowhead schaltest du in der Charakteransicht unter **Bild und S
 
 ## Kommandozeile und Quellcode
 
-Nützlich für Skripte: `--update`, `--update --launch` (aktualisieren und danach WoW starten), `--status --json`, `--chars`, `--gear`, `--peril`, `--patchday`, `--packs`, `--starter` und `--companion`. Alles Weitere zeigt `--help`.
+Nützlich für Skripte: `--update`, `--update --launch` (aktualisieren und danach WoW starten), `--status --json`, `--chars`, `--gear`, `--peril`, `--patchday`, `--patchcheck`, `--packs`, `--starter` und `--companion`. Alles Weitere zeigt `--help`.
 
 Im Ordner [`decky`](decky/README.md) liegt der Quellcode eines Plugins für das Schnellmenü des Steam Decks. Es ist noch nicht auf einem echten Gerät erprobt.
 
