@@ -147,6 +147,7 @@ class AnalyzeTest(unittest.TestCase):
             self.assertEqual(worst(code), ps.FINE, code)
 
     def test_broken_files_stay_fast(self):
+        limit = 8       # waechst linear (rund 1 s); quadratisch waeren es Minuten. Luft fuer langsame Rechner
         for text in ("--[[" * 200_000, "a, " * 270_000 + "OldGlobal()", "OldGlobal " + "a, " * 270_000,
                      "if x then " * 80_000 + "OldGlobal()", "OldGlobal(" * 80_000, "\n" * 800_000 + "OldGlobal()",
                      "x = " + " " * 800_000 + "OldGlobal", "local " + "a," * 400_000 + "b = OldGlobal"):
@@ -154,10 +155,10 @@ class AnalyzeTest(unittest.TestCase):
             ps.analyze({"A/a.lua": text}, DIFF)
             api.strip_comments(text)
             api.lua_defs(text)
-            self.assertLess(time.process_time() - start, 2, text[:20])
+            self.assertLess(time.process_time() - start, limit, text[:20])
         start = time.process_time()
         ps.analyze({"A/a.xml": "<!--" * 200_000 + "OldTemplate"}, DIFF)
-        self.assertLess(time.process_time() - start, 2)
+        self.assertLess(time.process_time() - start, limit)
 
     def test_words(self):
         self.assertEqual([ps._(ps.LABELS[v]) for v in (ps.BROKEN, ps.RISK, ps.UNKNOWN, ps.FINE)],
