@@ -2332,13 +2332,13 @@ class App:
         self.bg(lambda: self.plan_all(planners), planned, _("Lade Abhängigkeiten …"))
 
     def confirm_strong(self, plans, col):
-        """Pakete ohne Forever-Hauptdatei brauchen eine eigene Bestätigung; -> Liste der weiter zu installierenden."""
+        """Auffaellige Pakete (keine Forever-Hauptdatei, neue Zusatzordner) brauchen eine eigene Bestaetigung;
+        -> Liste der weiter zu installierenden."""
         keep = []
         for p in plans:
             if p.needs_strong_confirm and not ask(
-                    self.win, _("{name}: nicht für WoW: Forever gedacht").format(name=p.name),
-                    _("Das Hauptpaket enthält keine kompatible Forever-Datei (Interface 16xxx). "
-                      "Es wird möglicherweise nicht geladen oder verursacht Fehler."), _("Trotzdem installieren"),
+                    self.win, _("{name}: bitte vor dem Installieren prüfen").format(name=p.name),
+                    "\n\n".join(p.warnings) or _("Dieses Paket weicht vom Erwarteten ab."), _("Trotzdem installieren"),
                     kind=Gtk.MessageType.WARNING):
                 self.mgr.discard(p)
                 if col is not None:

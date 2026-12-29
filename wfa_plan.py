@@ -577,7 +577,8 @@ class PlanMixin:
                 known.update(q.folders)
             elif not q.meta.get("unassigned"):
                 owners.update((f.lower(), q.name) for f in q.folders)
-        tocs = {n: [f.read_text("utf-8-sig", "replace") for f in d.glob("*.toc")] for n, d in dirs.items()}
+        tocs = {n: [f.read_text("utf-8-sig", "replace") for f in d.iterdir()
+                    if f.suffix.lower() == ".toc" and f.is_file()] for n, d in dirs.items()}
         reason, extra = check_identity(e, tocs, known)
         if reason:
             raise ApiError(_("{name}: Der Download passt nicht zum erwarteten Addon ({reason}). Nichts wurde geändert; "

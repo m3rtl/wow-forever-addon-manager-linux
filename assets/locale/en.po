@@ -1686,14 +1686,6 @@ msgid "Lade Abhängigkeiten …"
 msgstr "Downloading dependencies …"
 
 #: wfa_gui.py
-msgid "{name}: nicht für WoW: Forever gedacht"
-msgstr "{name}: not meant for WoW: Forever"
-
-#: wfa_gui.py
-msgid "Das Hauptpaket enthält keine kompatible Forever-Datei (Interface 16xxx). Es wird möglicherweise nicht geladen oder verursacht Fehler."
-msgstr "The main package has no compatible Forever file (interface 16xxx). It may not load or may cause errors."
-
-#: wfa_gui.py
 msgid "Trotzdem installieren"
 msgstr "Install anyway"
 
@@ -8196,3 +8188,11 @@ msgstr "New, not part of this addon before: "
 
 msgid "{name}: Der Download passt nicht zum erwarteten Addon ({reason}). Nichts wurde geändert; eine vorhandene Version bleibt installiert."
 msgstr "{name}: The download does not match the expected addon ({reason}). Nothing was changed; an existing version stays installed."
+
+#: wfa_gui.py
+msgid "{name}: bitte vor dem Installieren prüfen"
+msgstr "{name}: please check before installing"
+
+#: wfa_gui.py
+msgid "Dieses Paket weicht vom Erwarteten ab."
+msgstr "This package differs from what was expected."

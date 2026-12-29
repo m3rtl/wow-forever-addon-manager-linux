@@ -119,13 +119,16 @@ def check_identity(e, tocs, known=()):
     # Ohne TOC-Beleg (README) darf die Angabe fehlen, aber nicht widersprechen
     if want not in ids and (ids or proof.get("kind") == "toc"):
         return _("die Projekt-ID in der Addon-Datei stimmt nicht"), []
-    have = {f.lower() for f in expected_folders(e) | set(known)}
+    exact = expected_folders(e) | set(known)
+    have = {f.lower() for f in exact}
     foreign = {f.lower() for o in entries().values() if o.get("cf") != e.get("cf") for f in o.get("folders") or []}
     stem = re.split(r"[-_ .]", main)[0].lower()
     extra = []
     for f in sorted(tocs, key=str.lower):
         low = f.lower()
         if low in have:
+            if f not in exact:   # andere Schreibweise legt unter Linux einen zweiten Ordner an
+                extra.append(f)
             continue
         if len(stem) < 3 or not low.startswith(stem) or low in foreign:
             return _("er enthält den fremden Ordner „{folder}“").format(folder=f), []
