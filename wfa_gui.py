@@ -617,6 +617,7 @@ class App:
                                             (_("Aufräumen …"), self.on_expert_cleanup),
                                             (_("Fehleranalyse …"), self.on_expert_errors),
                                             (_("Patch-Übersicht …"), self.on_patchday),
+                                            (_("Patch-Vorhersage …"), self.on_patchscan),
                                             (_("Spiel & Leistung …"), self.on_companion),
                                             (_("Protokoll …"), self.show_log)]),
                    Gtk.SeparatorMenuItem(),
@@ -2615,6 +2616,10 @@ class App:
         """Die Charakterseite baut sich beim ersten Zeigen und lädt nur neu, wenn es neue Spieldaten gibt."""
         if self.view_stack.get_visible_child_name() == "chars":
             self.ensure_arsenal().reload_if_changed()
+
+    def on_patchscan(self, *_a):
+        import wfa_patchscan_ui
+        wfa_patchscan_ui.open_patchscan(self)
 
     def on_patchday(self, *_a):
         import wfa_patchday_ui

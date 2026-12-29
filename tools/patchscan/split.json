@@ -1,0 +1,59 @@
+{
+ "patches": {
+  "11.0.0": [
+   "live",
+   "10.2.7",
+   "11.0.0"
+  ],
+  "11.1.0": [
+   "live",
+   "11.0.7",
+   "11.1.0"
+  ],
+  "11.2.0": [
+   "live",
+   "11.1.7",
+   "11.2.0"
+  ],
+  "12.0.0": [
+   "live",
+   "11.2.7",
+   "12.0.0"
+  ]
+ },
+ "hidden_patch": "12.0.0",
+ "dev_repos": [
+  "BigWigsMods/BigWigs",
+  "BigWigsMods/LittleWigs",
+  "DeadlyBossMods/DeadlyBossMods",
+  "Nevcairiel/HandyNotes",
+  "Stanzilla/AdvancedInterfaceOptions",
+  "TheMouseNest/Baganator",
+  "WeakAuras/WeakAuras2",
+  "ascott18/TellMeWhen",
+  "funkydude/BasicChatMods",
+  "funkydude/SexyMap",
+  "fusionpit/WhatsTraining",
+  "jnwhiteh/Clique",
+  "michaelnpsp/Grid2",
+  "oUF-wow/oUF",
+  "p3lim-wow/Molinari",
+  "simulationcraft/simc-addon",
+  "tukui-org/ElvUI",
+  "tullamods/Dominos"
+ ],
+ "hidden_repos": [
+  "Cidan/BetterBags",
+  "Jaliborc/Bagnon",
+  "Nevcairiel/Bartender4",
+  "Nevcairiel/Mapster",
+  "Nevcairiel/Quartz",
+  "Questie/Questie",
+  "SFX-WoW/Masque",
+  "Tercioo/Details-Damage-Meter",
+  "TheMouseNest/Auctionator",
+  "VgerMods/Pawn",
+  "WowRarity/Rarity",
+  "tullamods/OmniCC"
+ ]
+}

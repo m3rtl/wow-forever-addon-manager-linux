@@ -7371,3 +7371,341 @@ msgid "Ein passendes Addon fehlt"
 msgid_plural "{n} passende Addons fehlen"
 msgstr[0] "One matching addon is missing"
 msgstr[1] "{n} matching addons are missing"
+
+#: wfa_patchscan
+msgid "prüfen, welche Addons der nächste WoW-Patch trifft (Datei und Zeile)"
+msgstr "check which addons the next WoW patch will hit (file and line)"
+
+#: wfa_patchscan
+msgid "Addon-Code prüfen …"
+msgstr "Check addon code …"
+
+#: wfa_patchscan
+msgid "Patch-Vorhersage …"
+msgstr "Patch forecast …"
+
+#: wfa_patchscan
+msgid "Patch-Vorhersage"
+msgstr "Patch forecast"
+
+#: wfa_patchscan
+msgid "Addon / Stelle"
+msgstr "Addon / location"
+
+#: wfa_patchscan
+msgid "Reparatur ansehen …"
+msgstr "Show fix …"
+
+#: wfa_patchscan
+msgid "Reparatur zurücknehmen"
+msgstr "Undo fix"
+
+#: wfa_patchscan
+msgid "Neu prüfen"
+msgstr "Check again"
+
+#: wfa_patchscan
+msgid "Addons werden geprüft …"
+msgstr "Checking addons …"
+
+#: wfa_patchscan
+msgid "Die Prüfung ging nicht"
+msgstr "The check did not work"
+
+#: wfa_patchscan
+msgid "Die Änderungen des Patches werden geladen und die Addons gelesen …"
+msgstr "Loading the patch changes and reading the addons …"
+
+#: wfa_patchscan
+msgid "repariert"
+msgstr "fixed"
+
+#: wfa_patchscan
+msgid "Für dieses Addon liegt eine Reparatur bereit."
+msgstr "A fix is ready for this addon."
+
+#: wfa_patchscan
+msgid "Keine eindeutige Reparatur möglich – nur Hinweise."
+msgstr "No unambiguous fix possible – notes only."
+
+#: wfa_patchscan
+msgid "Keine freie Lizenz gefunden – der Manager ändert dieses Addon nicht."
+msgstr "No free license found – the manager does not change this addon."
+
+#: wfa_patchscan
+msgid "Änderungsvorschlag speichern"
+msgstr "Save proposed change"
+
+#: wfa_patchscan
+msgid "Gespeichert. Du kannst die Datei dem Autor schicken."
+msgstr "Saved. You can send the file to the author."
+
+#: wfa_patchscan
+msgid "Reparatur für {folder}"
+msgstr "Fix for {folder}"
+
+#: wfa_patchscan
+msgid "Einspielen"
+msgstr "Apply"
+
+#: wfa_patchscan
+msgid "Rot fällt weg, Grün kommt dazu. Vorher wird gesichert. Das nächste Update des Addons ersetzt die Reparatur."
+msgstr "Red is removed, green is added. A backup is made first. The next addon update replaces the fix."
+
+#: wfa_patchscan
+msgid "bricht"
+msgstr "breaks"
+
+#: wfa_patchscan
+msgid "gefährdet"
+msgstr "at risk"
+
+#: wfa_patchscan
+msgid "nicht prüfbar"
+msgstr "cannot be checked"
+
+#: wfa_patchscan
+msgid "läuft"
+msgstr "works"
+
+#: wfa_patchscan
+msgid "Der Name wird erst beim Spielen zusammengesetzt und lässt sich nicht prüfen."
+msgstr "The name is only put together while playing and cannot be checked."
+
+#: wfa_patchscan
+msgid "Das Ereignis {name} gibt es nach dem Patch nicht mehr."
+msgstr "The event {name} no longer exists after the patch."
+
+#: wfa_patchscan
+msgid "Die Vorlage {name} gibt es nach dem Patch nicht mehr."
+msgstr "The template {name} no longer exists after the patch."
+
+#: wfa_patchscan
+msgid "{name} ist nach dem Patch für Addons gesperrt."
+msgstr "{name} is closed to addons after the patch."
+
+#: wfa_patchscan
+msgid "{name} bekommt neue Einschränkungen und kann im Kampf oder ohne Berechtigung fehlschlagen."
+msgstr "{name} gets new restrictions and may fail in combat or without permission."
+
+#: wfa_patchscan
+msgid "{name} erwartet nach dem Patch andere Angaben."
+msgstr "{name} expects different values after the patch."
+
+#: wfa_patchscan
+msgid "{name} gibt es nur noch als Übergangslösung; Blizzard wird sie entfernen."
+msgstr "{name} only remains as a stopgap; Blizzard will remove it."
+
+#: wfa_patchscan
+msgid "Der Wert {name} fällt weg."
+msgstr "The value {name} is going away."
+
+#: wfa_patchscan
+msgid "Das Fenster {name} gibt es nach dem Patch nicht mehr."
+msgstr "The window {name} no longer exists after the patch."
+
+#: wfa_patchscan
+msgid "{name} gibt es nach dem Patch nicht mehr."
+msgstr "{name} no longer exists after the patch."
+
+#: wfa_patchscan
+msgid "Die Stelle läuft nur bei bestimmten Spielversionen."
+msgstr "This place only runs on certain game versions."
+
+#: wfa_patchscan
+msgid "Ersatz: {new}"
+msgstr "Replacement: {new}"
+
+#: wfa_patchscan
+msgid "Nach dem Patch im Spiel ausprobieren."
+msgstr "Try it in game after the patch."
+
+#: wfa_patchscan
+msgid "Aufruf im Kampf vermeiden; der Autor muss ihn absichern."
+msgstr "Avoid the call in combat; the author has to safeguard it."
+
+#: wfa_patchscan
+msgid "Der Autor muss den Aufruf anpassen."
+msgstr "The author has to adapt the call."
+
+#: wfa_patchscan
+msgid "Auf ein Update warten oder die Stelle absichern."
+msgstr "Wait for an update or safeguard the place."
+
+#: wfa_patchscan
+msgid "Kommender Patch {new} (jetzt {old})"
+msgstr "Upcoming patch {new} (now {old})"
+
+#: wfa_patchscan
+msgid "Letzter Patch {new} (davor {old})"
+msgstr "Last patch {new} (before {old})"
+
+#: wfa_patchscan
+msgid "Gesucht werden verschwundene, gesperrte und geänderte Funktionen. Anderes, das der Patch ändert, bleibt unerkannt – „läuft“ ist keine Garantie."
+msgstr "The check looks for removed, closed and changed functions. Other things the patch changes go unnoticed – “works” is no guarantee."
+
+#: wfa_patchscan
+msgid "Die Prüfung ging nicht: {error}"
+msgstr "The check did not work: {error}"
+
+#: wfa_patchscan
+msgid "und {n} weitere Stellen"
+msgstr "and {n} more places"
+
+#: wfa_patchscan
+msgid "Einige Dateien ließen sich nicht lesen."
+msgstr "Some files could not be read."
+
+#: wfa_patchscan
+msgid "Die Dateiliste von Blizzards Oberfläche ist unvollständig."
+msgstr "The file list of Blizzard's interface is incomplete."
+
+#: wfa_patchscan
+msgid "Kein Stand von Blizzards Oberfläche gefunden."
+msgstr "No version of Blizzard's interface found."
+
+#: wfa_patchscan
+msgid "Die Datei hat sich inzwischen geändert: {file}"
+msgstr "The file has changed in the meantime: {file}"
+
+#: wfa_patchscan
+msgid "Patch-Reparatur"
+msgstr "Patch fix"
+
+#: wfa_patchscan
+msgid "Nichts zu reparieren."
+msgstr "Nothing to fix."
+
+#: wfa_patchscan
+msgid "{folder} ist nur verknüpft und wird nicht verändert."
+msgstr "{folder} is only a link and will not be changed."
+
+#: wfa_patchscan
+msgid "{folder} hat keine freie Lizenz und wird nicht verändert."
+msgstr "{folder} has no free license and will not be changed."
+
+#: wfa_patchscan
+msgid "Die Reparatur wäre kein gültiges Lua: {file}"
+msgstr "The fix would not be valid Lua: {file}"
+
+#: wfa_patchscan
+msgid "Es gibt nichts zurückzunehmen."
+msgstr "There is nothing to undo."
+
+#: wfa_patchscan
+msgid "Die Sicherung ist nicht mehr da. Installiere das Addon neu."
+msgstr "The backup is gone. Reinstall the addon."
+
+#: wfa_patchscan
+msgid "Reparatur zurückgenommen."
+msgstr "Fix undone."
+
+#: wfa_patchscan
+msgid "1 Addon-Ordner geprüft: "
+msgid_plural "{n} Addon-Ordner geprüft: "
+msgstr[0] "1 addon folder checked: "
+msgstr[1] "{n} addon folders checked: "
+
+#: wfa_patchscan
+msgid "Reparatur für 1 Stelle"
+msgid_plural "Reparatur für {n} Stellen"
+msgstr[0] "Fix for 1 place"
+msgstr[1] "Fix for {n} places"
+
+#: wfa_patchscan
+msgid "1 Stelle repariert."
+msgid_plural "{n} Stellen repariert."
+msgstr[0] "1 place fixed."
+msgstr[1] "{n} places fixed."
+
+#: wfa_peril.py
+msgid "Im AddOns-Ordner liegt schon ein Ordner „ForeverPeril“, der nicht von diesem Programm stammt. Er wurde nicht angefasst."
+msgstr "The AddOns folder already contains a folder “ForeverPeril” that does not come from this program. It was not touched."
+
+#: wfa_peril.py
+msgid "Läuft das Spiel gerade, beende es einmal ganz und starte es neu: Bei einem neuen Addon-Ordner reicht /reload nicht."
+msgstr "If the game is running, quit it completely and start it again: /reload is not enough for a new addon folder."
+
+#: wfa_peril.py
+msgid "Die eingerichtete Version von Forever Peril ist neuer als die in diesem Programm. Sie bleibt."
+msgstr "The installed version of Forever Peril is newer than the one in this program. It stays."
+
+#: wfa_peril.py
+msgid "Fähigkeiten unbekannt"
+msgstr "abilities unknown"
+
+#: wfa_peril.py
+msgid "insgesamt mindestens {n} Tode"
+msgstr "at least {n} deaths in total"
+
+#: wfa_peril.py
+msgid "Tode: So viele Charaktere dieser Stufe sind laut Classic-Hardcore-Aufzeichnungen (Deathlog) mindestens an dem Gegner gestorben. Häufig getroffene Gegner stehen deshalb weiter oben, auch wenn der einzelne Kampf leichter ist."
+msgstr "Deaths: at least this many characters of this level died to the enemy according to the Classic Hardcore records (Deathlog). Enemies that players meet often therefore rank higher, even if the single fight is easier."
+
+#: wfa_peril.py
+msgid "Im AddOns-Ordner liegt ein fremder Ordner „ForeverPeril“."
+msgstr "The AddOns folder contains a foreign folder “ForeverPeril”."
+
+#: wfa_peril.py
+msgid "Forever Peril {version} ist eingerichtet, neuer als in diesem Programm."
+msgstr "Forever Peril {version} is installed, newer than in this program."
+
+#: wfa_peril.py
+msgid "  Gefahr   Stufe   Tode  Gegner"
+msgstr "  Risk     Level  Deaths Enemy"
+
+#: wfa_peril_ui.py
+msgid "Aufgezeichnete Tode"
+msgstr "Recorded deaths"
+
+#: wfa_peril_ui.py
+msgid "Gefahrenstufe"
+msgstr "Danger level"
+
+#: wfa_peril_ui.py
+msgid "Sortierung"
+msgstr "Sort by"
+
+#: wfa_peril_ui.py
+msgid "Tode auf der Stufe"
+msgstr "Deaths at this level"
+
+#: wfa_peril_ui.py
+msgid "Gefährliche normale Gegner"
+msgstr "Dangerous normal enemies"
+
+#: wfa_peril_ui.py
+msgid "Elite-Gegner"
+msgstr "Elite enemies"
+
+#: wfa_peril_ui.py
+msgid "{n}, davon gefährlich: {m}"
+msgstr "{n}, dangerous: {m}"
+
+#: wfa_peril_ui.py
+msgid "Ordner ersetzen …"
+msgstr "Replace folder …"
+
+#: wfa_peril_ui.py
+msgid "Der Ordner „ForeverPeril“ stammt nicht von diesem Programm. Er kommt in den Papierkorb des Managers und lässt sich von dort zurückholen."
+msgstr "The folder “ForeverPeril” does not come from this program. It goes to the manager's trash and can be restored from there."
+
+#: wfa_peril_ui.py
+msgid "Fremden Ordner ersetzen?"
+msgstr "Replace the foreign folder?"
+
+#: wfa_peril_ui.py
+msgid "Ersetzen"
+msgstr "Replace"
+
+#: wfa_peril_ui.py
+msgid "Forever Peril ist eingerichtet."
+msgstr "Forever Peril is installed."
+
+#: wfa_peril_ui.py
+msgid "Fremden Ordner entfernen?"
+msgstr "Remove the foreign folder?"
+
+#: wfa_patchscan
+msgid "{name} benutzt Blizzard selbst nicht mehr – möglicherweise fällt die Funktion weg."
+msgstr "Blizzard itself no longer uses {name} – the function may be going away."

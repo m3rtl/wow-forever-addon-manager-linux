@@ -57,6 +57,7 @@ class PatchdayDialog(_Base):
         self.upd_btn = self.button(row, _("Updates installieren"), self.on_update, suggested=True)
         self.off_btn = self.button(row, _("Veraltete vorübergehend abschalten"), self.on_disable)
         self.on_btn = self.button(row, _("Wieder einschalten"), self.on_enable)
+        self.button(row, _("Addon-Code prüfen …"), self.on_scan)
         self.body.pack_start(row, False, False, 0)
         self.load_sw = None
         if wfa_patchday.LOAD_OUTDATED_SUPPORTED:
@@ -106,6 +107,10 @@ class PatchdayDialog(_Base):
         if callable(fn):
             fn([i.pkg for i in self.rep.fixable])
             self.d.response(Gtk.ResponseType.CLOSE)
+
+    def on_scan(self):
+        import wfa_patchscan_ui
+        wfa_patchscan_ui.open_patchscan(self.app, self.d)
 
     def on_disable(self):
         if not wow_guard(self.d, self.mgr):
