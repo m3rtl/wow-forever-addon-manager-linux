@@ -503,11 +503,12 @@ class InputAndListTests(ManagerCase):
                              ("WI", "7032", "TomTom", "https://www.wowinterface.com/downloads/info7032"))
 
     def test_free_text_without_cf_key_searches_catalog(self):
-        self.assertEqual([c.ident for c in self.mgr.resolve_input("TomTom")], ["7032"])
+        # TomTom hat eine zugeordnete zweite Quelle: sie ersetzt den gleichen WoWInterface-Treffer
+        self.assertEqual([c.ident for c in self.mgr.resolve_input("TomTom")], [18808])
 
-    def test_cf_digit_input_unchanged(self):
+    def test_cf_digit_without_key_needs_second_source(self):
         with self.assertRaises(core.ApiError) as cm:
-            self.mgr.resolve_input("3358")
+            self.mgr.resolve_input("999999999")
         self.assertEqual(cm.exception.kind, "nokey")
 
     def test_wfa1_roundtrip(self):

@@ -912,8 +912,8 @@ class App:
                  if m.client_version
                  else _("Client-Interface {interface} (aus den Addons geschätzt)").format(interface=m.client_interface)]
         if state == "fehlt":
-            parts.append(colored(ORANGE, _("CurseForge: kein API-Key – kostenlos unter {url} erzeugen.").format(
-                url=core.CF_KEY_URL)))
+            parts.append(GLib.markup_escape_text(_(
+                "Ohne CurseForge-Schlüssel: Addons kommen direkt von ihren Autoren (Schlüssel freiwillig).")))
         elif state == "ungültig":
             parts.append(colored(RED, _("CurseForge: Key ungültig oder abgelehnt.")))
         else:
@@ -2804,7 +2804,10 @@ class App:
             wfa_companion_ui.offer_install(self)
         except Exception:  # noqa: BLE001
             traceback.print_exc()
-        if first and sum(1 for p in self.pkgs if p.source in SOURCE_NAMES) < STARTER_MIN_ADDONS:
+        few = sum(1 for p in self.pkgs if p.source in SOURCE_NAMES) < STARTER_MIN_ADDONS
+        if first and few and not mgr.api_key:   # Erststart ohne Schluessel: Paket waehlen und los
+            self.on_packs()
+        elif first and few:
             self.set_hint("starter", _("Neu hier? Die Starterpakete bringen eine gute Auswahl an Addons mit."),
                           self.on_packs, _("Pakete ansehen"))
         return False

@@ -1,0 +1,750 @@
+{
+ "format": "wfa-altsources-1",
+ "addons": {
+  "2154": {
+   "name": "Decursive",
+   "source": "gh:2072/Decursive",
+   "folders": [
+    "Decursive"
+   ],
+   "vfolder": "Decursive",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 2154 in Decursive-2.9.0-RC6-forever.zip (gh:2072/Decursive), geprueft 2026-12-29"
+   },
+   "author": "2072",
+   "why": "Entfernt Flüche und Gifte schnell."
+  },
+  "2703": {
+   "name": "PallyPower",
+   "source": "gh:AznamirWoW/PallyPower",
+   "folders": [
+    "PallyPower"
+   ],
+   "vfolder": "PallyPower",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 2703 in PallyPower-v1.6.15-classic.zip (gh:AznamirWoW/PallyPower), geprueft 2026-12-29"
+   },
+   "author": "AznamirWoW",
+   "why": "Segen im Griff"
+  },
+  "3358": {
+   "name": "DBM - Deadly Boss Mods",
+   "source": "gh:DeadlyBossMods/DeadlyBossMods",
+   "folders": [
+    "DBM-Brawlers",
+    "DBM-Core",
+    "DBM-GUI",
+    "DBM-Lairs-Midnight",
+    "DBM-Midnight",
+    "DBM-Raids-Midnight",
+    "DBM-StatusBarTimers",
+    "DBM-VPVEM"
+   ],
+   "vfolder": "DBM-Core",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 3358 in DBM-Core-12.1.30.zip (gh:DeadlyBossMods/DeadlyBossMods), geprueft 2026-12-29"
+   },
+   "author": "DeadlyBossMods",
+   "why": "Warnt vor Boss-Fähigkeiten und zeigt Timer."
+  },
+  "4558": {
+   "name": "Quartz",
+   "source": "gh:Nevcairiel/Quartz",
+   "folders": [
+    "Quartz"
+   ],
+   "vfolder": "Quartz",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 4558 in Quartz-3.8.0.zip (gh:Nevcairiel/Quartz), geprueft 2026-12-29"
+   },
+   "author": "Nevcairiel",
+   "why": "Bessere Zauberleiste mit Verzögerungsanzeige."
+  },
+  "4646": {
+   "name": "Pawn",
+   "source": "gh:VgerMods/Pawn",
+   "folders": [
+    "Pawn"
+   ],
+   "vfolder": "Pawn",
+   "proof": {
+    "kind": "readme",
+    "repo": "VgerMods/Pawn",
+    "slug": "pawn",
+    "evidence": "README des Autors-Repos VgerMods/Pawn verweist auf curseforge.com/wow/addons/pawn, geprueft 2026-12-29"
+   },
+   "author": "VgerMods",
+   "why": "Vergleicht Ausrüstung nach deinen Werten.",
+   "asset": "{tag}-Forever.zip"
+  },
+  "6273": {
+   "name": "BugSack",
+   "source": "gh:funkydude/BugSack",
+   "folders": [
+    "BugSack"
+   ],
+   "vfolder": "BugSack",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 6273 in BugSack-v12.1.14.zip (gh:funkydude/BugSack), geprueft 2026-12-29"
+   },
+   "author": "funkydude",
+   "why": "Zeigt Fehlermeldungen übersichtlich, hilfreich, wenn ein Addon Ärger macht."
+  },
+  "7473": {
+   "name": "Prat 3.0",
+   "source": "wi:10783",
+   "folders": [
+    "Prat-3.0"
+   ],
+   "vfolder": "Prat-3.0",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 7473 in Prat-3.0-3.9.124.zip (wi:10783), geprueft 2026-12-29"
+   },
+   "author": "QartemisT",
+   "why": "Chat mit mehr Möglichkeiten."
+  },
+  "7950": {
+   "name": "VuhDo",
+   "source": "wi:14239",
+   "folders": [
+    "VuhDo",
+    "VuhDoOptions"
+   ],
+   "vfolder": "VuhDo",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 7950 in VuhDo-v3.227.zip (wi:14239), geprueft 2026-12-29"
+   },
+   "author": "Iza",
+   "why": "Raidfenster für Heiler"
+  },
+  "8025": {
+   "name": "TellMeWhen",
+   "source": "gh:ascott18/TellMeWhen",
+   "folders": [
+    "TellMeWhen",
+    "TellMeWhen_Options"
+   ],
+   "vfolder": "TellMeWhen",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 8025 in TellMeWhen-12.1.6.zip (gh:ascott18/TellMeWhen), geprueft 2026-12-29"
+   },
+   "author": "ascott18",
+   "why": "Zeigt Abklingzeiten und Verstärkungen als Symbole."
+  },
+  "13501": {
+   "name": "Bartender4",
+   "source": "gh:Nevcairiel/Bartender4",
+   "folders": [
+    "Bartender4"
+   ],
+   "vfolder": "Bartender4",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 13501 in Bartender4-4.19.3.zip (gh:Nevcairiel/Bartender4), geprueft 2026-12-29"
+   },
+   "author": "Nevcairiel",
+   "why": "Aktionsleisten frei anordnen."
+  },
+  "13592": {
+   "name": "Masque",
+   "source": "gh:SFX-WoW/Masque",
+   "folders": [
+    "Masque"
+   ],
+   "vfolder": "Masque",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 13592 in Masque-12.1.8.zip (gh:SFX-WoW/Masque), geprueft 2026-12-29"
+   },
+   "author": "SFX-WoW",
+   "why": "Gibt Tasten ein einheitliches Aussehen."
+  },
+  "14154": {
+   "name": "HandyNotes",
+   "source": "gh:Nevcairiel/HandyNotes",
+   "folders": [
+    "HandyNotes"
+   ],
+   "vfolder": "HandyNotes",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 14154 in HandyNotes-v1.6.32.zip (gh:Nevcairiel/HandyNotes), geprueft 2026-12-29"
+   },
+   "author": "Nevcairiel",
+   "why": "Notizen und Fundorte auf der Karte."
+  },
+  "14376": {
+   "name": "Mapster",
+   "source": "gh:Nevcairiel/Mapster",
+   "folders": [
+    "Mapster"
+   ],
+   "vfolder": "Mapster",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 14376 in Mapster-1.14.0.zip (gh:Nevcairiel/Mapster), geprueft 2026-12-29"
+   },
+   "author": "Nevcairiel"
+  },
+  "14599": {
+   "name": "Routes",
+   "source": "gh:Nevcairiel/Routes",
+   "folders": [
+    "Routes"
+   ],
+   "vfolder": "Routes",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 14599 in Routes-v1.9.1.zip (gh:Nevcairiel/Routes), geprueft 2026-12-29"
+   },
+   "author": "Nevcairiel",
+   "why": "Plant Sammelrouten auf der Karte."
+  },
+  "15226": {
+   "name": "Grid2",
+   "source": "gh:michaelnpsp/Grid2",
+   "folders": [
+    "Grid2",
+    "Grid2LDB",
+    "Grid2Options"
+   ],
+   "vfolder": "Grid2",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 15226 in Grid2-4.1.18-forever.zip (gh:michaelnpsp/Grid2), geprueft 2026-12-29"
+   },
+   "author": "michaelnpsp",
+   "why": "Schlanke Raidfenster zum Heilen."
+  },
+  "15564": {
+   "name": "Clique",
+   "source": "wi:5108",
+   "folders": [
+    "Clique"
+   ],
+   "vfolder": "Clique",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 15564 in Clique-v5.2.1-release.zip (wi:5108), geprueft 2026-12-29"
+   },
+   "author": "Cladhaire",
+   "why": "Zauber per Mausklick direkt auf die Gruppenfenster legen."
+  },
+  "15936": {
+   "name": "SexyMap",
+   "source": "gh:funkydude/SexyMap",
+   "folders": [
+    "SexyMap"
+   ],
+   "vfolder": "SexyMap",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 15936 in SexyMap-v12.1.8.zip (gh:funkydude/SexyMap), geprueft 2026-12-29"
+   },
+   "author": "funkydude",
+   "why": "Minikarte anpassen."
+  },
+  "16442": {
+   "name": "DBM - Forever and Vanilla",
+   "source": "gh:DeadlyBossMods/DBM-Vanilla",
+   "folders": [
+    "DBM-Azeroth",
+    "DBM-Raids-Forever",
+    "DBM-Raids-Vanilla"
+   ],
+   "vfolder": "DBM-Azeroth",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 16442 in DBM-Vanilla_Forever-r847.zip (gh:DeadlyBossMods/DBM-Vanilla), geprueft 2026-12-29"
+   },
+   "author": "DeadlyBossMods",
+   "why": "Zusatzpaket, das DBM für WoW: Forever braucht."
+  },
+  "17718": {
+   "name": "Skada Damage Meter",
+   "source": "gh:zarnivoop/skada",
+   "folders": [
+    "Skada"
+   ],
+   "vfolder": "Skada",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 17718 in Skada-v2.11.2.zip (gh:zarnivoop/skada), geprueft 2026-12-29"
+   },
+   "author": "zarnivoop"
+  },
+  "17809": {
+   "name": "BlizzMove",
+   "source": "gh:Kiatra/BlizzMove",
+   "folders": [
+    "BlizzMove",
+    "BlizzMove_Debug"
+   ],
+   "vfolder": "BlizzMove",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 17809 in BlizzMove-v3.8.9.zip (gh:Kiatra/BlizzMove), geprueft 2026-12-29"
+   },
+   "author": "Kiatra",
+   "why": "Macht Fenster frei verschiebbar."
+  },
+  "18808": {
+   "name": "TomTom",
+   "source": "wi:7032",
+   "folders": [
+    "TomTom"
+   ],
+   "vfolder": "TomTom",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 18808 in TomTom-v4.5.0-release.zip (wi:7032), geprueft 2026-12-29"
+   },
+   "author": "Cladhaire",
+   "why": "Wegpfeil zu Koordinaten und Zielen."
+  },
+  "20338": {
+   "name": "Molinari",
+   "source": "gh:p3lim-wow/Molinari",
+   "folders": [
+    "Molinari"
+   ],
+   "vfolder": "Molinari",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 20338 in Molinari-120107.154-Release.zip (gh:p3lim-wow/Molinari), geprueft 2026-12-29"
+   },
+   "author": "p3lim-wow",
+   "why": "Zerlegt Kräuter und Erze mit einem Klick."
+  },
+  "20697": {
+   "name": "GTFO",
+   "source": "wi:17996",
+   "folders": [
+    "GTFO"
+   ],
+   "vfolder": "GTFO",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 20697 in GTFO-6.13.zip (wi:17996), geprueft 2026-12-29"
+   },
+   "author": "Zensunim",
+   "why": "Warnt vor Schaden am Boden."
+  },
+  "24541": {
+   "name": "idTip",
+   "source": "gh:silverwind/idTip",
+   "folders": [
+    "idTip"
+   ],
+   "vfolder": "idTip",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 24541 in idTip-12.1.12.zip (gh:silverwind/idTip), geprueft 2026-12-29"
+   },
+   "author": "silverwind",
+   "why": "Zeigt in Hinweisfenstern die Nummern von Gegenständen und Zaubern, nützlich bei Fragen im Chat."
+  },
+  "26120": {
+   "name": "GatherMate2",
+   "source": "gh:Nevcairiel/GatherMate2",
+   "folders": [
+    "GatherMate2",
+    "GatherMate2Storage_Dragonflight",
+    "GatherMate2Storage_Midnight",
+    "GatherMate2Storage_TheWarWithin"
+   ],
+   "vfolder": "GatherMate2",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 26120 in GatherMate2-1.52.8.zip (gh:Nevcairiel/GatherMate2), geprueft 2026-12-29"
+   },
+   "author": "Nevcairiel",
+   "why": "Merkt sich Fundorte von Kräutern und Erzen."
+  },
+  "26737": {
+   "name": "GatherMate2 Data (Original)",
+   "source": "gh:Nevcairiel/GatherMate2_Data",
+   "folders": [
+    "GatherMate2_Data"
+   ],
+   "vfolder": "GatherMate2_Data",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 26737 in GatherMate2_Data-v43.0.zip (gh:Nevcairiel/GatherMate2_Data), geprueft 2026-12-29"
+   },
+   "author": "Nevcairiel"
+  },
+  "27470": {
+   "name": "NugRunning",
+   "source": "gh:rgd87/NugRunning",
+   "folders": [
+    "NugRunning",
+    "NugRunningOptions"
+   ],
+   "vfolder": "NugRunning",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 27470 in NugRunning-12.1.10.zip (gh:rgd87/NugRunning), geprueft 2026-12-29"
+   },
+   "author": "rgd87",
+   "why": "Zeitanzeigen für Debuffs und Abklingzeiten."
+  },
+  "39928": {
+   "name": "RCLootCouncil",
+   "source": "gh:evil-morfar/RCLootCouncil2",
+   "folders": [
+    "RCLootCouncil"
+   ],
+   "vfolder": "RCLootCouncil",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 39928 in RCLootCouncil-3.26.4-forever.zip (gh:evil-morfar/RCLootCouncil2), geprueft 2026-12-29"
+   },
+   "author": "evil-morfar",
+   "why": "Beuteverteilung im Raid per Abstimmung."
+  },
+  "43975": {
+   "name": "NugEnergy",
+   "source": "gh:rgd87/NugEnergy",
+   "folders": [
+    "NugEnergy"
+   ],
+   "vfolder": "NugEnergy",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 43975 in NugEnergy-12.1.1.zip (gh:rgd87/NugEnergy), geprueft 2026-12-29"
+   },
+   "author": "rgd87",
+   "why": "Übersichtliche Mana- und Energieanzeige."
+  },
+  "91970": {
+   "name": "MaxDps Rotation Helper",
+   "source": "gh:kaminaris/MaxDps",
+   "folders": [
+    "MaxDps"
+   ],
+   "vfolder": "MaxDps",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 91970 in MaxDps-v11.4.9-forever.zip (gh:kaminaris/MaxDps), geprueft 2026-12-29"
+   },
+   "author": "kaminaris",
+   "why": "Schlägt den nächsten Zauber vor. Braucht zusätzlich das Modul für deine Klasse."
+  },
+  "99982": {
+   "name": "AdvancedInterfaceOptions",
+   "source": "gh:Stanzilla/AdvancedInterfaceOptions",
+   "folders": [
+    "AdvancedInterfaceOptions"
+   ],
+   "vfolder": "AdvancedInterfaceOptions",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 99982 in AdvancedInterfaceOptions-2.1.14.zip (gh:Stanzilla/AdvancedInterfaceOptions), geprueft 2026-12-29"
+   },
+   "author": "Stanzilla",
+   "why": "Schaltet versteckte Interface-Einstellungen frei."
+  },
+  "100547": {
+   "name": "Plater Nameplates",
+   "source": "gh:Tercioo/Plater-Nameplates",
+   "folders": [
+    "Plater"
+   ],
+   "vfolder": "Plater",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 100547 in Plater-v664.zip (gh:Tercioo/Plater-Nameplates), geprueft 2026-12-29"
+   },
+   "author": "Tercioo",
+   "why": "Namensplaketten, die Bedrohung deutlich anzeigen."
+  },
+  "101522": {
+   "name": "Interactive Wormholes",
+   "source": "gh:p3lim-wow/InteractiveWormholes",
+   "folders": [
+    "InteractiveWormholes"
+   ],
+   "vfolder": "InteractiveWormholes",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 101522 in InteractiveWormholes-120107.90-Release.zip (gh:p3lim-wow/InteractiveWormholes), geprueft 2026-12-29"
+   },
+   "author": "p3lim-wow",
+   "why": "Teleports der Ingenieure auf der Karte"
+  },
+  "327139": {
+   "name": "Guidelime",
+   "source": "gh:max-ri/Guidelime",
+   "folders": [
+    "Guidelime"
+   ],
+   "vfolder": "Guidelime",
+   "proof": {
+    "kind": "readme",
+    "repo": "max-ri/Guidelime",
+    "slug": "guidelime",
+    "evidence": "README des Autors-Repos max-ri/Guidelime verweist auf curseforge.com/wow/addons/guidelime, geprueft 2026-12-29"
+   },
+   "author": "max-ri",
+   "why": "Levelführer direkt im Spiel."
+  },
+  "334372": {
+   "name": "Questie",
+   "source": "gh:Questie/Questie",
+   "folders": [
+    "Questie",
+    "QuestieDB",
+    "QuestieTrace"
+   ],
+   "vfolder": "Questie",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 334372 in Questie-v12.23.0+v1.1.18.zip (gh:Questie/Questie), geprueft 2026-12-29"
+   },
+   "author": "Questie",
+   "why": "Zeigt Quests und Ziele auf der Karte.",
+   "tag_prefix": "bundle/"
+  },
+  "355497": {
+   "name": "ThreatClassic2",
+   "source": "gh:dfherr/ThreatClassic2",
+   "folders": [
+    "ThreatClassic2"
+   ],
+   "vfolder": "ThreatClassic2",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 355497 in ThreatClassic2-2.81-forever.zip (gh:dfherr/ThreatClassic2), geprueft 2026-12-29"
+   },
+   "author": "dfherr",
+   "why": "Zeigt, wer wie viel Bedrohung hat."
+  },
+  "398385": {
+   "name": "TankHelper",
+   "source": "gh:d4kir92/TankHelper",
+   "folders": [
+    "TankHelper"
+   ],
+   "vfolder": "TankHelper",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 398385 in TankHelper-v1.12.34-forever.zip (gh:d4kir92/TankHelper), geprueft 2026-12-29"
+   },
+   "author": "d4kir92",
+   "why": "Markierungen setzen und Pull-Timer starten."
+  },
+  "445339": {
+   "name": "Skillet",
+   "source": "gh:b-morgan/Skillet",
+   "folders": [
+    "Skillet"
+   ],
+   "vfolder": "Skillet",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 445339 in Skillet-5.74.zip (gh:b-morgan/Skillet), geprueft 2026-12-29"
+   },
+   "author": "b-morgan",
+   "why": "übersichtliches Herstellungsfenster"
+  },
+  "498475": {
+   "name": "Profession Shopping List",
+   "source": "gh:Slackluster/ProfessionShoppingList",
+   "folders": [
+    "ProfessionShoppingList"
+   ],
+   "vfolder": "ProfessionShoppingList",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 498475 in ProfessionShoppingList-v248.zip (gh:Slackluster/ProfessionShoppingList), geprueft 2026-12-29"
+   },
+   "author": "Slackluster",
+   "why": "Einkaufsliste für Rezepte und Material."
+  },
+  "646134": {
+   "name": "MoveAny",
+   "source": "gh:d4kir92/MoveAny",
+   "folders": [
+    "MoveAny"
+   ],
+   "vfolder": "MoveAny",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 646134 in MoveAny-v1.14.71-forever.zip (gh:d4kir92/MoveAny), geprueft 2026-12-29"
+   },
+   "author": "d4kir92",
+   "why": "Alle Fenster frei verschieben."
+  },
+  "649417": {
+   "name": "SpellActivationOverlay",
+   "source": "gh:ennvina/spellactivationoverlay",
+   "folders": [
+    "SpellActivationOverlay"
+   ],
+   "vfolder": "SpellActivationOverlay",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 649417 in SpellActivationOverlay-3.2.5-forever.zip (gh:ennvina/spellactivationoverlay), geprueft 2026-12-29"
+   },
+   "author": "ennvina",
+   "why": "Zeigt aufleuchtende Zauber groß in der Bildmitte.",
+   "asset": "SpellActivationOverlay-{version}-forever.zip"
+  },
+  "942432": {
+   "name": "BetterBags",
+   "source": "gh:Cidan/BetterBags",
+   "folders": [
+    "BetterBags"
+   ],
+   "vfolder": "BetterBags",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 942432 in BetterBags-v0.9.7.zip (gh:Cidan/BetterBags), geprueft 2026-12-29"
+   },
+   "author": "Cidan"
+  },
+  "1489106": {
+   "name": "Priestly",
+   "source": "gh:Spotnick2/priestly",
+   "folders": [
+    "Priestly"
+   ],
+   "vfolder": "Priestly",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 1489106 in Priestly-v2.4.0-forever.zip (gh:Spotnick2/priestly), geprueft 2026-12-29"
+   },
+   "author": "Spotnick2",
+   "why": "Buffs bequem verwalten"
+  },
+  "1500692": {
+   "name": "iSealTwist",
+   "source": "gh:Crasling/iSealTwist",
+   "folders": [
+    "iSealTwist"
+   ],
+   "vfolder": "iSealTwist",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 1500692 in iSealTwist-0.11.3-forever.zip (gh:Crasling/iSealTwist), geprueft 2026-12-29"
+   },
+   "author": "Crasling",
+   "why": "Hilfe beim Siegel-Wechsel"
+  },
+  "1545112": {
+   "name": "Magely",
+   "source": "gh:Spotnick2/Magely",
+   "folders": [
+    "Magely"
+   ],
+   "vfolder": "Magely",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 1545112 in Magely-v1.4.0-forever.zip (gh:Spotnick2/Magely), geprueft 2026-12-29"
+   },
+   "author": "Spotnick2",
+   "why": "Buffs bequem verwalten"
+  },
+  "1696795": {
+   "name": "QuestieDB",
+   "included_in": 334372,
+   "folders": [
+    "QuestieDB"
+   ],
+   "vfolder": "QuestieDB",
+   "why": "Datenpaket, das Questie braucht.",
+   "proof": {
+    "kind": "readme",
+    "repo": "Questie/Questie",
+    "slug": "questiedb",
+    "evidence": "Ordner liegt im offiziellen Download von gh:Questie/Questie; README verweist auf curseforge.com/wow/addons/questiedb, geprueft 2026-12-29"
+   }
+  },
+  "1705762": {
+   "name": "SkillUp Forever",
+   "source": "gh:cjber/skillup-forever",
+   "folders": [
+    "SkillUpForever"
+   ],
+   "vfolder": "SkillUpForever",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 1705762 in SkillUpForever-v1.24.3-forever.zip (gh:cjber/skillup-forever), geprueft 2026-12-29"
+   },
+   "author": "cjber",
+   "why": "Hilft beim Aufsteigen in Berufen."
+  },
+  "1715423": {
+   "name": "OverpowerAlert",
+   "source": "gh:theliahh/OverpowerAlert",
+   "folders": [
+    "OverpowerAlert"
+   ],
+   "vfolder": "OverpowerAlert",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 1715423 in OverpowerAlert-1.3.53-forever.zip (gh:theliahh/OverpowerAlert), geprueft 2026-12-29"
+   },
+   "author": "theliahh",
+   "why": "meldet Überwältigen"
+  },
+  "1749915": {
+   "name": "Profession Tooltip",
+   "source": "gh:KushGene/profession-tooltip",
+   "folders": [
+    "ProfessionTooltip"
+   ],
+   "vfolder": "ProfessionTooltip",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 1749915 in ProfessionTooltip-v1.7.0-forever.zip (gh:KushGene/profession-tooltip), geprueft 2026-12-29"
+   },
+   "author": "KushGene",
+   "why": "zeigt im Tooltip, welche Rezepte einen Gegenstand brauchen"
+  },
+  "1757790": {
+   "name": "Gather Radar",
+   "source": "gh:Pirson-s-Addons/GatherRadar",
+   "folders": [
+    "GatherRadar",
+    "GatherRadar_Data"
+   ],
+   "vfolder": "GatherRadar",
+   "proof": {
+    "kind": "toc",
+    "evidence": "## X-Curse-Project-ID: 1757790 in GatherRadar-v1.10.zip (gh:Pirson-s-Addons/GatherRadar), geprueft 2026-12-29"
+   },
+   "author": "Pirson-s-Addons",
+   "why": "zeigt Erz- und Kräuterfunde als Radar"
+  }
+ },
+ "replacements": {
+  "61284": {
+   "cf": 17718
+  },
+  "1592": {
+   "cf": 942432
+  },
+  "298842": {
+   "cf": 14376
+  },
+  "350035": {
+   "cf": 26737
+  },
+  "2489": {
+   "cf": 18808
+  },
+  "1711528": {
+   "cf": 1705762
+  }
+ }
+}

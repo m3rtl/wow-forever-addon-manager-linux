@@ -6,8 +6,9 @@ from pathlib import Path
 import gi
 
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gtk, Pango  # noqa: E402
+from gi.repository import GLib, Gtk, Pango  # noqa: E402
 
+import wfa_altsources as A  # noqa: E402
 import wfa_gui as G  # noqa: E402
 import wfa_packs as P  # noqa: E402
 import wfa_expert as X  # noqa: E402
@@ -16,7 +17,8 @@ from wfa_i18n import N_, _, ngettext  # noqa: E402
 
 STATE_TEXT = {"installed": N_("installiert"), "missing": N_("fehlt"), "declined": N_("abgelehnt"),
               "queued": N_("im Spiel zu installieren"), "fork_missing": N_("kein WeakAuras-Addon"),
-              "unlisted": N_("nicht mehr in der Liste")}
+              "unlisted": N_("nicht mehr in der Liste"), "browser": N_("nur bei CurseForge"),
+              "replaced": N_("Ersatz installiert")}
 KIND_TEXT = {"addon": N_("Addon"), "aura": N_("WeakAura")}
 
 # Spalten der Eintragsliste
@@ -68,6 +70,10 @@ class PacksDialog(_Base):
         page.pack_start(_wrap_label(_(
             "Fertige Zusammenstellungen für den Einstieg. Häkchen setzen oder entfernen und auf „Installieren“ "
             "klicken. Der Manager installiert nur, was noch fehlt, und löscht nie etwas."), dim=True), False, False, 0)
+        if self.mgr.use_alt():
+            page.pack_start(_wrap_label(_(
+                "Du brauchst dafür keinen CurseForge-Schlüssel: Die Addons kommen direkt von ihren Autoren. Einen "
+                "Schlüssel kannst du später in den Einstellungen ergänzen.")), False, False, 0)
         paned = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL)
         self.st_store = Gtk.ListStore(str, str, str)               # Name, Zaehler, Index
         self.st_tree = Gtk.TreeView(model=self.st_store, headers_visible=False)
@@ -85,6 +91,7 @@ class PacksDialog(_Base):
         right.pack_start(self.st_desc, False, False, 0)
         self.st_entries = self.make_entries()
         right.pack_start(_scroller(self.st_entries), True, True, 0)
+        right.pack_start(self.make_alt_row(self.st_entries), False, False, 0)
         row = Gtk.Box(spacing=8)
         self.st_install = self.button(row, _("Installieren"), self.on_starter_install, suggested=True)
         self.st_hint = Gtk.Label(xalign=0, wrap=True)
@@ -109,7 +116,48 @@ class PacksDialog(_Base):
         _text_col(tree, _("Stand"), E_STATE)
         tree.set_tooltip_column(E_WHY)
         tree._store = store
+        tree._rows = {}
         return tree
+
+    def make_alt_row(self, tree):
+        """Knoepfe fuer Eintraege, die es nur bei CurseForge gibt; nur sichtbar, wenn so einer markiert ist."""
+        row = Gtk.Box(spacing=8, no_show_all=True)
+        note = _wrap_label(dim=True)
+        browser = self.button(row, _("Im Browser laden"), lambda: self.on_browser(tree))
+        other = self.button(row, _("Ersatz installieren"), lambda: self.on_replacement(tree))
+        row.pack_start(note, True, True, 0)
+
+        def changed(*_a):
+            r = self.selected_row(tree)
+            show = r is not None and r.state in ("browser", "replaced")
+            row.set_visible(show)
+            if not show:
+                return
+            for w in (browser, note):
+                w.set_visible(True)
+            other.set_visible(bool(r.other) and r.state == "browser")
+            note.set_text(_("Ersatz: {other}").format(other=r.other_name) if r.other_name else "")
+        tree.get_selection().connect("changed", changed)
+        return row
+
+    def selected_row(self, tree):
+        model, it = tree.get_selection().get_selected()
+        return tree._rows.get(model[it][E_ID]) if it else None
+
+    def on_browser(self, tree):
+        r = self.selected_row(tree)
+        if r is None:
+            return
+        app, name, url = self.app, r.name, A.cf_page(r.ident.split(":", 1)[1])
+        self.d.response(Gtk.ResponseType.CLOSE)    # der Browser-Download hat eigene Fenster
+        GLib.idle_add(lambda: app.browser_queue([(name, None, url)]) and False)
+
+    def on_replacement(self, tree):
+        r = self.selected_row(tree)
+        if r is None or not r.other:
+            return
+        pack = P.Pack("ersatz", r.other_name, addons=[P.PackAddon(r.other, r.other_name)])
+        self.install(pack, set(), self.on_starter_select)
 
     def on_toggle(self, store, path):
         if store[path][E_SENS]:
@@ -119,6 +167,7 @@ class PacksDialog(_Base):
         """Zeilen eines Pakets; Pflicht-Eintraege sind angehakt und nicht abwaehlbar, fehlende optionale nach Vorgabe."""
         store = tree._store
         store.clear()
+        tree._rows = {r.ident: r for r in st.rows}
         for r in st.rows:
             check = r.state in ("installed", "queued") or (r.state == "missing" and (not r.optional or default_checked))
             sens = r.state in ("missing", "declined") and r.optional
@@ -148,8 +197,12 @@ class PacksDialog(_Base):
         self.fill_entries(self.st_entries, p, st, default_checked=True)
         n = len(st.of("missing"))
         self.st_install.set_sensitive(n > 0)
-        self.st_hint.set_text(_("Alles schon installiert.") if not n else ngettext(
-            "{n} Eintrag fehlt noch.", "{n} Einträge fehlen noch.", n).format(n=n))
+        only = len(st.of("browser"))
+        hint = [ngettext("{n} Eintrag fehlt noch.", "{n} Einträge fehlen noch.", n).format(n=n)] if n else []
+        if only:
+            hint.append(ngettext("{n} Addon gibt es nur bei CurseForge (Zeile anklicken).",
+                                 "{n} Addons gibt es nur bei CurseForge (Zeile anklicken).", only).format(n=only))
+        self.st_hint.set_text(" ".join(hint) or _("Alles schon installiert."))
 
     def chosen(self, tree):
         """Kennungen der angehakten, noch fehlenden optionalen Eintraege."""
@@ -224,6 +277,7 @@ class PacksDialog(_Base):
         page.pack_start(self.sub_info, False, False, 0)
         self.sub_entries = self.make_entries()
         page.pack_start(_scroller(self.sub_entries), True, True, 0)
+        page.pack_start(self.make_alt_row(self.sub_entries), False, False, 0)
         row = Gtk.Box(spacing=8)
         self.sub_install = self.button(row, _("Fehlende installieren"), self.on_sub_install, suggested=True)
         self.sub_auto = Gtk.CheckButton(label=_("Pflicht-Addons automatisch installieren (nur wenn WoW nicht läuft)"))
@@ -292,6 +346,8 @@ class PacksDialog(_Base):
         miss = len(st.of("missing"))
         self.sub_install.set_sensitive(miss > 0)
         notes = []
+        if st.of("browser"):
+            notes.append(_("Nur bei CurseForge: {names}").format(names=", ".join(r.name for r in st.of("browser"))))
         if miss:
             notes.append(ngettext("{n} Eintrag fehlt noch.", "{n} Einträge fehlen noch.", miss).format(n=miss))
         else:

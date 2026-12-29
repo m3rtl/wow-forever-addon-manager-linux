@@ -17,10 +17,11 @@ from pathlib import Path
 from wfa_i18n import _
 from wfa_base import (ApiError, BROWSER_UA, CF_CDNS, CF_SITE, Candidate, DL_ATTEMPTS, DL_BACKOFF, DL_PARALLEL, IMAGE_CACHE_DAYS,
                       IMAGE_CACHE_MAX, IMAGE_HOSTS, InstallPlan, MAX_IMAGE, Package, STAGE_MAX_AGE)
+from wfa_altsources import by_folder as alt_by_folder, by_repo as alt_by_repo, gh_remote, page_of as alt_page
 from wfa_files import _expand, find_addon_dirs, safe_extract
 from wfa_http import _Redirect, _open, check_zip, download_file, fmt_size
 from wfa_pins import _pin_record
-from wfa_sources import CurseForge, _html_to_text, channel_types, gh_latest, gh_releases, is_zip_url, parse_github
+from wfa_sources import CurseForge, _html_to_text, channel_types, gh_releases, is_zip_url, parse_github
 from wfa_toc import forever_toc
 from wfa_wowi import page_url as wi_page_url, parse_wowi
 
@@ -48,6 +49,9 @@ class PlanMixin:
     def browse(self, query="", sort="downloads", page=0, page_size=20, category=None, author=None, desc=None):
         """Eine Seite Forever-Addons; -> (Kandidaten, has_more). category/author: CF-IDs zum Eingrenzen."""
         page_size = max(1, min(int(page_size), 49))
+        if not self.api_key:   # ohne Schluessel: Addons mit Quelle beim Autor statt leerer Liste
+            res, start = self.alt_search(query), max(0, int(page)) * page_size
+            return res[start:start + page_size], len(res) > start + page_size
         try:
             res = self._cf().browse((query or "").strip(), self._tid(), sort, max(0, int(page)), page_size,
                                     category=category, author=author, desc=desc)
@@ -116,6 +120,8 @@ class PlanMixin:
 
     def categories(self):
         """CurseForge-Addon-Kategorien (einmal je Sitzung geladen) -> [dict(id, name, parent)]."""
+        if not self.api_key:
+            return []
         cats = self.__dict__.get("_categories")
         if cats is None:
             cats = self.__dict__["_categories"] = self._cf().categories()
@@ -128,6 +134,12 @@ class PlanMixin:
             for spec in self._specs():
                 if self._spec_cf_id(spec) == cand.ident:
                     key, meta = spec["key"], {k: spec.get(k) for k in ("vfolder", "gh") if spec.get(k)}
+            alt = self.alt_entry(cand.ident)
+            if alt and alt.get("source"):
+                kind, ident = alt["source"].split(":", 1)
+                meta = dict(meta, **{kind: ident})
+                return Package(key, cand.name, [], source=kind.upper(), cf_mod_id=int(cand.ident),
+                               page_url=alt_page(alt), meta=meta)
             return Package(key, cand.name, [], source="CF", cf_mod_id=int(cand.ident), page_url=cand.page_url, meta=meta)
         if cand.source == "WI":
             uid = str(cand.ident)
@@ -145,9 +157,17 @@ class PlanMixin:
         return Package(key, cand.name, [], source="GH", page_url=cand.page_url or f"https://github.com/{repo}", meta=meta)
 
     def featured(self):
+        if not self.api_key:
+            return self.alt_search()
         return [self._candidate(m) for m in {m["id"]: m for m in self._cf().featured(self._tid())}.values()]
 
     def search(self, q):
+        if not self.api_key:
+            found = self.alt_search(q)
+            known = {c.page_url for c in found}   # dieselbe Datei nicht doppelt anbieten
+            with contextlib.suppress(ApiError):
+                found += [c for c in self._wi_search(q) if c.page_url not in known]
+            return found
         try:
             res = self._cf().search(q, self._tid())
         except ApiError as e:
@@ -169,6 +189,11 @@ class PlanMixin:
         if repo:
             return [Candidate("GH", repo, repo.split("/")[1], repo.split("/")[0], "", 0, None,
                               False, f"https://github.com/{repo}")]
+        if t.isdigit() and self.use_alt():
+            e = self.alt_entry(int(t))
+            if not e:
+                raise self.alt_missing_error(int(t))
+            return [self.alt_candidate(e)]
         if t.isdigit():
             return [self._candidate(self._cf().get(f"/v1/mods/{int(t)}")["data"])]
         if re.match(r"^https?://", t):
@@ -319,6 +344,8 @@ class PlanMixin:
             for spec in self._specs():
                 if self._spec_cf_id(spec) == cand.ident:
                     key, meta = spec["key"], {k: spec.get(k) for k in ("vfolder", "gh") if spec.get(k)}
+            if self.use_alt():
+                return self.plan_alt(int(cand.ident), cand.name, channel=channel)
             rem = self._cf().latest(int(cand.ident), self._tid(), channel or self.allowed_types(key))
             if not rem:
                 raise ApiError(_("Keine Forever-Datei bei CurseForge."), "nofile")
@@ -339,7 +366,10 @@ class PlanMixin:
         for spec in self._specs():
             if spec.get("gh") == repo:
                 key, meta = spec["key"], {k: spec.get(k) for k in ("vfolder", "gh", "tag_prefix", "asset_regex") if spec.get(k)}
-        rem = gh_latest(repo, dict(meta), channel_types(channel) if channel else self.allowed_types(key))
+        known = alt_by_repo(repo)
+        if known and self.use_alt():   # gleiche Kennung wie ueber die CurseForge-ID
+            return self.plan_alt(known["cf"], cand.name, channel=channel)
+        rem = gh_remote(repo, dict(meta), channel_types(channel) if channel else self.allowed_types(key))
         if not rem:
             raise ApiError(_("Kein GitHub-Release mit Forever-Zip gefunden."), "nofile")
         meta.setdefault("gh", repo)

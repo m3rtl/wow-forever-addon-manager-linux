@@ -53,7 +53,8 @@ def forever_toc(folder, client=DEFAULT_CLIENT):
     n = folder.name
     files = toc_files(folder)
     chosen = None
-    for cand in (f"{n}_Forever.toc", f"{n}-Forever.toc", f"{n}.toc"):
+    # "Camelot" ist der zweite Name, unter dem Autoren die Forever-TOC ablegen
+    for cand in (f"{n}_Forever.toc", f"{n}-Forever.toc", f"{n}_Camelot.toc", f"{n}-Camelot.toc", f"{n}.toc"):
         if cand.lower() in files:
             chosen = folder / files[cand.lower()]
             break

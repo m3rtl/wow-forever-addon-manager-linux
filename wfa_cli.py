@@ -1084,6 +1084,8 @@ def packs_cmd(mgr, action):
         print(_("{name} ({mode}): {n} fehlen, {m} optional").format(name=pack.name, mode=mode, n=len(miss), m=len(st.missing_optional)))
         for r in miss:
             print("    " + r.name)
+        if st.of("browser"):
+            print("  " + _("Nur bei CurseForge: {names}").format(names=", ".join(r.name for r in st.of("browser"))))
         if action != "apply" or not miss:
             continue
         allowed, ask = wfa_packs.auto_installable(sub, st)

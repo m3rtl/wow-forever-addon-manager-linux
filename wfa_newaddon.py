@@ -133,6 +133,8 @@ class NewAddonDialog(Gtk.Dialog):
         self._build_direct()
         self.stack.connect("notify::visible-child-name", lambda *_: self._update_btn())
         self.show_all()
+        if self.alt:   # Sortierung und Kategorien gibt es nur mit der CurseForge-Suche
+            self.sort_box.hide()
         self.hint_box.hide()
         self.chip_box.hide()
         self.cat_combo.hide()
@@ -276,6 +278,13 @@ class NewAddonDialog(Gtk.Dialog):
         bar = Gtk.Box(spacing=6)
         self.status = Gtk.Label(xalign=0, hexpand=True, label=_("Lade Addons …"), ellipsize=Pango.EllipsizeMode.END)
         bar.pack_start(self.status, True, True, 0)
+        self.alt = self.mgr.use_alt() and not self.mgr.api_key
+        if self.alt:
+            note = Gtk.Label(xalign=0, wrap=True, label=_(
+                "Ohne CurseForge-Schlüssel siehst du hier die Addons, die ihre Autoren selbst bereitstellen. Mit "
+                "Schlüssel (Einstellungen) kannst du alle durchsuchen."))
+            note.get_style_context().add_class("wfa-dim")
+            page.pack_start(note, False, False, 0)
         self.pager = Gtk.Box(spacing=6)
         self.prev_btn = Gtk.Button(label=_("‹ Zurück"), tooltip_text=_("Vorherige Seite (Alt+←)"))
         self.next_btn = Gtk.Button(label=_("Weiter ›"), tooltip_text=_("Nächste Seite (Alt+→)"))
@@ -486,7 +495,7 @@ class NewAddonDialog(Gtk.Dialog):
         G.run_in_thread(self.mgr.featured, done)
 
     def _set_controls(self, full):
-        self.sort_box.set_visible(full)
+        self.sort_box.set_visible(full and not self.alt)
         self.pager.set_visible(full)
         self.cat_combo.set_visible(full and bool(self.categories))
         if not full and self.author:
@@ -559,7 +568,7 @@ class NewAddonDialog(Gtk.Dialog):
             name = f"<b>{GLib.markup_escape_text(c.name)}</b>"
             if c.has_forever is False:
                 name = f"<span alpha='60%'>{name}</span>"
-            self.store.append([c, pb, name, c.author or "", fmt_downloads(c.downloads), fmt_date(c.updated), self._status(c)])
+            self.store.append([c, pb, name, c.author or "", fmt_downloads(c.downloads) if c.downloads or not self.alt else "–", fmt_date(c.updated), self._status(c)])
             self._request(c.thumbnail_url, LOGO_SMALL)
         if len(self.filtered):
             self.tree.scroll_to_point(0, 0)
@@ -669,7 +678,7 @@ class NewAddonDialog(Gtk.Dialog):
         col.pack_start(t, False, False, 0)
         if c.author:
             col.pack_start(Gtk.Label(label=_("von {author}").format(author=c.author), xalign=0), False, False, 0)
-        meta = [_("{count} Downloads").format(count=fmt_downloads(c.downloads))]
+        meta = [] if self.alt and not c.downloads else [_("{count} Downloads").format(count=fmt_downloads(c.downloads))]
         if c.updated:
             meta.append(_("aktualisiert {date}").format(date=fmt_date(c.updated)))
         st = self._status(c)

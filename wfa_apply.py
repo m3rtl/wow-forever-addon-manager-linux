@@ -272,7 +272,7 @@ class ApplyMixin:
                 self.cfg["channels"][plan.key] = info["channel"]
             if info.get("save_package"):
                 meta = info.get("meta") or {}
-                sp = {k: meta.get(k) for k in ("gh", "tag_prefix", "asset_regex", "wi") if meta.get(k)}
+                sp = {k: meta.get(k) for k in ("gh", "tag_prefix", "asset_regex", "wi", "cf") if meta.get(k)}
                 self.cfg["packages"][plan.key] = dict(sp, key=plan.key, name=plan.name, folders=names,
                                                       vfolder=info.get("vfolder"))
             elif plan.key in self.cfg["packages"]:
