@@ -273,6 +273,29 @@ class TestSafety(OfflineCase):
         tipp = next(t for t in N.advise(c, [c], gear=clear) if t.id == "better").text
         self.assertIn("Richtwert", tipp)
 
+    def test_below_level_60_stamina_and_armor_are_not_traded_away(self):
+        tips = {1: tip("Fest", ("Brust", "Leder"), "200 Rüstung", "+15 Ausdauer"),
+                2: tip("Duenn", ("Brust", "Leder"), "20 Rüstung", "+2 Beweglichkeit"),
+                3: tip("Stark", ("Brust", "Leder"), "20 Rüstung", "+90 Beweglichkeit")}
+        at = lambda n: plan_of(tips, carrying(wearing(mk(cls="ROGUE", level=20, talents=[0, 9, 0]), s5=1), n))
+        self.assertEqual((at(2).changes, at(2).unsure), ([], True))
+        self.assertEqual(names(at(3)), {(5, "3")})
+
+    def test_empty_off_hand_needs_proof_of_dual_wield(self):
+        tips = {1: weapon("Schwert", "Einhändig", "Schwert", 20), 2: weapon("Dolch", "Einhändig", "Dolch", 9)}
+        rogue = lambda **kw: carrying(wearing(mk(cls="ROGUE", talents=[0, 9, 0], **kw), s16=1), 2)
+        self.assertEqual(plan_of(tips, rogue()).changes, [])
+        self.assertEqual(names(plan_of(tips, rogue(dual_wield=True))), {(17, "2")})
+
+    def test_mail_needs_a_noticeable_gain(self):
+        tips = {1: tip("Kaum", ("Finger", ""), "+3 Beweglichkeit"), 2: tip("Deutlich", ("Finger", ""), "+20 Beweglichkeit")}
+        for n, expected in ((1, set()), (2, {(11, "2")})):
+            me = mk(cls="ROGUE", talents=[0, 9, 0])
+            alt = carrying(mk("Alt", level=10), n)
+            self.assertEqual(names(plan_of(tips, me, [alt])), expected)
+        own = carrying(mk(cls="ROGUE", talents=[0, 9, 0]), 1)       # in den eigenen Taschen reicht wenig
+        self.assertEqual(names(plan_of(tips, own)), {(11, "1")})
+
     def test_points_are_whole_numbers(self):
         tips = {1: tip("Ring", ("Finger", ""), "+9 Intelligenz")}
         head = G.plan_lines(plan_of(tips, carrying(mk(), 1)))[0]
@@ -281,7 +304,7 @@ class TestSafety(OfflineCase):
 
 class TestPlan(OfflineCase):
     TIPS = {(1, 0, ""): tip("Alte Robe", ("Brust", "Stoff"), "+2 Intelligenz"),
-            (2, 0, ""): tip("Neue Robe", "Wird beim Anlegen gebunden", ("Brust", "Stoff"), "+12 Intelligenz"),
+            (2, 0, ""): tip("Neue Robe", "Wird beim Anlegen gebunden", ("Brust", "Stoff"), "+42 Intelligenz"),
             (3, 0, ""): tip("Stab", ("Zweihändig", "Stab"), "+20 Intelligenz"),
             (4, 0, ""): tip("Dolch", ("Einhändig", "Dolch"), "+3 Intelligenz")}
 
@@ -410,7 +433,7 @@ class TestExact(OfflineCase):
         rng = random.Random(11)
         allowed = {"head": (1,), "finger": (11, 12), "1h": (16, 17), "2h": (16,), "oh": (17,)}
         char, profile = mk(cls="ROGUE"), G.PROFILES["rogue-combat"]
-        char.class_file = "WARRIOR"
+        char.class_file, char.dual_wield = "WARRIOR", True
         for run in range(150):
             cands = []
             for n in range(rng.randint(2, 6)):
@@ -475,6 +498,8 @@ def reference(char, profile, sets, infos, worn, bags, base_hit):
     def clear(new, old):
         deltas = [worth(k, new.get(k, 0)) - worth(k, old.get(k, 0)) for k in set(new) | set(old)]
         win, loss = sum(d for d in deltas if d > 0), -sum(d for d in deltas if d < 0)
+        lost = old.get("sta", 0) - new.get("sta", 0) + (old.get("armor", 0) - new.get("armor", 0)) / 10
+        loss += max(0, lost) * max(weights.get(k, 0) for k in ("str", "agi", "int", "sd", "heal"))
         return win > 0 and win >= 2 * loss
 
     def fits(a, b):
@@ -507,8 +532,9 @@ def reference(char, profile, sets, infos, worn, bags, base_hit):
     groups.append(rings)
     now = {s: worn[s] for s in (16, 17) if s in worn}
     mh, oh = now.get(16), now.get(17)
+    dual = char.dual_wield or bool(oh and infos[oh].type != "shield")
     mains = free("1h", "2h") + ([mh] if mh else [])
-    offs = free("oh") + (free("1h") if G.dual_wields(char) else []) + ([oh] if oh else [])
+    offs = free("oh") + (free("1h") if dual else []) + ([oh] if oh else [])
     hands = [now]
     for m in mains + ([] if mh else [None]):
         two = bool(m) and infos[m].slot == "2h"              # raeumt auch die Nebenhand
@@ -582,10 +608,11 @@ class TestRulesExact(OfflineCase):
         for n in fam[1:]:
             infos[n].family = ""            # angelegt ist immer etwas Erlaubtes
         level = rng.choice((60, 60, 45))
-        char = mk(cls=cls, level=level)
-        if not all(G.can_use(infos[n], char) for n in list(worn.values()) + bags):
-            bags = [n for n in bags if G.can_use(infos[n], char)]
-            worn = {s: n for s, n in worn.items() if G.can_use(infos[n], char)}
+        char = mk(cls=cls, level=level, dual_wield=rng.random() < 0.5)
+        off = infos[worn[17]] if 17 in worn else None
+        if not all(G.can_use(infos[n], char, off) for n in list(worn.values()) + bags):
+            bags = [n for n in bags if G.can_use(infos[n], char, off)]
+            worn = {s: n for s, n in worn.items() if G.can_use(infos[n], char, off)}
         if rng.random() < 0.5:
             char.base = {"hit": float(rng.randint(0, 30))}
         char.gear = [A.GearItem(s, str(n), n) for s, n in worn.items()]
@@ -661,7 +688,7 @@ class TestSettings(OfflineCase):
             self.assertEqual(G.cli_gear(mgr, "aria", out.append), 0)
             self.assertEqual(G.cli_gear(mgr, "niemand", out.append), 1)
         text = "\n".join(out)
-        for part in ("Aria – Schaden", "Brust: Neue Robe – aus deinen Taschen", "+10 Intelligenz"):
+        for part in ("Aria – Schaden", "Brust: Neue Robe – aus deinen Taschen", "+40 Intelligenz"):
             self.assertIn(part, text)
 
 

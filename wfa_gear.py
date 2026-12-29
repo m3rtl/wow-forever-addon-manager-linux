@@ -460,12 +460,11 @@ _WEAPONS = {
     "WARLOCK": "dagger staff2 sword wand held",
     "DRUID": "dagger fist mace2 polearm2 staff2 held idol",
 }
-_DUAL_FROM = {"ROGUE": 10, "WARRIOR": 20, "HUNTER": 20}
 _ARMOR_SLOTS = {"head": 1, "shoulder": 3, "chest": 5, "waist": 6, "legs": 7, "feet": 8, "wrist": 9, "hands": 10}
 _PLAIN_SLOTS = dict(_ARMOR_SLOTS, neck=2, back=15)
 
 
-def can_use(info, char) -> bool:
+def can_use(info, char, off=None) -> bool:
     """Darf dieser Charakter das Teil anlegen? Waffenfertigkeiten gelten als erlernt, wenn die Klasse sie lernen kann."""
     cls = char.class_file
     if not info or not info.slot or cls not in _ARMOR or info.locked or info.random or info.level > char.level:
@@ -493,13 +492,16 @@ def can_use(info, char) -> bool:
         return "shield" in weapons
     if info.slot == "2h":
         return info.type + "2" in weapons
-    if info.slot == "oh" and not dual_wields(char):
+    if info.slot == "oh" and not dual_wields(char, off):
         return False
     return info.type in weapons or info.type + "2" in weapons
 
 
-def dual_wields(char) -> bool:
-    return char.class_file in _DUAL_FROM and char.level >= _DUAL_FROM[char.class_file]
+def dual_wields(char, off=None) -> bool:
+    """Beidhaendig nur, wenn belegt: vom Spiel gemeldet oder gerade eine Nebenhandwaffe (`off`) getragen."""
+    if getattr(char, "dual_wield", False):
+        return True
+    return off is not None and off.slot in ("1h", "oh") and off.type != "shield"
 
 
 # ---------------------------------------------------------------- Bestand
@@ -510,6 +512,10 @@ MIN_GAIN = 1.0                  # weniger bringt keinen Wechsel (und schon gar k
 CLEAR = 2.0                     # unter Stufe 60: Gewinn muss den Verlust so oft uebertreffen. Selbst wenn jedes
                                 # Gewicht dort um den Faktor 1,4 daneben liegt, bleibt es dann ein Gewinn.
 BONUS_SHARE, BONUS_MIN = 0.05, 10.0  # Setbonus ohne bewertbaren Effekt: erst ab 5 % der bisherigen Punkte aufgeben
+# Beim Leveln zaehlen Ausdauer und Ruestung, die Stufe-60-Gewichte fuehren sie aber fast mit null. Als Verlust gilt
+# darum unter Stufe 60: 1 Ausdauer so viel wie 1 Hauptwert, 10 Ruestung (knapp eine Stoffstufe) ebenso.
+ARMOR_PER_POINT = 10.0
+SEND_UNITS = 5.0                # Post von einem anderen Charakter lohnt erst ab so vielen Hauptwert-Punkten
 DPS_DROP = 0.9                  # weniger Waffenschaden als dieser Anteil wird ausdruecklich genannt
 _TIE = {BAGS: 0.0, BANK: 0.001, ACCOUNT: 0.002, OTHER: 0.003, CRAFT: 0.004}
 
@@ -614,6 +620,7 @@ class Cand:
     profession: str = ""
     copy: object = None
     slot: int = 0               # nur angelegte Teile
+    cost: float = 0.0           # Mindestgewinn fuer diesen Wechsel; 0 = MIN_GAIN
     stats: dict = field(default_factory=dict)
 
 
@@ -684,7 +691,7 @@ def _option(items, profile) -> Option:
             seen.add((c.info.set_name, c.key[0]))
             sets.append(c.info.set_name)
         if c.source != WORN:
-            lin -= MIN_GAIN + _TIE[c.source]
+            lin -= (c.cost or MIN_GAIN) + _TIE[c.source]
     return Option(tuple(items), lin, hit, exp, tuple(sets))
 
 
@@ -766,8 +773,8 @@ def _keep_places(items, worn, slots) -> list:
 
 
 def _weapons(cands, worn, char, profile) -> list:
-    dual = dual_wields(char)
     have_mh, have_oh = worn.get(16), worn.get(17)
+    dual = dual_wields(char, have_oh.info if have_oh else None)
     free = [c for c in cands if c.info.slot in ("1h", "2h", "mh", "oh", "held")]
     mains = [c for c in free if c.info.slot in ("1h", "2h", "mh")]
     offs = [c for c in free if c.info.slot in ("oh", "held") or (c.info.slot == "1h" and dual)]
@@ -996,9 +1003,17 @@ def _balance(new, old, profile, base_hit=0.0, base_exp=0.0) -> tuple:
     return win, loss
 
 
+def main_point(profile) -> float:
+    """Punkte, die ein Punkt des wichtigsten Grundwerts bzw. Zauberwerts bringt."""
+    return max(profile.weights.get(k, 0) for k in ("str", "agi", "int", "sd", "heal"))
+
+
 def clearly_better(new, old, profile, base_hit=0.0, base_exp=0.0) -> bool:
-    """Regel unter Stufe 60: kein nennenswerter Wert sinkt, oder der Gewinn ist ein Vielfaches des Verlusts."""
+    """Regel unter Stufe 60: der Gewinn ist ein Vielfaches des Verlusts; verlorene Ausdauer und Ruestung zaehlen
+    dabei unabhaengig von den Stufe-60-Gewichten mit."""
     win, loss = _balance(new, old, profile, base_hit, base_exp)
+    survival = (new.get("sta", 0) - old.get("sta", 0)) + (new.get("armor", 0) - old.get("armor", 0)) / ARMOR_PER_POINT
+    loss += max(0.0, -survival) * main_point(profile)
     return win > 0 and win >= CLEAR * loss
 
 
@@ -1038,13 +1053,15 @@ def plan_char(char, items, infos, profile, by_key=None) -> CharPlan:
         if info is None:
             plan.unknown += 1
             continue
-        if not info.slot or not can_use(info, char):
+        if not info.slot or not can_use(info, char, worn[17].info if 17 in worn else None):
             continue
         ok, maybe = binding(cp, info, char, by_key.get(cp.owner))
         if not ok:
             continue
         source = cp.place if cp.owner == char.key or cp.place in (ACCOUNT, CRAFT) else OTHER
         cand = Cand(info, cp.key, cp.name or info.name, source, cp.owner, cp.count, maybe, cp.profession, cp)
+        if source == OTHER or (source == CRAFT and cp.owner != char.key):    # sonst wird Schrott verschickt
+            cand.cost = max(MIN_GAIN, SEND_UNITS * main_point(profile))
         best.setdefault(cp.key, []).append(cand)
     cands = []
     for lst in best.values():

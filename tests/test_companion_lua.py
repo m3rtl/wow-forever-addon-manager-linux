@@ -790,11 +790,13 @@ class TestGearData(LuaTestCase):
             function UnitArmor() return 100, 120 end
             function GetHitModifier() return 3 end
             function GetCombatRatingBonus(cr) return cr == 6 and 2 or 0 end
-            mock.talents = { 0, 0, 3 }""")
+            mock.talents = { 0, 0, 3 }
+            function CanDualWield() return true end""")
         g.advance(10)
         c = self.char(g)
         self.assertEqual(c["base"], {"str": 21, "agi": 22, "sta": 23, "int": 24, "spi": 25, "armor": 120, "hit": 5, "sphit": 0})
         self.assertEqual(c["talents"], [0, 0, 3])
+        self.assertIs(c["dualWield"], True)
         g.run("mock.talents = {0, 0, 0}; mock.fire('TRAIT_CONFIG_UPDATED')")     # zurueckgesetzt
         g.advance(10)
         self.assertNotIn("talents", self.char(g))

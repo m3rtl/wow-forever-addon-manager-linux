@@ -190,6 +190,7 @@ class Character:
     talents: list = field(default_factory=list)   # Punkte je Talentbaum
     base: dict = field(default_factory=dict)      # Charakterwerte laut Spiel (str, agi, …, hit, exp)
     account: str = ""           # Kennung des Spielkontos aus dem Begleit-Addon
+    dual_wield: bool = False    # das Spiel meldet, dass er beidhaendig kaempfen kann
 
     @property
     def class_label(self):
@@ -389,7 +390,7 @@ def characters(src) -> list:
             played_level=_count(c.get("playedLevel")), stats=_stats(c.get("stats")), sessions=_sessions(c.get("sessions")),
             portrait_shot=max(0.0, C._num(c.get("portraitShot"))), bags=_storage(c.get("bags")), bank=_storage(c.get("bank")), recipes=_recipes(c.get("recipes")),
             talents=[_count(x) for x in C._listify(c.get("talents"))[:3]], base=_base_stats(c.get("base")),
-            account=_s(c.get("account"), 40)))
+            account=_s(c.get("account"), 40), dual_wield=c.get("dualWield") is True))
     out.sort(key=lambda c: -c.last)
     import wfa_insights
     for c in out:

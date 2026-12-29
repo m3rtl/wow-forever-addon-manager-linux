@@ -336,6 +336,8 @@ local function collect(group)
         local missing = readGear(c)
         readStats(c)
         readTalents(c)
+        local dual = call(CanDualWield)
+        if dual ~= nil then c.dualWield = dual and true or false end
         -- Daten kommen direkt nach dem Login manchmal erst spaeter: hoechstens zweimal nachfassen.
         if missing and gearRetries < 2 then
             gearRetries = gearRetries + 1
