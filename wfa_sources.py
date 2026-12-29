@@ -89,7 +89,8 @@ class CurseForge:
         return Remote(ver, name, "CF", f.get("downloadUrl"), f["id"], f.get("fileName") or "", None,
                       [m.get("name") for m in f.get("modules") or []], mid, f.get("fileDate", ""),
                       rtype=f.get("releaseType") or 1,
-                      deps=[d["modId"] for d in f.get("dependencies") or [] if d.get("relationType") == 3 and d.get("modId")])
+                      deps=[d["modId"] for d in f.get("dependencies") or [] if d.get("relationType") == 3 and d.get("modId")],
+                      size=f.get("fileLength") or 0)
 
     def latest(self, mid, tid, allowed):
         """allowed: Menge erlaubter releaseTypes (bool bleibt als „Beta ja/nein“ zulaessig)."""
@@ -207,7 +208,7 @@ def _gh_remote(rel, meta):
         return None
     return Remote(short_version(tag[len(prefix):]), tag, "GH", a["browser_download_url"], tag, a["name"],
                   rel.get("html_url"), notes=rel.get("body") or "", file_date=rel.get("published_at") or "",
-                  rtype=2 if rel.get("prerelease") else 1)
+                  rtype=2 if rel.get("prerelease") else 1, size=a.get("size") or 0)
 
 
 def gh_latest(repo, meta, allowed):

@@ -13,6 +13,19 @@ CLI_FLAGS = {"--cli", "--check", "--update", "--quiet", "--run", "--addons-dir",
              "--version", "-h", "--help"}
 
 
+def _restore_library_path():
+    """Die Release-Datei (PyInstaller) setzt LD_LIBRARY_PATH auf ihr Entpackverzeichnis. Fuer dieses Programm hat der
+    Lader den Wert beim Start schon gelesen; geerbt wuerden Browser, /bin/sh oder gh die mitgelieferten statt der
+    eigenen Bibliotheken laden und abbrechen. Deshalb hier den urspruenglichen Wert wiederherstellen."""
+    if not getattr(sys, "frozen", False):
+        return
+    orig = os.environ.pop("LD_LIBRARY_PATH_ORIG", None)
+    if orig:
+        os.environ["LD_LIBRARY_PATH"] = orig
+    else:
+        os.environ.pop("LD_LIBRARY_PATH", None)
+
+
 def _wants_cli(argv):
     return any(a.split("=", 1)[0] in CLI_FLAGS for a in argv)
 
@@ -79,6 +92,7 @@ def _selftest_gfx():
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    _restore_library_path()
     if argv == ["--selftest-gfx"]:
         return _selftest_gfx()
     _setup_language()

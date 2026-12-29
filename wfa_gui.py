@@ -2430,6 +2430,28 @@ class App:
             since = time.time()
             watch = mgr.download_watch()
             folders = watch["folders"]
+
+            def use(path):
+                if solo:
+                    self.install_flow([(path.name, lambda: mgr.plan_zip(path, hint), None)])
+                    return
+
+                def planned(plan, perr):
+                    if perr:
+                        self.fallback_pins.pop(hint, None)
+                        col["errors"].append((name, err_text(perr)))
+                        step(i + 1)
+                    else:
+                        pin = self.fallback_pins.pop(hint, None)
+                        if pin and plan.key == hint:
+                            plan.extra["pin"] = pin
+                        self.confirm_and_apply([plan], lambda: step(i + 1), col)
+                self.bg(lambda: mgr.plan_zip(path, hint), planned, _("Prüfe Zip …"))
+
+            ready = mgr.find_downloaded(target, folders)
+            if ready:
+                self.log(_("Schon heruntergeladen: {name}").format(name=ready.name))
+                return use(ready)
             mgr.open_browser(url)
             cancel, state = threading.Event(), {}
             d = make_dialog(_("Browser-Download"), self.win, 500)
@@ -2490,20 +2512,8 @@ class App:
                     else:
                         col["skipped"] += [x[0] for x in items[i:]]
                         finish()
-                elif solo:
-                    self.install_flow([(path.name, lambda: mgr.plan_zip(path, hint), None)])
                 else:
-                    def planned(plan, perr):
-                        if perr:
-                            self.fallback_pins.pop(hint, None)
-                            col["errors"].append((name, err_text(perr)))
-                            step(i + 1)
-                        else:
-                            pin = self.fallback_pins.pop(hint, None)
-                            if pin and plan.key == hint:
-                                plan.extra["pin"] = pin
-                            self.confirm_and_apply([plan], lambda: step(i + 1), col)
-                    self.bg(lambda: mgr.plan_zip(path, hint), planned, _("Prüfe Zip …"))
+                    use(path)
                 return False
             run_in_thread(lambda: mgr.wait_for_download(since, cancel=cancel, folders=folders), done)
         step(0)
@@ -3946,6 +3956,7 @@ class App:
                             comments=_("Inoffizieller Addon-Manager für WoW: Forever unter Linux.\n"
                                        "Nicht mit Blizzard oder CurseForge verbunden."),
                             website=REPO_URL, license_type=Gtk.License.MIT_X11, copyright="© 2026 m3rtl")
+        d.add_credit_section(_("Fehlerberichte"), ["ckorn https://github.com/ckorn"])
         logo = load_icon(96)
         if logo:
             d.set_logo(logo)

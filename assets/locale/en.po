@@ -8494,3 +8494,9 @@ msgstr "The fix failed and could not be fully rolled back. Still changed: {files
 
 msgid "Das Archiv von Blizzards Oberfläche ist unbrauchbar. Bitte später neu prüfen."
 msgstr "The archive of Blizzard's interface is unusable. Please check again later."
+
+msgid "Schon heruntergeladen: {name}"
+msgstr "Already downloaded: {name}"
+
+msgid "Fehlerberichte"
+msgstr "Bug reports"

@@ -10,7 +10,7 @@ from pathlib import Path
 
 from wfa_i18n import N_, _
 
-__version__ = "1.1.1"
+__version__ = "1.1.2"
 
 APP_NAME = "wow-forever-addon-manager"
 APP_ID = "io.github.m3rtl.WowForeverAddonManager"   # Gtk-Application-ID, Flatpak-ID, Name von .desktop/Icon/Metainfo
@@ -114,6 +114,7 @@ class Remote:
     notes: str = ""  # GitHub-Release-Body
     rtype: int = 1  # 1 Release, 2 Beta, 3 Alpha (GitHub: Prerelease = Beta)
     deps: list = field(default_factory=list)  # CF-Projekt-IDs der Pflicht-Abhaengigkeiten (relationType 3)
+    size: int = 0  # Dateigroesse in Byte, 0 = unbekannt
 
 
 @dataclass

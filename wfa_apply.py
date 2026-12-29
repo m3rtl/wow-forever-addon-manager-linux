@@ -9,6 +9,7 @@ import subprocess
 import time
 import urllib.parse
 import webbrowser
+import zipfile
 from datetime import datetime
 from pathlib import Path
 
@@ -18,6 +19,12 @@ from wfa_files import _remove
 from wfa_paths import browser_download_dirs, tilde, xdg_user_dir
 from wfa_sources import CurseForge
 from wfa_toc import toc_dependencies
+
+def _zip_id(name):
+    """Dateiname zum Vergleichen: ohne Endung, ohne " (1)" des Browsers, ohne Gross-/Kleinschreibung und Sonderzeichen."""
+    stem = re.sub(r"\.zip$", "", name, flags=re.I)
+    return re.sub(r"[^a-z0-9]+", "", re.sub(r"\s*\(\d+\)$", "", stem).lower())
+
 
 def _own_pids():
     """PID dieses Prozesses und aller Vorfahren (aus /proc)."""
@@ -94,6 +101,26 @@ class ApplyMixin:
         if urllib.parse.urlparse(url).scheme in ("http", "https"):
             with contextlib.suppress(Exception):
                 webbrowser.open(url)
+
+    def find_downloaded(self, target, folders=None):
+        """Schon vorher heruntergeladene Datei der angebotenen Version -> Path | None. Der Name muss passen und dazu die
+        Groesse; ist die unbekannt, muss die Version im Dateinamen stehen."""
+        rem = getattr(target, "remote", None)
+        want = _zip_id(rem.filename) if rem and rem.filename else ""
+        if not want:
+            return None
+        if not rem.size and not (rem.version and _zip_id(rem.version) in want):
+            return None
+        hits = []
+        for f in folders if folders is not None else self.download_watch()["folders"]:
+            for p in Path(f).glob("*.zip"):
+                try:
+                    s = p.stat()
+                    if _zip_id(p.name) == want and (not rem.size or s.st_size == rem.size) and zipfile.is_zipfile(p):
+                        hits.append((s.st_mtime, p))
+                except OSError:
+                    continue
+        return max(hits)[1] if hits else None
 
     def wait_for_download(self, since, timeout=600, cancel=None, folders=None):
         folders = list(folders) if folders is not None else self.download_watch()["folders"]
