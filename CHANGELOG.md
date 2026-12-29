@@ -2,7 +2,7 @@
 
 Alle nennenswerten Änderungen am WoW: Forever Addon-Manager. Die Abschnitte dienen zugleich als Text der GitHub-Releases.
 
-## Unveröffentlicht
+## 1.1.2 – 2026-12-29
 
 ### Behoben
 

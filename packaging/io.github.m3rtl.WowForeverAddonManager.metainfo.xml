@@ -80,6 +80,11 @@
   </supports>
 
   <releases>
+    <release version="1.1.2" date="2026-12-29">
+      <description>
+        <p>The standalone release now works on distributions that keep their certificates outside /usr/lib/ssl, links open in the browser again, and zip files you already downloaded are recognized in the browser download.</p>
+      </description>
+    </release>
     <release version="1.1.1" date="2026-12-29">
       <description>
         <p>The companion addon no longer causes a short stutter every 15 minutes. Best gear now also suggests items from your other characters and the account bank, and talents are read correctly when a talent tree has no points.</p>
