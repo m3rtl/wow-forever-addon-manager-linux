@@ -433,6 +433,13 @@ class CheckTests(ManagerCase):
 
 
 class DownloadTests(ManagerCase):
+    def setUp(self):
+        super().setUp()
+        # Die Testdatei 7032 liefert absichtlich fremde Ordnernamen; ohne Zuordnung bleibt die Identitaetspruefung aussen vor
+        patch = mock.patch("wfa_plan.source_entry", lambda *_a: None)
+        patch.start()
+        self.addCleanup(patch.stop)
+
     def test_retail_only_zip_is_refused(self):
         cand = self.mgr.wi_candidate("7032")
         with self.download_from(self.zip_of("TomTomWI", 110000)):

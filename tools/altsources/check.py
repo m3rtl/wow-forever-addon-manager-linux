@@ -32,22 +32,19 @@ def resolve(e):
 
 
 def inspect(path):
-    """Zip -> (Addon-Ordner, {Ordner mit Forever-TOC}, {X-Curse-Project-ID})."""
-    folders, forever, ids = set(), set(), set()
+    """Zip -> ({Addon-Ordner: [TOC-Texte]}, {Ordner mit Forever-TOC})."""
+    tocs, forever = {}, set()
     with zipfile.ZipFile(path) as z:
         for name in z.namelist():
             parts = name.split("/")
             if len(parts) != 2 or not parts[1].lower().endswith(".toc"):
                 continue
-            folders.add(parts[0])
             text = z.read(name).decode("utf-8-sig", "replace")
+            tocs.setdefault(parts[0], []).append(text)
             m = re.search(r"(?im)^##\s*Interface[\w-]*\s*:(.*)$", text)
             if m and any(int(x) in FOREVER_IFACE for x in re.findall(r"\d+", m.group(1))):
                 forever.add(parts[0])
-            m = re.search(r"(?im)^##\s*X-Curse-Project-ID\s*:\s*(\d+)", text)
-            if m:
-                ids.add(int(m.group(1)))
-    return folders, forever, ids
+    return tocs, forever
 
 
 def readme_links(repo, slug):
@@ -72,21 +69,25 @@ def check(e, tmp):
     dest = tmp / f"{target['cf']}.zip"
     if not dest.exists():
         download_file(rem.url, dest)
-    folders, forever, ids = inspect(dest)
+    tocs, forever = inspect(dest)
+    folders, ids = set(tocs), A.toc_project_ids(t for texts in tocs.values() for t in texts)
     errs = []
     if target.get("vfolder") not in forever:
         errs.append(f"Hauptordner {target.get('vfolder')} ohne Forever-TOC (Forever: {sorted(forever)})")
     missing = [f for f in e.get("folders") or [] if f not in folders]
     if missing:
         errs.append(f"Ordner fehlen: {missing}")
+    # Dieselbe Pruefung wie beim Installieren; hier sind auch neue Zusatzordner ein Fehler (Daten nachziehen)
+    reason, extra = A.check_identity(target, tocs)
+    if reason:
+        errs.append(reason)
+    if extra:
+        errs.append(f"Ordner nicht in der Zuordnung: {extra}")
     proof = e.get("proof") or {}
-    if proof.get("kind") == "toc":
-        if e["cf"] not in ids:
-            errs.append(f"X-Curse-Project-ID {e['cf']} steht in keiner TOC (gefunden: {sorted(ids)})")
-    elif proof.get("kind") == "readme":
+    if proof.get("kind") == "readme":
         if not readme_links(proof["repo"], proof["slug"]):
             errs.append(f"README von {proof['repo']} verweist nicht mehr auf {proof['slug']}")
-    else:
+    elif proof.get("kind") != "toc":
         errs.append("kein Beleg eingetragen")
     return errs, dict(file=rem.filename, version=rem.version, folders=sorted(folders), forever=sorted(forever),
                       ids=sorted(ids))

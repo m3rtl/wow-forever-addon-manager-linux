@@ -10,6 +10,7 @@ from helpers import ROOT, OfflineCase, make_addon, make_wow, make_zip
 import wfa_altsources as A
 import wfa_core as core
 import wfa_packs as P
+from wfa_pins import _pin_record, _remote_newer
 from wfa_toc import forever_toc
 
 
@@ -94,7 +95,8 @@ class NoKeyCase(OfflineCase):
         for patch in (mock.patch.object(A, "load", lambda: data),
                       mock.patch.object(A, "web_latest", self.web_latest),
                       mock.patch("wfa_plan.download_file", self.download),
-                      mock.patch("wfa_manager.github_token", lambda: None)):
+                      mock.patch("wfa_manager.github_token", lambda: None),
+                      mock.patch.object(A, "github_token", lambda: None)):
             patch.start()
             self.addCleanup(patch.stop)
         self.mgr = core.Manager(addons_dir=self.addons)
@@ -177,3 +179,196 @@ class CamelotTocTests(OfflineCase):
             self.assertEqual(forever_toc(d, 16001)[0], "ok")
             (d / name).unlink()
         self.assertEqual(forever_toc(d, 16001)[0], "nein")
+
+
+class IdentityTests(NoKeyCase):
+    """Ein uebernommenes oder umbenanntes Repo darf nichts Fremdes ersetzen."""
+
+    def deliver(self, *folders, cid=111, main="Haupt"):
+        def download(url, dest, **_kw):
+            files = {}
+            for f in folders:
+                head = "## Interface: 16001\n## Version: 9\n"
+                if f == main and cid:
+                    head += f"## X-Curse-Project-ID: {cid}\n"
+                files[f"{f}/{f}.toc"] = head
+            make_zip(dest, files)
+            return os.path.getsize(dest)
+        patch = mock.patch("wfa_plan.download_file", download)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def refused(self, fn):
+        with self.assertRaises(core.ApiError) as cm:
+            fn()
+        self.assertEqual(cm.exception.kind, "identity")
+        return str(cm.exception)
+
+    def test_foreign_folder_is_refused_and_old_addon_stays(self):
+        make_addon(self.addons, "Questie", version="1.0")
+        self.mgr.scan()
+        self.deliver("Haupt", "Questie")
+        self.assertIn("Questie", self.refused(lambda: self.mgr.plan_alt(111, "Haupt")))
+        self.assertEqual(forever_toc(self.addons / "Questie", 16001)[1], "1.0")
+        self.assertFalse((self.addons / "Haupt").exists())
+
+    def test_wrong_project_id_and_missing_main_folder(self):
+        self.deliver("Haupt", cid=999)
+        self.refused(lambda: self.mgr.plan_alt(111, "Haupt"))
+        self.deliver("Haupt", cid=None)   # Beleg war die TOC-ID: fehlt sie, ist es nicht belegt
+        with mock.patch.dict(A.entries()[111], {"proof": {"kind": "toc"}}):
+            self.refused(lambda: self.mgr.plan_alt(111, "Haupt"))
+        self.deliver("Haupt_Extra")
+        self.assertIn("Hauptordner", self.refused(lambda: self.mgr.plan_alt(111, "Haupt")))
+
+    def test_update_is_checked_too(self):
+        self.install(111)
+        self.tag = "v2.0"
+        pkgs = {p.key: p for p in self.mgr.scan()}
+        self.mgr.check(list(pkgs.values()))
+        self.deliver("Haupt", "Daten")   # Ordner eines anderen Addons
+        self.refused(lambda: self.mgr.plan_update(pkgs["cf-111"]))
+        self.assertEqual(forever_toc(self.addons / "Haupt", 16001)[1], "1.0")
+
+    def test_new_folder_of_same_addon_needs_confirmation(self):
+        self.deliver("Haupt", "Haupt_Optionen")
+        plan = self.mgr.plan_alt(111, "Haupt")
+        self.assertTrue(plan.needs_strong_confirm)
+        self.assertIn("Haupt_Optionen", " ".join(plan.warnings))
+        self.assertFalse((self.addons / "Haupt").exists())
+        self.assertTrue(self.mgr.apply([plan])[0].ok)
+        self.assertFalse(self.mgr.plan_alt(111, "Haupt").needs_strong_confirm)   # einmal zugestimmt reicht
+
+    def test_wowinterface_source_is_checked(self):
+        with mock.patch.dict(A.entries()[111], {"source": "wi:5"}), \
+                mock.patch.object(self.mgr, "wi_remote",
+                                  lambda uid: core.Remote("9", "9", "WI", "https://example/x.zip", "5:9", "x.zip")):
+            self.deliver("Haupt", "Questie")
+            self.refused(lambda: self.mgr.plan_alt(111, "Haupt"))
+
+    def test_redirect_to_other_owner_is_not_followed(self):
+        with mock.patch.object(A, "_final_url", return_value="https://github.com/fremd/haupt/releases/tag/v1"):
+            with self.assertRaises(core.ApiError) as cm:
+                A.latest_tag("autor/haupt")
+        self.assertEqual(cm.exception.kind, "identity")
+        rem = core.Remote("2", "v2", "GH", "https://github.com/fremd/haupt/releases/download/v2/h.zip", "v2", "h.zip")
+        self.refused(lambda: self.mgr._plan_remote(rem, "cf-111", "Haupt", {"gh": "autor/haupt"}, 111))
+
+
+class ExistingUserTests(NoKeyCase):
+    """Wer schon bisher ueber die API kam, behaelt Datum und Aenderungstext."""
+
+    def api(self, *_a):
+        return core.Remote("2.0", "v2.0", "GH", "https://github.com/autor/haupt/x.zip", "v2.0", "x.zip",
+                           notes="Neu", file_date="2026-12-01T00:00:00Z")
+
+    def test_token_and_key_users_use_the_api(self):
+        self.assertFalse(self.mgr.gh_prefer_api("autor/haupt"))
+        with mock.patch.object(A, "github_token", lambda: "t"):
+            self.assertTrue(self.mgr.gh_prefer_api("autor/haupt"))
+        self.mgr.set_cf_key("schluessel")
+        self.assertTrue(self.mgr.gh_prefer_api("autor/haupt"))
+        with mock.patch.object(A, "gh_latest", self.api):
+            rem = A.gh_remote("autor/haupt", {}, {1}, True)
+        self.assertEqual((rem.notes, rem.file_date[:4]), ("Neu", "2026"))
+
+    def test_own_package_keeps_api_and_rate_limit_falls_back(self):
+        self.mgr.cfg["packages"]["gh-x"] = dict(key="gh-x", gh="autor/haupt")
+        self.assertTrue(self.mgr.gh_prefer_api("autor/haupt"))
+        limit = mock.Mock(side_effect=core.ApiError("Limit", "rate"))
+        with mock.patch.object(A, "gh_latest", limit):
+            self.assertEqual(A.gh_remote("autor/haupt", {}, {1}, True).notes, "")
+        limit.assert_called_once()
+
+    def test_package_asset_rule_counts_without_api(self):
+        with mock.patch.object(A, "web_latest", lambda repo, e: e):
+            web = A.gh_remote("autor/haupt", {"asset_regex": "-Forever", "tag_prefix": "p/"}, {1})
+        self.assertEqual((web["asset_regex"], web["tag_prefix"]), ("-Forever", "p/"))
+
+    def test_changelog_is_loaded_on_demand_or_linked(self):
+        rem = core.Remote("2.0", "v2.0", "GH", "u", "v2.0", "x.zip", "https://github.com/autor/haupt/releases/tag/v2.0")
+        pkg = core.Package("cf-111", "Haupt", [], remote=rem, meta={"gh": "autor/haupt"})
+        with mock.patch("wfa_plan.release_info", side_effect=core.ApiError("Limit", "rate")):
+            self.assertIn(rem.page_url, self.mgr.changelog(pkg))
+        with mock.patch("wfa_plan.release_info", return_value=("Behoben", "2026-12-02T00:00:00Z")):
+            self.assertEqual(self.mgr.changelog(pkg), "Behoben")
+        self.assertEqual(rem.file_date, "2026-12-02T00:00:00Z")
+
+
+class PinSourceTests(unittest.TestCase):
+    """„Auslassen“ darf nach einem Quellenwechsel nicht haengen bleiben."""
+
+    @staticmethod
+    def gh(version):
+        return core.Remote(version, "v" + version, "GH", "u", "v" + version, "a.zip")
+
+    @staticmethod
+    def cf(version, ident=999999):
+        return core.Remote(version, version, "CF", "u", ident, "a.zip", file_date="2027-01-01T00:00:00Z")
+
+    def test_compare_by_version_across_sources(self):
+        pin = _pin_record("skip", self.cf("2.0", 5))
+        self.assertEqual(pin["source"], "CF")
+        cfref = pin["ref"]
+        self.assertFalse(_remote_newer(self.gh("2.0"), cfref))
+        self.assertTrue(_remote_newer(self.gh("2.1"), cfref))
+        ghref = _pin_record("skip", self.gh("2.0"))["ref"]
+        self.assertFalse(_remote_newer(self.cf("2.0"), ghref))   # trotz neuerem Datum dieselbe Version
+        self.assertTrue(_remote_newer(self.cf("3.0"), ghref))
+
+    def test_old_pins_and_incomparable_versions(self):
+        old = dict(ident=123456, file_date="2026-12-01T00:00:00Z", version="1.0", display="1.0")
+        self.assertTrue(_remote_newer(self.gh("2.0"), old))
+        self.assertFalse(_remote_newer(self.gh("1.0"), old))
+        self.assertTrue(_remote_newer(self.gh("r847"), old))   # nicht vergleichbar: wieder anzeigen
+        self.assertTrue(_remote_newer(self.gh("2.0"), dict(old, version="20261201", display="")))
+
+
+class FakeCurseForge:
+    """CurseForge-Attrappe: kennt Haupt und Daten, liefert fuer Haupt eine neuere Datei."""
+
+    FILE = dict(id=7, displayName="Haupt-3.0.zip", fileName="Haupt-3.0.zip", releaseType=1, sortableGameVersions=[{"gameVersionTypeId": 1}],
+                fileDate="2027-01-01T00:00:00Z", downloadUrl="https://example/haupt.zip")
+
+    def get(self, _cf, path, **_params):
+        if path.endswith("version-types"):
+            return {"data": [{"id": 1, "name": "Forever"}]}
+        return {"data": [self.FILE] if "/111/files" in path else []}
+
+    def post(self, _cf, path, _body):
+        if "fingerprints" in path:
+            return {"data": {}}
+        return {"data": [{"id": i, "name": n} for i, n in ((111, "Haupt"), (222, "Daten"))]}
+
+
+class KeyRoundTripTests(NoKeyCase):
+    def state(self):
+        pkgs = self.mgr.scan()
+        self.mgr.check(pkgs)
+        self.assertEqual(sorted(p.key for p in pkgs), ["cf-111", "cf-222"])
+        self.assertEqual(sorted(f for p in pkgs for f in p.folders), ["Daten", "Haupt"])
+        self.assertEqual(sorted(f.name for f in self.addons.iterdir()), ["Daten", "Haupt"])
+        return {p.key: p for p in pkgs}
+
+    def test_key_added_and_removed_again_creates_no_duplicates(self):
+        fake = FakeCurseForge()
+        from wfa_sources import CurseForge
+        for name in ("get", "post"):
+            fn = getattr(fake, name)
+            patch = mock.patch.object(CurseForge, name, lambda cf, *a, _fn=fn, **kw: _fn(cf, *a, **kw))
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.install(111)
+        self.state()
+        self.mgr.set_cf_key("schluessel")
+        pkg = self.state()["cf-111"]
+        self.assertEqual(pkg.remote.source, "CF")
+        self.assertTrue(self.mgr.apply([self.mgr.plan_update(pkg)])[0].ok)
+        self.state()
+        self.mgr.set_cf_key("")
+        pkg = self.state()["cf-111"]
+        self.assertEqual(pkg.remote.source, "GH")
+        self.assertTrue(self.mgr.apply([self.mgr.plan_update(pkg)])[0].ok)
+        self.state()
+        self.assertTrue(self.install(111, 222).ok)
+        self.state()

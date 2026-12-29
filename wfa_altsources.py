@@ -16,7 +16,7 @@ import urllib.parse
 from wfa_i18n import _
 from wfa_base import ApiError, Candidate, CATALOG, DL_ATTEMPTS, DL_BACKOFF, FOREVER_IFACE, Remote
 from wfa_files import asset_path
-from wfa_http import _open, http_json
+from wfa_http import _open, github_token, http_json
 from wfa_sources import channel_types, gh_latest
 from wfa_toc import short_version
 
@@ -79,6 +79,80 @@ def meta_of(e):
     return out
 
 
+def source_entry(source, meta):
+    """Zugeordneter Eintrag, aus dessen Quelle ein Download kommt (source "GH"/"WI"), sonst None."""
+    if source == "GH" and meta.get("gh"):
+        return by_repo(meta["gh"])
+    if source == "WI" and meta.get("wi"):
+        want = f"wi:{meta['wi']}"
+        return next((e for e in entries().values() if e.get("source") == want), None)
+    return None
+
+
+# ---------------------------------------------------------------- Identitaet
+
+def toc_project_ids(texts):
+    return {int(m) for t in texts for m in re.findall(r"(?im)^##\s*X-Curse-Project-ID\s*:\s*(\d+)", t)}
+
+
+def expected_folders(e):
+    """Ordner, die der Download eines Eintrags mitbringen darf (samt mitgelieferter Datenpakete)."""
+    out = set(e.get("folders") or [])
+    for other in entries().values():
+        if other.get("included_in") == e.get("cf"):
+            out.update(other.get("folders") or [])
+    return out
+
+
+def check_identity(e, tocs, known=()):
+    """Ist das Heruntergeladene das zugeordnete Addon? Ein uebernommenes oder umbenanntes Repo darf keine fremden
+    Ordner ersetzen. tocs: {Ordnername: [TOC-Texte]}; known: Ordner, die schon zu diesem Paket gehoeren.
+    -> (Grund der Ablehnung oder "", neue Zusatzordner desselben Addons, die eine Rueckfrage brauchen)."""
+    main = e.get("vfolder") or ""
+    if main not in tocs:
+        return _("der Hauptordner „{folder}“ fehlt").format(folder=main), []
+    proof = e.get("proof") or {}
+    want = int(proof.get("toc_id") or e["cf"])
+    ids = toc_project_ids(tocs[main])
+    if not ids:   # manche Pakete (DBM) tragen die ID nur in ihren Nebenordnern
+        ids = toc_project_ids(t for f in e.get("folders") or [] for t in tocs.get(f, []))
+    # Ohne TOC-Beleg (README) darf die Angabe fehlen, aber nicht widersprechen
+    if want not in ids and (ids or proof.get("kind") == "toc"):
+        return _("die Projekt-ID in der Addon-Datei stimmt nicht"), []
+    have = {f.lower() for f in expected_folders(e) | set(known)}
+    foreign = {f.lower() for o in entries().values() if o.get("cf") != e.get("cf") for f in o.get("folders") or []}
+    stem = re.split(r"[-_ .]", main)[0].lower()
+    extra = []
+    for f in sorted(tocs, key=str.lower):
+        low = f.lower()
+        if low in have:
+            continue
+        if len(stem) < 3 or not low.startswith(stem) or low in foreign:
+            return _("er enthält den fremden Ordner „{folder}“").format(folder=f), []
+        extra.append(f)
+    return "", extra
+
+
+def _owner_of(url):
+    m = re.match(r"https://github\.com/([^/]+)/", str(url or ""))
+    return m.group(1) if m else None
+
+
+def check_owner(repo, url):
+    """Einer Weiterleitung auf ein anderes GitHub-Konto wird nicht stumm gefolgt."""
+    owner = _owner_of(url)
+    if owner and owner.lower() != repo.split("/")[0].lower():
+        raise ApiError(_("Die Download-Quelle {repo} wurde an das GitHub-Konto „{owner}“ weitergeleitet. Aus "
+                         "Sicherheitsgründen wurde nichts geändert.").format(repo=repo, owner=owner), "identity")
+
+
+def release_info(repo, tag):
+    """Aenderungstext und Datum einer Veroeffentlichung (ein API-Aufruf) -> (Text, Datum)."""
+    r = http_json(f"https://api.github.com/repos/{repo}/releases/tags/{urllib.parse.quote(tag, safe='')}")
+    r = r if isinstance(r, dict) else {}
+    return str(r.get("body") or "").strip(), str(r.get("published_at") or "")
+
+
 def page_of(e):
     kind, ident = e["source"].split(":", 1)
     return f"{GH_SITE}/{ident}/releases" if kind == "gh" else f"https://www.wowinterface.com/downloads/info{ident}"
@@ -114,6 +188,7 @@ def latest_tag(repo):
         if e.kind == "http" and e.code == 404:
             return None
         raise
+    check_owner(repo, final)
     m = re.search(r"/releases/tag/([^?#]+)$", final)
     return urllib.parse.unquote(m.group(1)) if m else None
 
@@ -122,12 +197,12 @@ def asset_url(repo, tag, name):
     return f"{GH_SITE}/{repo}/releases/download/{urllib.parse.quote(tag, safe='/+')}/{urllib.parse.quote(name)}"
 
 
-def pick_release(doc):
+def pick_release(doc, regex=None):
     """release.json (BigWigs-Packager) -> Dateiname der Forever-Ausgabe, ohne nolib bevorzugt."""
     hits = []
     for r in doc.get("releases", []) if isinstance(doc, dict) else []:
         meta = r.get("metadata") or []
-        if r.get("filename") and any(str(m.get("flavor")).lower() == "forever" or m.get("interface") in FOREVER_IFACE
+        if r.get("filename") and (not regex or re.search(regex, r["filename"])) and any(str(m.get("flavor")).lower() == "forever" or m.get("interface") in FOREVER_IFACE
                                      for m in meta):
             hits.append(r)
     hits.sort(key=lambda r: bool(r.get("nolib")))
@@ -139,43 +214,46 @@ def web_latest(repo, e):
     {version} = Tag ohne fuehrendes v) fuer Repos ohne release.json."""
     tag = latest_tag(repo)
     prefix = (e or {}).get("tag_prefix") or ""
+    regex = (e or {}).get("asset_regex")
     if not tag or not tag.startswith(prefix):
         return None
     name = None
     try:
-        name = pick_release(_retry(lambda: http_json(asset_url(repo, tag, "release.json"))))
+        name = pick_release(_retry(lambda: http_json(asset_url(repo, tag, "release.json"))), regex)
     except ApiError as err:
         if not (err.kind == "http" and err.code == 404):
             raise
     if not name and (e or {}).get("asset"):
         name = e["asset"].replace("{tag}", tag).replace("{version}", tag[len(prefix):].lstrip("v"))
+        if regex and not re.search(regex, name):
+            name = None
     if not name:
         return None
     return Remote(short_version(tag[len(prefix):]), tag, "GH", asset_url(repo, tag, name), tag, name,
                   f"{GH_SITE}/{repo}/releases/tag/{urllib.parse.quote(tag, safe='/+')}")
 
 
-def gh_remote(repo, meta, allowed):
-    """Wie wfa_sources.gh_latest, fuer zugeordnete Repos aber ohne API (nur Beta/Alpha braucht die Liste)."""
+def gh_remote(repo, meta, allowed, prefer_api=False):
+    """Wie wfa_sources.gh_latest. prefer_api: Wer schon bisher ueber die API kam, bleibt dabei (Datum, Aenderungstext);
+    sonst gehen zugeordnete Repos ohne API, und nur Beta/Alpha braucht die Liste."""
     e = by_repo(repo)
-    if channel_types(allowed) == {1}:
-        if e:
-            return web_latest(repo, e)
-        try:
-            return gh_latest(repo, meta, allowed)
-        except ApiError as err:
-            if err.kind != "rate":
-                raise
-            rem = web_latest(repo, meta)
-            if rem is None:
-                raise
-            return rem
+    own = {k: meta[k] for k in ("tag_prefix", "asset_regex") if meta.get(k)}
+    web = {**(e or {}), **own}
+    stable = channel_types(allowed) == {1}
+    if e and stable and not prefer_api:
+        return web_latest(repo, web)
     try:
-        return gh_latest(repo, meta, allowed)
+        rem = gh_latest(repo, {**web, **meta}, allowed)
     except ApiError as err:
-        if err.kind != "rate" or not e:
+        if not (err.kind == "rate" or err.transient) or not (e or stable):
             raise
-        return web_latest(repo, e)
+        rem = web_latest(repo, web)
+        if rem is None:
+            raise
+        return rem
+    if rem is None and e and stable:   # release.json/Dateiname der Zuordnung kennt mehr als die Namenssuche
+        return web_latest(repo, web)
+    return rem
 
 
 # ---------------------------------------------------------------- Manager-Teil
@@ -185,6 +263,15 @@ class AltMixin:
 
     def use_alt(self):
         return not self.api_key or self._key_invalid
+
+    def gh_prefer_api(self, repo):
+        """Token oder Schluessel vorhanden, oder das Repo lief schon vor der Zuordnung ueber die API (Katalog, selbst
+        angelegtes Paket)? Sonst werden die 60 Anfragen je Stunde ohne Anmeldung geschont."""
+        if github_token() or self.api_key:
+            return True
+        low = str(repo).lower()
+        own = [s for s in self.cfg["packages"].values() if not s.get("cf")]
+        return any(str(s.get("gh") or "").lower() == low for s in [*CATALOG, *own])
 
     def alt_entry(self, cid):
         return entry(cid) if self.use_alt() else None
@@ -219,7 +306,7 @@ class AltMixin:
             rem = self.wi_remote(meta["wi"])
         else:
             meta.pop("wi", None)
-            rem = gh_remote(meta["gh"], meta, allowed)
+            rem = gh_remote(meta["gh"], meta, allowed, self.gh_prefer_api(meta["gh"]))
         if not rem:
             raise ApiError(_("{name}: keine Forever-Version bei der Quelle des Autors gefunden.").format(name=e["name"]),
                            "nofile")

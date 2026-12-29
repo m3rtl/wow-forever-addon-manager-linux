@@ -744,8 +744,9 @@ class Manager(PlanMixin, ApplyMixin, SavedVarsMixin, AssignMixin, WowiMixin, Alt
                 errs.append(f"CF: {e}")
         if rem is None and p.meta.get("gh"):
             try:
-                rem = gh_remote(p.meta["gh"], p.meta, allowed)
-                if not (by_repo(p.meta["gh"]) and not github_token()):   # spart die wenigen Anfragen ohne Anmeldung
+                prefer = self.gh_prefer_api(p.meta["gh"])
+                rem = gh_remote(p.meta["gh"], p.meta, allowed, prefer)
+                if prefer or not by_repo(p.meta["gh"]):   # spart die wenigen Anfragen ohne Anmeldung
                     self._fill_gh_info(p.meta["gh"])
                 if rem is None:
                     errs.append(_("GH: kein Forever-Release"))
@@ -781,7 +782,7 @@ class Manager(PlanMixin, ApplyMixin, SavedVarsMixin, AssignMixin, WowiMixin, Alt
             return st
         if p.pin["mode"] == "hold":
             return HELD
-        return UPDATE if _remote_newer(rem, p.pin.get("ref")) else SKIPPED
+        return UPDATE if _remote_newer(rem, p.pin.get("ref"), p.pin.get("source")) else SKIPPED
 
     def _status(self, p, rem):
         rec = self.cfg["installed"].get(p.key) or {}

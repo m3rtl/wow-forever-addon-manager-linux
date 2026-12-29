@@ -7461,3 +7461,24 @@ msgstr "shows in the tooltip which recipes need an item"
 
 msgid "zeigt Erz- und Kräuterfunde als Radar"
 msgstr "shows ore and herb finds as a radar"
+
+msgid "der Hauptordner „{folder}“ fehlt"
+msgstr "the main folder “{folder}” is missing"
+
+msgid "die Projekt-ID in der Addon-Datei stimmt nicht"
+msgstr "the project ID in the addon file does not match"
+
+msgid "er enthält den fremden Ordner „{folder}“"
+msgstr "it contains the unrelated folder “{folder}”"
+
+msgid "Die Download-Quelle {repo} wurde an das GitHub-Konto „{owner}“ weitergeleitet. Aus Sicherheitsgründen wurde nichts geändert."
+msgstr "The download source {repo} was redirected to the GitHub account “{owner}”. For safety, nothing was changed."
+
+msgid "Die Änderungen stehen auf der Release-Seite: {url}"
+msgstr "The changes are listed on the release page: {url}"
+
+msgid "Neu dabei, bisher nicht Teil dieses Addons: "
+msgstr "New, not part of this addon before: "
+
+msgid "{name}: Der Download passt nicht zum erwarteten Addon ({reason}). Nichts wurde geändert; eine vorhandene Version bleibt installiert."
+msgstr "{name}: The download does not match the expected addon ({reason}). Nothing was changed; an existing version stays installed."
