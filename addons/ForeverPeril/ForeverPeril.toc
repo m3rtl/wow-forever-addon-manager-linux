@@ -5,6 +5,7 @@
 ## Notes-deDE: Schaetzt vor dem Kampf, wie gefaehrlich er fuer deinen Charakter ist. Kostenlos, ohne Netz und ohne Tracking.
 ## Author: WoW Forever Addon-Manager
 ## Version: 1.0.0
+## X-WFA-ID: ForeverPeril
 ## X-License: GPL-3.0-or-later
 ## IconTexture: Interface\Icons\Ability_Rogue_FeignDeath
 ## SavedVariables: ForeverPerilDB

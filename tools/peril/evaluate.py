@@ -51,6 +51,8 @@ def evaluate(data, deaths, rule, below=5, above=8):
             "Modell (mit Todeszahlen)": _top(res, n, lambda c: res[c]["rank"]),
             "Modell (nur Kampfwerte)": _top(res, n, lambda c: res[c]["ratio"]),
             "nur Todeszahlen": _top(res, n, lambda c: data["mobs"][c][13]),
+            "Tode auf der Stufe": _top(res, n, lambda c: (wfa_peril.deaths_at(data, c, level), res[c]["level"],
+                                                          res[c]["rank"])),
         }
         count = sum(killers.values())
         total += count
@@ -61,7 +63,11 @@ def evaluate(data, deaths, rule, below=5, above=8):
 
 
 def _top(res, n, key):
-    return set(sorted(res, key=lambda c: (-key(c), c))[:n])
+    def order(c):
+        k = key(c)
+        return tuple(-x for x in k) if isinstance(k, tuple) else (-k,)
+
+    return set(sorted(res, key=lambda c: (*order(c), c))[:n])
 
 
 def main(argv=None):

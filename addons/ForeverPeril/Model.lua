@@ -9,6 +9,9 @@ local floor, min, max, log = math.floor, math.min, math.max, math.log
 
 M.STUN, M.FEAR, M.SLEEP, M.SNARE, M.SILENCE, M.HEAL = 1, 2, 4, 8, 16, 32
 M.SUMMON, M.FLEE, M.ENRAGE, M.CASTER, M.DOT, M.CHARM = 64, 128, 256, 512, 1024, 2048
+M.UNKNOWN = 4096                 -- Boss mit Skriptfaehigkeiten, die in den Daten fehlen
+-- ab so vielen aufgezeichneten Toden ist ein Gegner nie "gering"; dieselbe Zahl, ab der die Tode genannt werden
+M.MANY_DEATHS = 200
 
 -- Klassennummern wie im Spiel; dps = Anteil am Schaden eines Durchschnitts, taken = wie viel Schaden trotz
 -- Begleiter, Kontrolle und Ausweichmoeglichkeiten ankommt, heal = zusaetzliche Lebenspunkte durch eigene Heilung,
@@ -37,7 +40,7 @@ end
 function M.refHp(data, level) return at(data.refHp, level) or 100 end
 
 -- Charakterwerte: was fehlt, wird durch den Durchschnitt fuer Klasse und Stufe ersetzt.
--- stats: class, level, hp, armor, dmgMin, dmgMax, speed, spell, dodge, parry, block, potion, stone, factor
+-- stats: class, level, hp, armor, dmgMin, dmgMax, speed, spell, dodge, parry, block, potion, stone
 function M.player(data, stats)
     local cls = M.CLASS[stats.class] or DEFAULT_CLASS
     local level = clamp(stats.level or 1, 1, 60)
@@ -53,7 +56,7 @@ function M.player(data, stats)
     end
     return {
         level = level, class = stats.class, hp = hp,
-        dps = dps * clamp(stats.factor or 1, 0.4, 2.5),
+        dps = dps,
         armor = stats.armor or cls.armor * level,
         avoid = clamp(((stats.dodge or 5) + (stats.parry or 0) + (stats.block or 0) * 0.3) / 100, 0, 0.5),
         potion = stats.potion or 0, stone = stats.stone or 0,
@@ -129,9 +132,20 @@ function M.history(deaths, victims, level)
     return weight * log(1 + deaths / 25)
 end
 
--- enemies: Liste aus M.mob; group: Anzahl Spieler (1 = allein).
-function M.assess(p, enemies, group)
-    group = max(1, group or 1)
+local function elite(rank) return rank == 1 or rank == 2 or rank == 3 end
+
+-- Untergrenzen der Stufe fuer einen Gegner. -> allein, und was auch in der Gruppe gilt
+function M.floors(p, e)
+    local d = e.level - p.level
+    local solo, hard = 1, 1
+    if has(e.flags, M.UNKNOWN) then hard = 3 end
+    if e.deaths >= M.MANY_DEATHS and M.history(e.deaths, e.victims, p.level) > 0 then hard = max(hard, 2) end
+    if d >= 5 then solo = 3 elseif d >= 3 then solo = 2 end
+    if elite(e.rank) and d >= 0 then solo = 3 end
+    return max(solo, hard), hard
+end
+
+local function fightOut(p, enemies, group)
     local list, total, burst, hist, deaths = {}, 0, 0, 0, 0
     for i, e in ipairs(enemies) do
         local dps, ttk = duel(p, e)
@@ -161,6 +175,26 @@ function M.assess(p, enemies, group)
         health = ehp, deaths = deaths, potions = potions }
 end
 
+-- enemies: Liste aus M.mob; group: Spieler, die mit denselben Gegnern kaempfen (1 = allein).
+-- Grundlage der Stufe ist immer die Rechnung allein; eine Gruppe senkt sie hoechstens um eine.
+function M.assess(p, enemies, group)
+    group = max(1, group or 1)
+    local floorSolo, floorHard = 1, 1
+    for _, e in ipairs(enemies) do
+        local s, h = M.floors(p, e)
+        floorSolo, floorHard = max(floorSolo, s), max(floorHard, h)
+    end
+    local res = fightOut(p, enemies, 1)
+    local solo = max(res.level, floorSolo)
+    res.level, res.lowered = solo, false
+    if group > 1 then
+        res = fightOut(p, enemies, group)
+        res.level = max(floorHard, solo - 1, min(solo, res.level))
+        res.lowered = res.level < solo
+    end
+    return res
+end
+
 -- Begruendung als Liste von {Schluessel, Zahl}; die Texte stehen in Locale.lua.
 function M.reasons(p, enemies, res, group)
     local out, seen = {}, {}
@@ -169,6 +203,9 @@ function M.reasons(p, enemies, res, group)
             seen[key] = true
             out[#out + 1] = { key, n }
         end
+    end
+    for _, e in ipairs(enemies) do      -- zuerst, damit der Hinweis nie abgeschnitten wird
+        if has(e.flags, M.UNKNOWN) then add("unknownskills") end
     end
     if #enemies > 1 then add("many", #enemies) end
     local elite, diff, flags, burst = false, -99, 0, 0
@@ -184,7 +221,7 @@ function M.reasons(p, enemies, res, group)
     end
     if elite then add("elite") end
     if diff >= 3 then add("higher", diff) end
-    if res.deaths >= 200 then add("deadly", res.deaths) end
+    if res.deaths >= M.MANY_DEATHS then add("deadly", res.deaths) end
     if burst > p.hp * 0.25 then add("burst", floor(burst + 0.5)) end
     if has(flags, M.STUN) then add("stun") end
     if has(flags, M.FEAR) then add("fear") end
@@ -195,6 +232,6 @@ function M.reasons(p, enemies, res, group)
     if has(flags, M.ENRAGE) then add("enrage") end
     if has(flags, M.CASTER) then add("caster") end
     if res.potions == 0 and res.level >= 2 then add("nopotion") end
-    if (group or 1) > 1 then add("group", group) end
+    if res.lowered then add("group", group) end
     return out
 end

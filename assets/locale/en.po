@@ -7373,8 +7373,8 @@ msgstr[0] "One matching addon is missing"
 msgstr[1] "{n} matching addons are missing"
 
 #: wfa_cli.py
-msgid "Todesgefahr: gefährliche Gegner je Charakter oder Klasse:Stufe, Addon Forever Peril einrichten oder entfernen; Exit-Code 0 ok, 1 Fehler"
-msgstr "Death risk: dangerous enemies per character or class:level, install or remove the Forever Peril addon; exit code 0 ok, 1 error"
+msgid "Todesgefahr: gefährliche Gegner je Charakter oder Klasse:Stufe, Addon Forever Peril einrichten oder entfernen; mit :gefahr nach Gefahrenstufe sortiert; Exit-Code 0 ok, 1 Fehler"
+msgstr "Death risk: dangerous enemies per character or class:level, install or remove the Forever Peril addon; append :danger to sort by danger level; exit code 0 ok, 1 error"
 
 #: wfa_gui.py
 msgid "Todesgefahr …"
@@ -7571,3 +7571,87 @@ msgstr "Your own values appear here after you have played once with the addon."
 #: wfa_peril_ui.py
 msgid "Forever Peril ist eingerichtet. Im Spiel: /reload oder neu anmelden."
 msgstr "Forever Peril is installed. In game: /reload or log in again."
+
+#: wfa_peril.py
+msgid "Im AddOns-Ordner liegt schon ein Ordner „ForeverPeril“, der nicht von diesem Programm stammt. Er wurde nicht angefasst."
+msgstr "The AddOns folder already contains a folder “ForeverPeril” that does not come from this program. It was not touched."
+
+#: wfa_peril.py
+msgid "Läuft das Spiel gerade, beende es einmal ganz und starte es neu: Bei einem neuen Addon-Ordner reicht /reload nicht."
+msgstr "If the game is running, quit it completely and start it again: /reload is not enough for a new addon folder."
+
+#: wfa_peril.py
+msgid "Die eingerichtete Version von Forever Peril ist neuer als die in diesem Programm. Sie bleibt."
+msgstr "The installed version of Forever Peril is newer than the one in this program. It stays."
+
+#: wfa_peril.py
+msgid "Fähigkeiten unbekannt"
+msgstr "abilities unknown"
+
+#: wfa_peril.py
+msgid "insgesamt mindestens {n} Tode"
+msgstr "at least {n} deaths in total"
+
+#: wfa_peril.py
+msgid "Tode: So viele Charaktere dieser Stufe sind laut Classic-Hardcore-Aufzeichnungen (Deathlog) mindestens an dem Gegner gestorben. Häufig getroffene Gegner stehen deshalb weiter oben, auch wenn der einzelne Kampf leichter ist."
+msgstr "Deaths: at least this many characters of this level died to the enemy according to the Classic Hardcore records (Deathlog). Enemies that players meet often therefore rank higher, even if the single fight is easier."
+
+#: wfa_peril.py
+msgid "Im AddOns-Ordner liegt ein fremder Ordner „ForeverPeril“."
+msgstr "The AddOns folder contains a foreign folder “ForeverPeril”."
+
+#: wfa_peril.py
+msgid "Forever Peril {version} ist eingerichtet, neuer als in diesem Programm."
+msgstr "Forever Peril {version} is installed, newer than in this program."
+
+#: wfa_peril.py
+msgid "  Gefahr   Stufe   Tode  Gegner"
+msgstr "  Risk     Level  Deaths Enemy"
+
+#: wfa_peril_ui.py
+msgid "Aufgezeichnete Tode"
+msgstr "Recorded deaths"
+
+#: wfa_peril_ui.py
+msgid "Gefahrenstufe"
+msgstr "Danger level"
+
+#: wfa_peril_ui.py
+msgid "Sortierung"
+msgstr "Sort by"
+
+#: wfa_peril_ui.py
+msgid "Tode auf der Stufe"
+msgstr "Deaths at this level"
+
+#: wfa_peril_ui.py
+msgid "Gefährliche normale Gegner"
+msgstr "Dangerous normal enemies"
+
+#: wfa_peril_ui.py
+msgid "{n}, davon gefährlich: {m}"
+msgstr "{n}, dangerous: {m}"
+
+#: wfa_peril_ui.py
+msgid "Ordner ersetzen …"
+msgstr "Replace folder …"
+
+#: wfa_peril_ui.py
+msgid "Der Ordner „ForeverPeril“ stammt nicht von diesem Programm. Er kommt in den Papierkorb des Managers und lässt sich von dort zurückholen."
+msgstr "The folder “ForeverPeril” does not come from this program. It goes to the manager's trash and can be restored from there."
+
+#: wfa_peril_ui.py
+msgid "Fremden Ordner ersetzen?"
+msgstr "Replace the foreign folder?"
+
+#: wfa_peril_ui.py
+msgid "Ersetzen"
+msgstr "Replace"
+
+#: wfa_peril_ui.py
+msgid "Forever Peril ist eingerichtet."
+msgstr "Forever Peril is installed."
+
+#: wfa_peril_ui.py
+msgid "Fremden Ordner entfernen?"
+msgstr "Remove the foreign folder?"

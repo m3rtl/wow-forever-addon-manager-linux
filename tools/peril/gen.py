@@ -24,6 +24,7 @@ TABLES = ("creature_template", "creature", "creature_spawn_entry", "spawn_group_
 
 # Faehigkeiten (Bitmaske, dieselben Werte wie in Model.lua und wfa_peril.py)
 STUN, FEAR, SLEEP, SNARE, SILENCE, HEAL, SUMMON, FLEE, ENRAGE, CASTER, DOT, CHARM = (1 << i for i in range(12))
+UNKNOWN = 1 << 12      # Boss, dessen Faehigkeiten im Servercode stecken und hier fehlen
 AURA_FLAGS = {12: STUN, 7: FEAR, 5: SLEEP, 26: SNARE, 33: SNARE, 27: SILENCE, 2: CHARM, 6: CHARM}
 DOT_TICKS = 4          # Dauer steht nicht in der Datenbank; vier Ticks sind ein mittlerer Wert
 CRITTER = 8
@@ -168,11 +169,23 @@ def creatures(db, deaths):
         if hp2 <= 1:
             continue
         sdps, burst, flags = ab.of(t, hi)
+        script = t.get("ScriptName") or ""
+        if script.startswith("boss_") or (t["Rank"] == 3 and (script or not (sdps or burst or flags))):
+            flags |= UNKNOWN
         out[cid] = [lo, hi, round(hp1), round(hp2), round(hit1), round(hit2),
                     round((t["MeleeBaseAttackTime"] or 2000) / 100), round(armor), t["Rank"], t["CreatureType"],
                     round(sdps, 1), round(burst), flags, killers.get(cid, 0), quantile(victims.get(cid), 0.75)]
         names[cid] = t["Name"]
     return out, names
+
+
+def by_level(deaths, table):
+    """Gegner -> [Stufe, Tode, Stufe, Tode, ...]: woran Charaktere dieser Stufe gestorben sind."""
+    per = collections.defaultdict(collections.Counter)
+    for (src, level, _c, _a), n in deaths.items():
+        if src in table:
+            per[src][level] += n
+    return {src: [x for level in sorted(c) for x in (level, c[level])] for src, c in per.items()}
 
 
 def zones(deaths, table, minimum=15):
@@ -282,7 +295,7 @@ def _block(name, rows):
     return ["ns.%s = {" % name] + ["[%d]={%s}," % (k, v) for k, v in sorted(rows.items())] + ["}"]
 
 
-def write(out_dir, table, names, zone, quest, titles, potion, ref):
+def write(out_dir, table, names, zone, quest, titles, potion, ref, levels):
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     data = [HEADER + "local _, ns = ...", "-- {minL,maxL,hpMin,hpMax,hitMin,hitMax,speed*10,armor,rank,type,"
@@ -297,6 +310,10 @@ def write(out_dir, table, names, zone, quest, titles, potion, ref):
     q = [HEADER + "local _, ns = ...", "-- {Mindeststufe, Queststufe, Gegner...}"]
     q += _block("quests", {k: ",".join(map(str, v)) for k, v in quest.items()})
     (out / "Quests.lua").write_text("\n".join(q) + "\n", "utf-8", newline="\n")
+    d = [HEADER + "-- Tode je Gegnerstufe des Opfers: {Stufe,Tode,...}; das Addon laedt diese Datei nicht.",
+         "local _, ns = ..."]
+    d += _block("byLevel", {k: ",".join(map(str, v)) for k, v in levels.items()})
+    (out / "Deaths.lua").write_text("\n".join(d) + "\n", "utf-8", newline="\n")
     n = [HEADER + "-- Englische Namen fuer Manager und Webseite; das Addon laedt diese Datei nicht.",
          "local _, ns = ...", "ns.names = {"]
     n += ["[%d]=%s," % (k, lua_str(v)) for k, v in sorted(names.items())] + ["}", "ns.titles = {"]
@@ -310,7 +327,8 @@ def build(sql, deaths_file, out_dir):
     table, names = creatures(db, deaths)
     zone = zones(deaths, table)
     quest, titles = quests(db, table)
-    write(out_dir, table, names, zone, quest, titles, potions(db), reference(db, table))
+    write(out_dir, table, names, zone, quest, titles, potions(db), reference(db, table),
+          by_level(deaths, table))
     return {"mobs": len(table), "zones": len(zone), "quests": len(quest)}
 
 

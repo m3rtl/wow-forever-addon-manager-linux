@@ -23,7 +23,9 @@ function U.text(res)
         local head = L[res.kind]
         return head, res.level and COLORS[res.level] or { 0.75, 0.75, 0.75 }, {}
     end
-    local head = L.danger:format(L["level" .. res.level]) .. " (" .. L.estimate .. ")"
+    local word = L["level" .. res.level]
+    if res.result.lowered then word = word .. " " .. L.ingroup end
+    local head = L.danger:format(word) .. " (" .. L.estimate .. ", " .. L.fullshort .. ")"
     local lines = {}
     for i = 1, math.min(4, #res.reasons) do lines[#lines + 1] = reasonText(res.reasons[i]) end
     if res.two and res.two > res.level then lines[#lines + 1] = L.two:format(levelWord(res.two)) end
@@ -106,8 +108,6 @@ local function quests()
             say(L.never:format(q.title, levelWord(q.level)))
         end
     end
-    local d = C.db()
-    if d.fights then say(L.learned:format(d.fights)) end
 end
 
 SLASH_FOREVERPERIL1 = "/peril"
@@ -125,7 +125,7 @@ SlashCmdList["FOREVERPERIL"] = function(msg)
         if frame then frame:EnableMouse(d.unlocked and true or false) end
         say(d.unlocked and L.unlocked or L.locked)
     elseif cmd == "reset" then
-        d.pos, d.factor, d.fights, d.unlocked, d.hidden = nil, nil, nil, nil, nil
+        d.pos, d.unlocked, d.hidden = nil, nil, nil
         if frame then place(); frame:EnableMouse(false) end
         say(L.reset)
         U.update()
@@ -150,16 +150,14 @@ local handlers = {
     PLAYER_LEVEL_UP = function() C_Timer.After(1, function() C.readStats(); U.update() end) end,
     BAG_UPDATE_DELAYED = function() C.readStats() end,
     PLAYER_LOGOUT = function() C.readStats() end,
-    PLAYER_TARGET_CHANGED = function() C.targetChanged(); U.update() end,
+    PLAYER_TARGET_CHANGED = function() U.update() end,
     PLAYER_REGEN_DISABLED = function()
-        C.fightStart()
         U.update()
         if ticker then ticker:Cancel() end
         ticker = C_Timer.NewTicker(0.5, U.update)   -- neue Angreifer erkennen
     end,
     PLAYER_REGEN_ENABLED = function()
         if ticker then ticker:Cancel(); ticker = nil end
-        C.fightEnd()
         C.readStats()
         U.update()
     end,

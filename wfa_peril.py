@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import re
 import shutil
 import sys
@@ -25,6 +26,9 @@ SETTINGS_FILE = "peril.json"
 MAX_SV_BYTES = 8 << 20
 
 STUN, FEAR, SLEEP, SNARE, SILENCE, HEAL, SUMMON, FLEE, ENRAGE, CASTER, DOT, CHARM = (1 << i for i in range(12))
+UNKNOWN = 1 << 12
+MANY_DEATHS = 200
+MARKER = "X-WFA-ID"
 # dps = Anteil am Schaden eines Durchschnitts, taken = ankommender Anteil, heal = zusaetzliche Lebenspunkte,
 # armor = Ruestung je Stufe, weapon = Faktor auf den Waffenschaden (None: Zauberklasse)
 CLASSES = {
@@ -122,19 +126,78 @@ def _set_enabled(mgr, value: bool):
     wfa_companion._atomic_write(_settings_path(mgr), json.dumps({"enabled": value}) + "\n")
 
 
-def install(mgr) -> Path:
-    """Richtet das Addon ein oder ersetzt es (erst daneben kopieren, dann tauschen). SavedVariables bleiben."""
+class ForeignFolder(PerilError):
+    """Unter dem Namen liegt ein Ordner, der nicht von diesem Programm stammt."""
+
+
+def state(addons_dir) -> str:
+    """"none", "foreign" oder fuer die eigene Kopie "older", "same", "newer"."""
+    folder = addon_folder(addons_dir)
+    if folder is None:
+        return "none"
+    toc = _ci_child(folder, FOLDER + ".toc", False)
+    try:
+        text = toc.read_text("utf-8", "replace") if toc else ""
+    except OSError:
+        text = ""
+    if not re.search(r"(?mi)^\s*##\s*%s\s*:\s*%s\s*$" % (MARKER, FOLDER), text):
+        return "foreign"
+    cur, new = wfa_companion._vkey(_toc_version(folder)), wfa_companion._vkey(bundled_version())
+    return "same" if cur == new else "older" if cur < new else "newer"
+
+
+def restart_hint() -> str:
+    return _("Läuft das Spiel gerade, beende es einmal ganz und starte es neu: Bei einem neuen Addon-Ordner reicht "
+             "/reload nicht.")
+
+
+def _foreign_error() -> ForeignFolder:
+    return ForeignFolder(_("Im AddOns-Ordner liegt schon ein Ordner „ForeverPeril“, der nicht von diesem Programm "
+                           "stammt. Er wurde nicht angefasst."))
+
+
+def _trash(mgr, base: Path, folder: Path):
+    """Verschiebt den Ordner in den Papierkorb des Managers (wiederherstellbar)."""
+    import wfa_cleanup
+    res = wfa_cleanup.apply([wfa_cleanup.Finding("no_toc", folder, 0, folder.name)], base,
+                            Path(mgr.paths.data_dir) / "trash", legacy=str(base))
+    if not (res and res[0][1]):
+        raise PerilError(res[0][2] if res else _("Forever Peril konnte nicht entfernt werden."))
+
+
+def install(mgr, replace_foreign=False) -> Path:
+    """Richtet das Addon ein oder ersetzt es; was vorher da lag, kommt in den Papierkorb des Managers.
+    Fremde Ordner nur mit replace_foreign, neuere eigene nie. SavedVariables bleiben."""
     if not getattr(mgr, "addons_dir", None):
         raise PerilError(_("Kein AddOns-Ordner eingerichtet."))
     src, base = bundled_dir(), Path(mgr.addons_dir)
     if not bundled_version():
         raise PerilError(_("Forever Peril ist in diesem Programm nicht enthalten."))
+    have = state(base)
+    if have == "foreign" and not replace_foreign:
+        raise _foreign_error()
+    if have == "newer":
+        raise PerilError(_("Die eingerichtete Version von Forever Peril ist neuer als die in diesem Programm. "
+                           "Sie bleibt."))
     tmp = base / ("." + FOLDER + ".new")
     try:
         base.mkdir(parents=True, exist_ok=True)
         shutil.rmtree(tmp, ignore_errors=True)
         shutil.copytree(src, tmp)
-        dest = wfa_companion._replace_folder(base, FOLDER, tmp, keep_files=())
+        old, dest = addon_folder(base), base / FOLDER
+        if old is not None:
+            _trash(mgr, base, old)
+        try:
+            os.rename(tmp, dest)
+        except OSError:
+            if old is not None:
+                import wfa_cleanup
+                trash = Path(mgr.paths.data_dir) / "trash"
+                wfa_cleanup.restore_set(wfa_cleanup.list_sets(trash, str(base), str(base))[0][0])
+            raise
+    except PerilError:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise
     except OSError as e:
         shutil.rmtree(tmp, ignore_errors=True)
         raise PerilError(_("Forever Peril konnte nicht eingerichtet werden: {error}").format(error=e)) from e
@@ -146,8 +209,7 @@ def update_if_needed(mgr) -> bool:
     try:
         if not enabled(mgr) or not getattr(mgr, "addons_dir", None):
             return False
-        cur, new = installed_version(mgr.addons_dir), bundled_version()
-        if cur is None or new is None or wfa_companion._vkey(new) <= wfa_companion._vkey(cur):
+        if bundled_version() is None or state(mgr.addons_dir) != "older":
             return False
         install(mgr)
         return True
@@ -155,18 +217,17 @@ def update_if_needed(mgr) -> bool:
         return False
 
 
-def remove(mgr) -> bool:
-    """Legt den Ordner in den Papierkorb des Managers. -> True, wenn ein Ordner entfernt wurde."""
-    import wfa_cleanup
+def remove(mgr, replace_foreign=False) -> bool:
+    """Legt den Ordner in den Papierkorb des Managers; fremde nur mit replace_foreign.
+    -> True, wenn ein Ordner entfernt wurde."""
     if not getattr(mgr, "addons_dir", None):
         raise PerilError(_("Kein AddOns-Ordner eingerichtet."))
     base = Path(mgr.addons_dir)
     folder = addon_folder(base)
     if folder is not None:
-        res = wfa_cleanup.apply([wfa_cleanup.Finding("no_toc", folder, 0, folder.name)], base,
-                                Path(mgr.paths.data_dir) / "trash", legacy=str(base))
-        if not (res and res[0][1]):
-            raise PerilError(res[0][2] if res else _("Forever Peril konnte nicht entfernt werden."))
+        if state(base) == "foreign" and not replace_foreign:
+            raise _foreign_error()
+        _trash(mgr, base, folder)
     _set_enabled(mgr, False)
     return folder is not None
 
@@ -204,13 +265,18 @@ def load_data(folder=None) -> dict:
     folder = Path(folder or bundled_dir())
     data = {}
     try:
-        for name in ("Data.lua", "Quests.lua", "Names.lua"):
+        for name in ("Data.lua", "Quests.lua", "Names.lua", "Deaths.lua"):
             data.update(_parse_tables(folder / name))
     except (OSError, ValueError) as e:
         raise PerilError(_("Die Gegnertabelle konnte nicht gelesen werden: {error}").format(error=e)) from e
     if not data.get("mobs"):
         raise PerilError(_("Die Gegnertabelle konnte nicht gelesen werden: {error}").format(error="Data.lua"))
+    data["byLevel"] = {k: dict(zip(v[::2], v[1::2])) for k, v in data.get("byLevel", {}).items()}
     return data
+
+
+def deaths_at(data, cid, level) -> int:
+    return data.get("byLevel", {}).get(cid, {}).get(level, 0)
 
 
 # ---------------------------------------------------------------- Kampfmodell (wie Model.lua)
@@ -244,7 +310,7 @@ def player(data, stats) -> dict:
         dps += g("spell") * 0.2
     avoid = _clamp(((g("dodge") if g("dodge") is not None else 5) + (g("parry") or 0) + (g("block") or 0) * 0.3) / 100,
                    0, 0.5)
-    return {"level": level, "class": g("class"), "hp": hp, "dps": dps * _clamp(g("factor") or 1, 0.4, 2.5),
+    return {"level": level, "class": g("class"), "hp": hp, "dps": dps,
             "armor": g("armor") if g("armor") is not None else armor * level, "avoid": avoid,
             "potion": g("potion") or 0, "stone": g("stone") or 0, "taken": taken, "heal": heal,
             "caster": not weapon}
@@ -307,8 +373,24 @@ def history(deaths, victims, level) -> float:
     return _clamp(1 - (level - (victims or 0) - 1) / 4, 0, 1) * math.log(1 + deaths / 25)
 
 
-def assess(p, enemies, group=1) -> dict:
-    group = max(1, group or 1)
+def floors(p, e) -> tuple:
+    """Untergrenzen der Stufe fuer einen Gegner: (allein, auch in der Gruppe)."""
+    d = e["level"] - p["level"]
+    solo = hard = 1
+    if e["flags"] & UNKNOWN:
+        hard = 3
+    if e["deaths"] >= MANY_DEATHS and history(e["deaths"], e["victims"], p["level"]) > 0:
+        hard = max(hard, 2)
+    if d >= 5:
+        solo = 3
+    elif d >= 3:
+        solo = 2
+    if e["rank"] in (1, 2, 3) and d >= 0:
+        solo = 3
+    return max(solo, hard), hard
+
+
+def _fight(p, enemies, group) -> dict:
     fights, burst, hist, deaths = [], 0, 0, 0
     for e in enemies:
         dps, ttk = _duel(p, e)
@@ -334,16 +416,34 @@ def assess(p, enemies, group=1) -> dict:
             "health": ehp, "deaths": deaths, "potions": potions}
 
 
+def assess(p, enemies, group=1) -> dict:
+    """Grundlage ist die Rechnung allein; eine Gruppe senkt die Stufe hoechstens um eine."""
+    group = max(1, group or 1)
+    limits = [floors(p, e) for e in enemies]
+    floor_solo = max((s for s, _h in limits), default=1)
+    floor_hard = max((h for _s, h in limits), default=1)
+    res = _fight(p, enemies, 1)
+    solo = max(res["level"], floor_solo)
+    res["level"], res["lowered"] = solo, False
+    if group > 1:
+        res = _fight(p, enemies, group)
+        res["level"] = max(floor_hard, solo - 1, min(solo, res["level"]))
+        res["lowered"] = res["level"] < solo
+    return res
+
+
 def reasons(p, m) -> list:
     """Kurze Begruendungen fuer einen einzelnen Gegner."""
     out = []
+    if m["flags"] & UNKNOWN:
+        out.append(_("Fähigkeiten unbekannt"))
     if m["rank"] in (1, 2, 3):
         out.append(_("Elite-Gegner"))
     diff = m["level"] - p["level"]
     if diff >= 3:
         out.append(_("{n} Stufen über dir").format(n=diff))
-    if m["deaths"] >= 200 and history(m["deaths"], m["victims"], p["level"]) > 0:
-        out.append(_("in Classic {n} Tode").format(n=m["deaths"]))
+    if m["deaths"] >= MANY_DEATHS and history(m["deaths"], m["victims"], p["level"]) > 0:
+        out.append(_("insgesamt mindestens {n} Tode").format(n=m["deaths"]))
     if m["burst"] > p["hp"] * 0.25:
         out.append(_("harte Einzeltreffer"))
     for bit, text in ((STUN, _("betäubt")), (FEAR, _("Furcht")), (SLEEP | CHARM, _("setzt außer Gefecht")),
@@ -410,27 +510,40 @@ def when(stats) -> str:
 def _at_level(data, stats, level):
     if level is None or level == stats.get("level"):
         return player(data, stats)
-    # andere Stufe: Ausruestung von heute passt nicht mehr, nur Klasse, Traenke und Gelerntes bleiben
-    return player(data, {"class": stats["class"], "level": level, "factor": stats.get("factor"),
+    # andere Stufe: Ausruestung von heute passt nicht mehr, nur Klasse und Traenke bleiben
+    return player(data, {"class": stats["class"], "level": level,
                          "potion": stats.get("potion"), "stone": stats.get("stone")})
 
 
-def danger_list(data, stats, level=None, zone=None, limit=50) -> list:
-    """Gefaehrlichste Gegner in Reichweite (3 Stufen darunter bis 5 darueber), ohne Schlachtzugbosse."""
+def deaths_note() -> str:
+    return _("Tode: So viele Charaktere dieser Stufe sind laut Classic-Hardcore-Aufzeichnungen (Deathlog) "
+             "mindestens an dem Gegner gestorben. Häufig getroffene Gegner stehen deshalb weiter oben, auch wenn "
+             "der einzelne Kampf leichter ist.")
+
+
+def danger_list(data, stats, level=None, zone=None, limit=50, sort="deaths") -> list:
+    """Gegner in Reichweite (3 Stufen darunter bis 5 darueber, dazu alle mit Toden auf dieser Stufe), ohne
+    Schlachtzugbosse. sort: "deaths" = aufgezeichnete Tode auf der Stufe, "danger" = geschaetzte Gefahrenstufe."""
     p = _at_level(data, stats, level)
     ids = data["zones"].get(zone, []) if zone else data["mobs"]
     out = []
     for cid in ids:
         row = data["mobs"].get(cid)
         # Wachen und Stadtvolk mit Stufen 1-60 sind keine Gegner einer Stufe
-        if not row or row[8] == 3 or row[1] - row[0] > 5 or not p["level"] - 3 <= row[1] <= p["level"] + 5:
+        if not row or row[8] == 3 or row[1] - row[0] > 5:
+            continue
+        died = deaths_at(data, cid, p["level"])
+        if not died and not p["level"] - 3 <= row[1] <= p["level"] + 5:
             continue
         m = mob(data, row)
         res = assess(p, [m])
         out.append({"id": cid, "name": data.get("names", {}).get(cid, "#%d" % cid), "lo": row[0], "hi": row[1],
                     "rank": row[8], "level": res["level"], "score": res["rank"], "reasons": reasons(p, m),
-                    "deaths": row[13]})
-    out.sort(key=lambda r: (-r["score"], r["name"]))
+                    "deaths": row[13], "deaths_here": died})
+    if sort == "danger":
+        out.sort(key=lambda r: (-r["level"], -r["score"], r["name"]))
+    else:
+        out.sort(key=lambda r: (-r["deaths_here"], -r["level"], -r["score"], r["name"]))
     return out[:limit]
 
 
@@ -459,7 +572,12 @@ def zone_list(data, stats, level=None) -> list:
             continue
         results = [assess(p, [mob(data, r)])["level"] for r in rows]
         share = sum(r >= 3 for r in results) / len(results)
-        out.append({"area": area, "name": zone_name(area), "lo": lo, "hi": hi, "risky": share})
+        # Elite-Gegner getrennt: im Anteil oben fehlen sie, das Gebiet darf deshalb nicht harmlos wirken
+        elites = [data["mobs"][i] for i in ids if i in data["mobs"] and data["mobs"][i][8] in (1, 2)
+                  and data["mobs"][i][1] - data["mobs"][i][0] <= 5]
+        out.append({"area": area, "name": zone_name(area), "lo": lo, "hi": hi, "risky": share,
+                    "elites": len(elites),
+                    "elites_risky": sum(assess(p, [mob(data, r)])["level"] >= 3 for r in elites)})
     out.sort(key=lambda z: (z["risky"], z["lo"], z["name"]))
     return out
 
@@ -484,20 +602,32 @@ def quest_list(data, stats, level=None) -> list:
 # ---------------------------------------------------------------- CLI
 
 def summary(mgr) -> str:
-    cur = installed_version(mgr.addons_dir)
-    if cur is None:
+    have, cur = state(mgr.addons_dir), installed_version(mgr.addons_dir)
+    if have == "none":
         return _("Forever Peril ist nicht eingerichtet.")
+    if have == "foreign":
+        return _("Im AddOns-Ordner liegt ein fremder Ordner „ForeverPeril“.")
+    if have == "newer":
+        return _("Forever Peril {version} ist eingerichtet, neuer als in diesem Programm.").format(version=cur)
     return _("Forever Peril {version} ist eingerichtet.").format(version=cur)
 
 
 def cli_peril(mgr, what, out=print) -> int:
-    """--peril [list|status|install|remove|KLASSE:STUFE]. Exit-Code 0 ok, 1 Fehler."""
+    """--peril [list|status|install|remove|KLASSE:STUFE], Listen mit Zusatz :gefahr nach Gefahrenstufe.
+    Exit-Code 0 ok, 1 Fehler."""
+    order = "deaths"
+    head_part, sep, tail = str(what).rpartition(":")
+    if tail.lower() in ("gefahr", "danger"):
+        what, order = head_part if sep else "list", "danger"
     try:
         if what == "status":
             out(summary(mgr))
         elif what == "install":
+            new = state(mgr.addons_dir) == "none"
             install(mgr)
             out(summary(mgr))
+            if new:
+                out(restart_hint())
         elif what == "remove":
             out(_("Forever Peril wurde entfernt (liegt im Papierkorb des Managers).") if remove(mgr)
                 else _("Forever Peril war nicht eingerichtet."))
@@ -513,9 +643,12 @@ def cli_peril(mgr, what, out=print) -> int:
             for s in chars:
                 head = "%s, %s %d" % (s.get("name", ""), class_name(s["class"]), s["level"])
                 out(head.lstrip(", "))
-                for r in danger_list(data, s, limit=15):
+                out(_("  Gefahr   Stufe   Tode  Gegner"))
+                for r in danger_list(data, s, limit=15, sort=order):
                     lvl = str(r["lo"]) if r["lo"] == r["hi"] else "%d-%d" % (r["lo"], r["hi"])
-                    out("  %-8s %-7s %s  %s" % (level_word(r["level"]), lvl, r["name"], ", ".join(r["reasons"])))
+                    out("  %-8s %-7s %-5d %s  %s" % (level_word(r["level"]), lvl, r["deaths_here"], r["name"],
+                                                     ", ".join(r["reasons"])))
+            out(deaths_note())
             out(_("Alle Angaben sind Schätzungen mit Classic-Werten, bei vollem Leben."))
     except (PerilError, OSError) as e:
         print(e, file=sys.stderr)

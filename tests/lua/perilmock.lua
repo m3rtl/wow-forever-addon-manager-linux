@@ -2,7 +2,16 @@
 local peril = {}
 peril.units = {}          -- unit -> { id, level, name, class, hostile, dead, player, guid, threat }
 peril.secretStats = false
-peril.secret = setmetatable({}, { __tostring = function() return "<geheim>" end })
+-- Wie im Spiel: Rechnen, Ordnen, Verketten und Indizieren mit einem geheimen Wert ist ein Fehler. Vergleiche mit
+-- nil oder anderen Typen lassen sich in Lua nicht abfangen; die prueft ein Test am Quelltext.
+local function forbidden() error("geheimer Wert verwendet", 2) end
+peril.secret = setmetatable({}, { __tostring = forbidden, __add = forbidden, __sub = forbidden, __mul = forbidden,
+    __div = forbidden, __mod = forbidden, __pow = forbidden, __unm = forbidden, __lt = forbidden,
+    __le = forbidden, __concat = forbidden, __len = forbidden, __index = forbidden, __newindex = forbidden,
+    __call = forbidden })
+-- type() eines geheimen Werts meldet im Spiel den echten Typ
+local rawtype = type
+function type(v) if rawequal(v, peril.secret) then return "number" end return rawtype(v) end
 peril.stats = { hp = 1200, armor = 900, dmgMin = 40, dmgMax = 60, speed = 2.4, dodge = 6, parry = 5, block = 0,
     spell = 0 }
 peril.items = {}          -- itemID -> Anzahl
@@ -14,7 +23,7 @@ function strsplit(sep, s)
     for part in (s .. sep):gmatch("(.-)%" .. sep) do out[#out + 1] = part end
     return unpack(out)
 end
-function issecretvalue(v) return v == peril.secret end
+function issecretvalue(v) return rawequal(v, peril.secret) end
 C_Secrets = { ShouldUnitStatsBeSecret = function() return peril.secretStats end }
 
 local function u(unit) return peril.units[unit] end
@@ -23,9 +32,15 @@ function UnitExists(unit) return unit == "player" or u(unit) ~= nil end
 function UnitIsDead(unit) return u(unit) and u(unit).dead or false end
 function UnitIsPlayer(unit) return unit == "player" or (u(unit) and u(unit).player) or false end
 function UnitIsVisible(unit) return u(unit) ~= nil end
-function UnitCanAttack(_, unit) return u(unit) and u(unit).hostile ~= false or false end
+function UnitCanAttack(_, unit)
+    if u(unit) and issecretvalue(u(unit).hostile) then return peril.secret end
+    return u(unit) and u(unit).hostile ~= false or false
+end
 function UnitAffectingCombat() return mock.combat end
-function UnitThreatSituation(_, unit) return u(unit) and u(unit).threat end
+function UnitThreatSituation(who, unit)
+    if who == "player" then return u(unit) and u(unit).threat end
+    return u(who) and u(who).fights and u(who).fights[unit] and 1 or nil
+end
 function UnitClassification(unit) return u(unit) and u(unit).class or "normal" end
 function UnitGUID(unit)
     if unit == "player" then return mock.player.guid end

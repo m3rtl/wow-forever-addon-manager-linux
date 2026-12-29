@@ -1325,7 +1325,7 @@ def main(argv=None):
     ap.add_argument("--companion", choices=("status", "install", "remove", "perf"),
                     help=_("Begleit-Addon: Stand, einrichten, entfernen oder Leistungsübersicht; Exit-Code 0 ok, 1 Fehler"))
     ap.add_argument("--peril", nargs="?", const="list", metavar="list|status|install|remove|KLASSE:STUFE",
-                    help=_("Todesgefahr: gefährliche Gegner je Charakter oder Klasse:Stufe, Addon Forever Peril einrichten oder entfernen; Exit-Code 0 ok, 1 Fehler"))
+                    help=_("Todesgefahr: gefährliche Gegner je Charakter oder Klasse:Stufe, Addon Forever Peril einrichten oder entfernen; mit :gefahr nach Gefahrenstufe sortiert; Exit-Code 0 ok, 1 Fehler"))
     ap.add_argument("--chars", nargs="?", const="", metavar="NAME",
                     help=_("Charaktere (Arsenal): Liste; mit NAME Berufe, Ausrüstung und empfohlene Addons; Exit-Code 0 ok, 1 Fehler"))
     ap.add_argument("--status", action="store_true", help=_("Gesamtstand (mit --json maschinenlesbar, z. B. für Steam-Deck-Plugins)"))

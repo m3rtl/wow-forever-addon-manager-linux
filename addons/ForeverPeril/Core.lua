@@ -6,9 +6,13 @@ local M, L = ns.Model, ns.L
 local C = {}
 ns.Core = C
 
+-- Die Pruefung auf geheim steht vor jedem Vergleich: schon "v == nil" ist mit geheimen Werten nicht erlaubt.
+local function isSecret(v)
+    return issecretvalue and issecretvalue(v) and true or false
+end
+
 local function safe(v)
-    if v == nil then return nil end
-    if issecretvalue and issecretvalue(v) then return nil end
+    if isSecret(v) then return nil end
     return v
 end
 C.safe = safe
@@ -87,7 +91,7 @@ function C.readStats()
         end
     end
     if s.level then s.potion, s.stone = potionHeal(s.level) end
-    s.factor, s.fights = d.factor, d.fights
+    s.factor, s.fights = nil, nil     -- frueher gelernte Werte zaehlen nicht mehr
     if fresh then
         s.time = time()
         d.stats = s
@@ -117,9 +121,10 @@ end
 
 -- -> { kind = "mob"|"unknown"|"skull"|"player"|"secret", mob, level, name } oder nil (kein Gegner)
 function C.enemy(unit)
-    if not safe(UnitExists(unit)) or safe(UnitIsDead(unit)) or not safe(UnitCanAttack("player", unit)) then
-        return nil
-    end
+    if not safe(UnitExists(unit)) or safe(UnitIsDead(unit)) then return nil end
+    local attack = UnitCanAttack("player", unit)
+    if isSecret(attack) then return { kind = "secret", name = safe((UnitName(unit))) } end
+    if not attack then return nil end
     local name = safe((UnitName(unit)))
     if safe(UnitIsPlayer(unit)) then return { kind = "player", name = name } end
     local level = safe(UnitLevel(unit))
@@ -139,50 +144,59 @@ function C.enemy(unit)
     return { kind = "mob", name = name, level = level, id = id, mob = mob, guid = guid }
 end
 
-function C.groupSize()
+-- Allein plus die Gruppenmitglieder, die nachweislich mit allen diesen Gegnern kaempfen (Bedrohungsliste).
+function C.groupSize(units)
     local n = 1
     for i = 1, 4 do
         local u = "party" .. i
-        if safe(UnitExists(u)) and safe(UnitIsVisible(u)) and not safe(UnitIsDead(u)) then n = n + 1 end
+        if safe(UnitExists(u)) and safe(UnitIsVisible(u)) and not safe(UnitIsDead(u)) and UnitThreatSituation then
+            local fights = #units > 0
+            for _, enemy in ipairs(units) do
+                if not safe(UnitThreatSituation(u, enemy)) then fights = false end
+            end
+            if fights then n = n + 1 end
+        end
     end
     return n
 end
 
 -- Ziel plus alle Gegner mit Namensplakette, die den Charakter auf ihrer Bedrohungsliste haben.
-function C.attackers(target)
-    local mobs, seen = {}, {}
+-- -> Gegner, Einheiten dazu
+function C.attackers(target, unit)
+    local mobs, units, seen = {}, {}, {}
     if target then
-        mobs[1], seen[target.guid] = target.mob, true
+        mobs[1], units[1], seen[target.guid] = target.mob, unit, true
     end
     if C_NamePlate and C_NamePlate.GetNamePlates and safe(UnitAffectingCombat("player")) then
         for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
-            local unit = safe(plate.namePlateUnitToken or plate.unitToken)
-            if unit and safe(UnitThreatSituation("player", unit)) then
-                local e = C.enemy(unit)
+            local token = safe(plate.namePlateUnitToken) or safe(plate.unitToken)
+            if token and safe(UnitThreatSituation("player", token)) then
+                local e = C.enemy(token)
                 if e and e.kind == "mob" and not seen[e.guid] then
-                    mobs[#mobs + 1], seen[e.guid] = e.mob, true
+                    mobs[#mobs + 1], units[#units + 1], seen[e.guid] = e.mob, token, true
                 end
             end
         end
     end
-    return mobs
+    return mobs, units
 end
 
 -- -> Ergebnis fuer die Anzeige oder nil, wenn es nichts zu sagen gibt.
 function C.evaluate(unit)
-    local e = C.enemy(unit or "target")
+    unit = unit or "target"
+    local e = C.enemy(unit)
     if not e then return nil end
     if e.kind ~= "mob" then
         return { kind = e.kind, name = e.name, level = e.kind == "skull" and 4 or nil }
     end
     local p, stats, fresh = C.character()
     if not p then return nil end
-    local group = C.groupSize()
-    local mobs = C.attackers(e)
+    local mobs, units = C.attackers(e, unit)
+    local group = C.groupSize(units)
     local res = M.assess(p, mobs, group)
     local out = { kind = "mob", name = e.name, level = res.level, result = res, count = #mobs, group = group,
         reasons = M.reasons(p, mobs, res, group), stats = stats, fresh = fresh }
-    if #mobs == 1 then out.two = M.assess(p, { e.mob, e.mob }, group).level end
+    if #mobs == 1 then out.two = M.assess(p, { e.mob, e.mob }, 1).level end
     return out
 end
 
@@ -191,8 +205,7 @@ function C.questDanger(ids, level)
     local p, stats = C.character()
     if not p then return nil end
     if level and level ~= p.level then
-        p = M.player(ns, { class = stats.class, level = level, factor = stats.factor,
-            potion = stats.potion, stone = stats.stone })
+        p = M.player(ns, { class = stats.class, level = level, potion = stats.potion, stone = stats.stone })
     end
     local worst
     for i = 3, #ids do
@@ -212,7 +225,7 @@ function C.quests()
     local own = number(UnitLevel, "player")
     for i = 1, number(C_QuestLog.GetNumQuestLogEntries) or 0 do
         local info = C_QuestLog.GetInfo(i)
-        local id = info and not info.isHeader and safe(info.questID)
+        local id = info and not safe(info.isHeader) and safe(info.questID)
         local row = id and ns.quests[id]
         local now = row and C.questDanger(row)
         if now then
@@ -229,35 +242,4 @@ function C.quests()
         end
     end
     return out
-end
-
--- Aus eigenen Kaempfen lernen: Lebenspunkte des besiegten Gegners durch die Kampfdauer ergeben den echten
--- Schaden je Sekunde. Nur allein gegen genau einen bekannten Gegner.
-local fight
-function C.fightStart()
-    local e = C.enemy("target")
-    local p = C.character()
-    if e and e.kind == "mob" and p and C.groupSize() == 1 then
-        fight = { start = GetTime(), guid = e.guid, hp = e.mob.hp, dps = p.dps / (db().factor or 1) }
-    else
-        fight = nil
-    end
-end
-
-function C.targetChanged()
-    if fight and safe(UnitExists("target")) and safe(UnitGUID("target")) ~= fight.guid then fight = nil end
-end
-
-function C.fightEnd()
-    local f = fight
-    fight = nil
-    if not f or safe(UnitGUID("target")) ~= f.guid or not safe(UnitIsDead("target")) then return end
-    local dur = GetTime() - f.start
-    if dur < 3 or dur > 120 then return end
-    local d = db()
-    local ratio = math.max(0.4, math.min(2.5, f.hp / dur / f.dps))
-    d.fights = (d.fights or 0) + 1
-    -- die ersten Kaempfe zaehlen stark, danach gleitender Mittelwert ueber etwa zwanzig
-    local w = 1 / math.min(d.fights + 2, 20)
-    d.factor = (d.factor or 1) * (1 - w) + ratio * w
 end

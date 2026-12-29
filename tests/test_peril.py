@@ -31,6 +31,8 @@ class TestData(OfflineCase):
         self.assertEqual((hogger[0], hogger[8]), (11, 1))
         self.assertEqual(data["names"][448], "Hogger")
         self.assertTrue(data["quests"])
+        self.assertGreater(sum(data["byLevel"][448].values()), 1000)
+        self.assertEqual(sum(data["byLevel"][448].values()), hogger[13])
         self.assertTrue(all(z in wfa_peril.ZONES for z in data["zones"]))
 
     def test_licence_and_toc(self):
@@ -90,8 +92,8 @@ class TestModel(OfflineCase):
         stats = {"class": 8, "level": 12}
         rows = wfa_peril.danger_list(self.data, stats, limit=10)
         self.assertEqual(len(rows), 10)
-        self.assertEqual(rows, sorted(rows, key=lambda r: (-r["score"], r["name"])))
-        self.assertTrue(all(9 <= r["hi"] <= 17 and r["hi"] - r["lo"] <= 5 and r["rank"] != 3 for r in rows))
+        self.assertTrue(all((r["deaths_here"] or 9 <= r["hi"] <= 17) and r["hi"] - r["lo"] <= 5 and r["rank"] != 3
+                            for r in rows))
         zones = wfa_peril.zone_list(self.data, stats)
         self.assertTrue(zones)
         quests = wfa_peril.quest_list(self.data, stats)
@@ -183,7 +185,7 @@ class TestAddon(unittest.TestCase):
             local list = {}
             for i = 1, n do list[i] = M.mob(ns, ns.mobs[id], level) end
             local r = M.assess(p, list, group)
-            return r.ratio, r.rank, r.level
+            return r.ratio, r.rank, r.level, r.lowered
         end""")
         n = 0
         for i, cid in enumerate(ids):
@@ -192,10 +194,11 @@ class TestAddon(unittest.TestCase):
             level = data["mobs"][cid][1] + (i % 5 == 0) * 4
             p = wfa_peril.player(data, s)
             want = wfa_peril.assess(p, [wfa_peril.mob(data, data["mobs"][cid], level)] * count, group)
-            ratio, rank, lvl = check(a.lua.table_from(s), cid, level, count, group)
+            ratio, rank, lvl, lowered = check(a.lua.table_from(s), cid, level, count, group)
             self.assertAlmostEqual(ratio, want["ratio"], places=6, msg=(cid, s))
             self.assertAlmostEqual(rank, want["rank"], places=6)
-            self.assertEqual(lvl, want["level"])
+            self.assertEqual(lvl, want["level"], (cid, s))
+            self.assertEqual(lowered, want["lowered"])
             n += 1
         self.assertGreater(n, 100)
 
@@ -253,14 +256,26 @@ class TestAddon(unittest.TestCase):
               "peril.units.nameplate2 = { id = 38, level = 3, name = 'Z', spawn = 'z' }")
         self.assertEqual(a.run("return ns.Core.evaluate('target').count"), 2)
 
-    def test_learns_from_own_fights(self):
+    def test_old_learned_factor_is_ignored(self):
+        data = wfa_peril.load_data()
+        stats = {"class": 1, "level": 11}
+        self.assertEqual(wfa_peril.player(data, dict(stats, factor=2.5)), wfa_peril.player(data, stats))
+        old = "ForeverPerilCharDB = { factor = 2.5, fights = 30, stats = { level = 11, factor = 2.5 } }"
+        a, b = AddonRun(pre=old), AddonRun()
+        ratio = "ns.Core.evaluate('target').result.ratio"
+        for run in (a, b):
+            run.target(448, 11, "elite")
+        self.assertEqual(a.ev(ratio), b.ev(ratio))
+        # ein eigener Kampf aendert die Einschaetzung nicht mehr
+        b.run("mock.combat = true; mock.fire('PLAYER_REGEN_DISABLED'); mock.advance(4); peril.units.target.dead = true;"
+              "mock.combat = false; mock.fire('PLAYER_REGEN_ENABLED')")
+        self.assertIsNone(b.ev("ForeverPerilCharDB.factor"))
+        a.run("SlashCmdList.FOREVERPERIL('quests')")
+        self.assertNotIn("angepasst", a.ev("mock.printedText()"))
         a = AddonRun()
         a.target(38, 3)
         a.run("mock.combat = true; mock.fire('PLAYER_REGEN_DISABLED'); mock.advance(4); peril.units.target.dead = true;"
               "mock.combat = false; mock.fire('PLAYER_REGEN_ENABLED')")
-        self.assertEqual(a.ev("ForeverPerilCharDB.fights"), 1)
-        self.assertNotEqual(a.ev("ForeverPerilCharDB.factor"), 1)
-
     def test_quests_and_commands(self):
         data = wfa_peril.load_data()
         qid = next(q for q, row in sorted(data["quests"].items()) if 10 <= row[1] <= 12)
@@ -275,6 +290,225 @@ class TestAddon(unittest.TestCase):
         self.assertEqual(a.run("local miss = {} for k in pairs(ns.LOCALES.en) do if not ns.LOCALES.de[k] then "
                                "miss[#miss + 1] = k end end for k in pairs(ns.LOCALES.de) do if not ns.LOCALES.en[k] "
                                "then miss[#miss + 1] = k end end return table.concat(miss, ',')"), "")
+
+
+# ---------------------------------------------------------------- Befunde der Gegenpruefung
+
+LEVEL = "return ns.Core.evaluate('target').level"
+HEAD = "return (ns.UI.text(ns.Core.evaluate('target')))"
+PARTY = "".join("peril.units.party%d = { name = 'P%d' };" % (i, i) for i in range(1, 5))
+
+
+def named(data, name):
+    return next(c for c, n in data["names"].items() if n == name and c in data["mobs"])
+
+
+class TestFindings(OfflineCase):
+    def setUp(self):
+        super().setUp()
+        self.data = wfa_peril.load_data()
+
+    def assess(self, cid, level, cls=8, group=1):
+        m = wfa_peril.mob(self.data, self.data["mobs"][cid])
+        return wfa_peril.assess(wfa_peril.player(self.data, {"class": cls, "level": level}), [m], group)
+
+    def mgr(self):
+        return TestManager.mgr(self)
+
+    def foreign(self, mgr, toc="## Title: Anderes\n## Version: 9.0\n"):
+        folder = Path(mgr.addons_dir) / "ForeverPeril"
+        write(folder / "ForeverPeril.toc", toc)
+        write(folder / "eigenes.lua", "-- meins")
+        return folder
+
+    def trashed(self):
+        return list((self.tmp / "data" / "trash").rglob("eigenes.lua"))
+
+    def test_s1_foreign_folder_stays_without_consent(self):
+        mgr = self.mgr()
+        folder = self.foreign(mgr)
+        for fn in (wfa_peril.install, wfa_peril.remove):
+            with self.assertRaises(wfa_peril.ForeignFolder):
+                fn(mgr)
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(wfa_peril.cli_peril(mgr, "install", out=lambda _s: None), 1)
+        wfa_peril._set_enabled(mgr, True)
+        self.assertFalse(wfa_peril.update_if_needed(mgr))
+        self.assertTrue((folder / "eigenes.lua").is_file())
+        wfa_peril.install(mgr, replace_foreign=True)
+        self.assertEqual(wfa_peril.state(mgr.addons_dir), "same")
+        self.assertEqual(len(self.trashed()), 1)
+        self.assertEqual(self.trashed()[0].read_text(), "-- meins")
+
+    def test_s1_own_copy_is_backed_up_and_never_downgraded(self):
+        mgr = self.mgr()
+        folder = wfa_peril.install(mgr)
+        toc = folder / "ForeverPeril.toc"
+        original = toc.read_text()
+        toc.write_text(original.replace("## Version: 1.0.0", "## Version: 0.9"))
+        write(folder / "eigenes.lua", "-- meins")
+        self.assertTrue(wfa_peril.update_if_needed(mgr))
+        self.assertEqual(len(self.trashed()), 1)
+        toc.write_text(original.replace("## Version: 1.0.0", "## Version: 7.0"))
+        self.assertEqual(wfa_peril.state(mgr.addons_dir), "newer")
+        self.assertFalse(wfa_peril.update_if_needed(mgr))
+        with self.assertRaises(wfa_peril.PerilError):
+            wfa_peril.install(mgr)
+        self.assertIn("7.0", toc.read_text())
+        write(folder / "eigenes.lua", "-- meins")
+        self.assertTrue(wfa_peril.remove(mgr))
+        self.assertEqual(len(self.trashed()), 2)
+
+    def test_s2_group_lowers_at_most_one_step(self):
+        hogger = named(self.data, "Hogger")
+        solo = self.assess(hogger, 9)
+        group = self.assess(hogger, 9, group=5)
+        self.assertEqual(solo["level"], 4)
+        self.assertEqual((group["level"], group["lowered"]), (3, True))
+        for cid in sorted(self.data["mobs"])[::11]:
+            for level in (10, 30, 60):
+                one, five = self.assess(cid, level), self.assess(cid, level, group=5)
+                self.assertGreaterEqual(five["level"], one["level"] - 1, cid)
+                self.assertLessEqual(five["level"], one["level"], cid)
+
+    def test_m3_deathlog_counts_each_death_once(self):
+        rec = {"source_id": 5, "level": 10, "class_id": 1, "map_id": 1429, "map_pos": "1,2"}
+        rows = {}
+        for i in range(60):
+            a = "N%s||%d|x" % (chr(65 + i % 26) * (1 + i // 26), i)
+            rows[a] = rec
+            rows[a.replace("||", "4711-2||")] = rec
+        f = write(self.tmp / "db_vanilla.json", json.dumps(rows))
+        dev, test = deathlog_agg.aggregate([f], 30)
+        self.assertEqual(sum(dev.values()) + sum(test.values()), 60)
+        for key in rows:
+            self.assertEqual(deathlog_agg.is_test(deathlog_agg.canonical(key), 30),
+                             deathlog_agg.is_test(deathlog_agg.canonical(key.replace("4711-2||", "||")), 30))
+        self.assertEqual(deathlog_agg.canonical("Name2"), "Name2")
+
+    def test_m4_wording_names_the_source(self):
+        page = (ROOT / "docs" / "peril" / "index.html").read_text("utf-8")
+        for text in (page, wfa_peril.deaths_note(), (ADDON / "Locale.lua").read_text("utf-8")):
+            self.assertIn("Deathlog", text)
+            self.assertIn("indestens", text)
+            self.assertIn("Classic-Hardcore-Aufzeichnungen", text)
+
+    def test_m5_list_sorted_by_deaths_on_this_level(self):
+        stats = {"class": 8, "level": 22}
+        rows = wfa_peril.danger_list(self.data, stats, limit=40)
+        self.assertEqual([r["deaths_here"] for r in rows], sorted((r["deaths_here"] for r in rows), reverse=True))
+        self.assertEqual(rows[0]["deaths_here"], wfa_peril.deaths_at(self.data, rows[0]["id"], 22))
+        by_danger = wfa_peril.danger_list(self.data, stats, limit=40, sort="danger")
+        self.assertEqual([r["level"] for r in by_danger], sorted((r["level"] for r in by_danger), reverse=True))
+        out = []
+        self.assertEqual(wfa_peril.cli_peril(self.mgr(), "mage:22:gefahr", out=out.append), 0)
+        self.assertIn(by_danger[0]["name"], out[2])
+        out2 = []
+        self.assertEqual(wfa_peril.cli_peril(self.mgr_again(), "mage:22", out=out2.append), 0)
+        self.assertIn(rows[0]["name"], out2[2])
+        self.assertIn(wfa_peril.deaths_note(), out2)
+
+    def mgr_again(self):
+        return types.SimpleNamespace(wtf_dir=lambda: None, addons_dir=None)
+
+    def test_m7_zones_show_elites(self):
+        zones = wfa_peril.zone_list(self.data, {"class": 8, "level": 10})
+        self.assertTrue(any(z["elites"] for z in zones))
+        for z in zones:
+            self.assertLessEqual(z["elites_risky"], z["elites"])
+        elwynn = next(z for z in zones if z["area"] == 1429)
+        self.assertGreaterEqual(elwynn["elites_risky"], 1)       # Hogger
+
+    def test_m8_floors(self):
+        seen = set()
+        for cid, row in self.data["mobs"].items():
+            m = wfa_peril.mob(self.data, row)
+            for offset in (0, 3, 5):
+                level = row[1] - offset
+                if not 1 <= level <= 60:
+                    continue
+                res = wfa_peril.assess(wfa_peril.player(self.data, {"class": 1, "level": level, "potion": 9999,
+                                                                    "hp": 10 ** 7}), [m])
+                want = 1 if offset == 0 else 2 if offset == 3 else 3
+                if row[8] in (1, 2, 3):
+                    want = 3
+                if row[13] >= wfa_peril.MANY_DEATHS and wfa_peril.history(row[13], row[14], level) > 0:
+                    want = max(want, 2)
+                    seen.add("deaths")
+                self.assertGreaterEqual(res["level"], want, (cid, offset))
+        self.assertIn("deaths", seen)
+
+    def test_k1_restart_hint_only_for_new_folder(self):
+        mgr = self.mgr()
+        first, second = [], []
+        wfa_peril.cli_peril(mgr, "install", out=first.append)
+        wfa_peril.cli_peril(mgr, "install", out=second.append)
+        self.assertIn(wfa_peril.restart_hint(), first)
+        self.assertNotIn(wfa_peril.restart_hint(), second)
+
+    def test_k2_scripted_bosses_never_below_high(self):
+        bosses = [c for c, r in self.data["mobs"].items() if r[12] & wfa_peril.UNKNOWN]
+        self.assertGreater(len(bosses), 50)
+        self.assertIn(named(self.data, "Mr. Smite"), bosses)
+        for cid in bosses:
+            self.assertGreaterEqual(self.assess(cid, 60, cls=1, group=5)["level"], 3, cid)
+        m = wfa_peril.mob(self.data, self.data["mobs"][named(self.data, "Mr. Smite")])
+        self.assertEqual(wfa_peril.reasons(wfa_peril.player(self.data, {"class": 1, "level": 60}), m)[0],
+                         "Fähigkeiten unbekannt")
+
+    def test_reported_cases(self):
+        for name, level in (("Hogger", 9), ("Son of Arugal", 22), ("Mor'Ladim", 32)):
+            cid = named(self.data, name)
+            self.assertGreaterEqual(self.assess(cid, level)["level"], 3, name)
+            self.assertGreaterEqual(self.assess(cid, level, group=5)["level"], 3, name)
+
+
+@unittest.skipUnless(HAVE_LUPA, "lupa nicht installiert")
+class TestAddonFindings(unittest.TestCase):
+    def test_s2_only_members_on_the_same_enemy_count(self):
+        a = AddonRun(class_id=8, level=9, pre=PARTY + "peril.stats.hp = 220; peril.stats.armor = 60")
+        a.target(448, 11, "elite")
+        a.run("mock.combat = true")
+        solo = a.run(LEVEL)
+        self.assertEqual(solo, 4)
+        self.assertNotIn("Gruppe", a.run(HEAD))
+        a.run("for i = 1, 4 do peril.units['party' .. i].fights = { nameplate9 = true } end")
+        self.assertEqual(a.run(LEVEL), solo)             # anderer Gegner
+        a.run("for i = 1, 4 do peril.units['party' .. i].fights = { target = true } end")
+        self.assertEqual(a.run(LEVEL), solo - 1)
+        self.assertIn("Gefahr: hoch in der Gruppe (", a.run(HEAD))
+
+    def test_m1_full_health_next_to_level(self):
+        for locale, text in (("deDE", "volles Leben"), ("enUS", "full health")):
+            a = AddonRun(locale=locale)
+            a.target(448, 11, "elite")
+            self.assertIn(text, a.run(HEAD))
+            a.run("peril.units.mouseover = peril.units.target; GameTooltip.GetUnit = function() return 'X', "
+                  "'mouseover' end; peril.tooltipCall(GameTooltip)")
+            self.assertIn(text, a.ev("GameTooltip._lines[#GameTooltip._lines]"))
+
+    def test_k2_hint_is_never_cut_off(self):
+        data = wfa_peril.load_data()
+        cid = named(data, "Mr. Smite")
+        a = AddonRun()
+        a.target(cid, data["mobs"][cid][1], "elite")
+        self.assertIn("Fähigkeiten unbekannt", a.run("local _, _, l = ns.UI.text(ns.Core.evaluate('target')); "
+                                                     "return l[1]"))
+
+    def test_m6_secret_values_are_checked_first(self):
+        a = AddonRun()
+        for code in ("return peril.secret + 1", "return peril.secret < 1", "return peril.secret .. ''"):
+            with self.assertRaises(lupa_rt.LuaError):
+                a.run(code)
+        for field in ("level", "name", "guid", "class", "dead", "hostile", "threat"):
+            a.target(448, 11, "elite", ", %s = peril.secret" % field)
+            a.run("mock.combat = true; peril.units.nameplate1 = peril.units.target; ns.Core.evaluate('target');"
+                  "ns.UI.update(); mock.combat = false")
+        a.run("peril.secretStats = true; ns.Core.readStats(); ns.Core.quests()")
+        # "== nil" laesst sich im Nachbau nicht abfangen: im Quelltext steht die Geheim-Pruefung zuerst
+        body = (ADDON / "Core.lua").read_text("utf-8").split("local function safe(v)")[1].split("\nend")[0]
+        self.assertIn("isSecret(v)", body)
+        self.assertNotIn("== nil", body)
 
 
 class TestWebPage(OfflineCase):
