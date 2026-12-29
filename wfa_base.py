@@ -114,6 +114,7 @@ class Remote:
     notes: str = ""  # GitHub-Release-Body
     rtype: int = 1  # 1 Release, 2 Beta, 3 Alpha (GitHub: Prerelease = Beta)
     deps: list = field(default_factory=list)  # CF-Projekt-IDs der Pflicht-Abhaengigkeiten (relationType 3)
+    size: int = 0  # Dateigroesse in Byte, 0 = unbekannt
 
 
 @dataclass

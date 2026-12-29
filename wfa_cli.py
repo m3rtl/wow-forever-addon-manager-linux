@@ -245,10 +245,15 @@ def confirm_apply(mgr, plans):
     return results
 
 
-def browser_flow(mgr, url, hint_key=None, label=None, queue=False):
+def browser_flow(mgr, url, hint_key=None, label=None, queue=False, target=None):
     """-> (Status, Ergebnisse); Status: "done" | "skip" | "abort" | "none".
-    queue=True: Strg+C fragt "s = überspringen, q = abbrechen"."""
+    queue=True: Strg+C fragt "s = überspringen, q = abbrechen".
+    target: Paket, dessen angebotene Datei vielleicht schon im Download-Ordner liegt."""
     watch = mgr.download_watch()
+    z = mgr.find_downloaded(target, watch["folders"])
+    if z:
+        print(_("Schon heruntergeladen: {name}").format(name=z.name))
+        return _install_zip(mgr, z, hint_key)
     print(_("Öffne {url}").format(url=url))
     print(paint((f"{label}: " if label else "") + _("Lade die Datei für WoW: Forever herunter."), "bold"))
     print(_("Falls nicht vorgefiltert: Filter 'Game Version/Flavor' → 'Forever' wählen."))
@@ -272,6 +277,10 @@ def browser_flow(mgr, url, hint_key=None, label=None, queue=False):
         print(_("Keine neue Zip gefunden."))
         return "none", []
     print(_("Gefunden: {name}").format(name=z.name))
+    return _install_zip(mgr, z, hint_key)
+
+
+def _install_zip(mgr, z, hint_key):
     try:
         plan = mgr.plan_zip(z, hint_key)
     except ApiError as e:
@@ -284,7 +293,7 @@ def browser_queue(mgr, items):
     """items: [(Name, Paket)]. Nacheinander abarbeiten, am Ende Gesamtübersicht."""
     installed, skipped, errors = [], [], []
     for i, (name, p) in enumerate(items):
-        status, results = browser_flow(mgr, mgr.browser_url(p), p.key, _("Browser-Download {i} von {n}: {name}").format(i=i + 1, n=len(items), name=name), True)
+        status, results = browser_flow(mgr, mgr.browser_url(p), p.key, _("Browser-Download {i} von {n}: {name}").format(i=i + 1, n=len(items), name=name), True, target=p)
         for r in results:
             (installed if r.ok else errors).append(r.name if r.ok else f"{r.name}: {r.message}")
         if status in ("skip", "none") or (status == "done" and not results):
@@ -590,7 +599,7 @@ def menu_browser(mgr, pkgs):
     if p.meta.get("unassigned"):
         print(_("Erst zuordnen (Taste z)."))
         return
-    browser_flow(mgr, mgr.browser_url(p), p.key)
+    browser_flow(mgr, mgr.browser_url(p), p.key, target=p)
 
 
 def menu_key(mgr):

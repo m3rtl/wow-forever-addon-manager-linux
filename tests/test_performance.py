@@ -30,7 +30,7 @@ class FakeConn:
     made = []
     script = []
 
-    def __init__(self, host, timeout=None):
+    def __init__(self, host, timeout=None, context=None):
         self.host, self.requests, self.closed = host, [], False
         FakeConn.made.append(self)
 

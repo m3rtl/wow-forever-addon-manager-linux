@@ -31,7 +31,52 @@ class _Redirect(urllib.request.HTTPRedirectHandler):
         return new
 
 
-_opener = urllib.request.build_opener(_Redirect)
+# Uebliche Zertifikatsbuendel. Die Release-Datei bringt das OpenSSL von Ubuntu mit, und das sucht nur unter
+# /usr/lib/ssl; auf Arch, Fedora, openSUSE usw. gibt es diesen Ordner nicht.
+CA_FILES = ("/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt",
+            "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem", "/etc/ssl/ca-bundle.pem", "/etc/ssl/cert.pem")
+CA_DIRS = ("/etc/ssl/certs", "/etc/pki/tls/certs")
+
+
+def _has_default_cas():
+    """True, wenn OpenSSL an seinen eigenen Orten (oder ueber SSL_CERT_FILE/SSL_CERT_DIR) Zertifikate findet."""
+    p = ssl.get_default_verify_paths()   # cafile/capath sind None, wenn es sie nicht gibt
+    if p.cafile:
+        return True
+    try:
+        return bool(p.capath and os.listdir(p.capath))
+    except OSError:
+        return False
+
+
+def make_tls_context():
+    """Pruefender TLS-Kontext; ohne Zertifikate am Standardort mit denen des Systems."""
+    ctx = ssl.create_default_context()
+    ctx.set_alpn_protocols(["http/1.1"])
+    if not _has_default_cas():
+        for f in CA_FILES:
+            if os.path.isfile(f):
+                try:
+                    ctx.load_verify_locations(cafile=f)
+                    return ctx
+                except (OSError, ssl.SSLError):
+                    continue
+        for d in CA_DIRS:
+            if os.path.isdir(d):
+                ctx.load_verify_locations(capath=d)
+                break
+    return ctx
+
+
+_tls = make_tls_context()
+
+
+def build_opener(*handlers):
+    """Wie urllib.request.build_opener, aber mit dem gemeinsamen TLS-Kontext."""
+    return urllib.request.build_opener(urllib.request.HTTPSHandler(context=_tls), *handlers)
+
+
+_opener = build_opener(_Redirect)
 _gh_token = {"done": False, "value": None}
 
 
@@ -104,7 +149,7 @@ def _take_conn(host, timeout):
         c.close()
     if found is not None:
         return found, True
-    return http.client.HTTPSConnection(host, timeout=timeout), False
+    return http.client.HTTPSConnection(host, timeout=timeout, context=_tls), False
 
 
 def _give_conn(host, c):

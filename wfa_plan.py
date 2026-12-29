@@ -9,7 +9,6 @@ import shutil
 import tempfile
 import time
 import urllib.parse
-import urllib.request
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -20,7 +19,7 @@ from wfa_base import (ApiError, BROWSER_UA, CF_CDNS, CF_SITE, Candidate, DL_ATTE
 from wfa_altsources import (by_folder as alt_by_folder, by_repo as alt_by_repo, check_identity, check_owner, gh_remote,
                             page_of as alt_page, release_info, source_entry)
 from wfa_files import _expand, find_addon_dirs, safe_extract
-from wfa_http import _Redirect, _open, check_zip, download_file, fmt_size
+from wfa_http import _Redirect, _open, build_opener, check_zip, download_file, fmt_size
 from wfa_pins import _pin_record
 from wfa_sources import CurseForge, _html_to_text, channel_types, gh_releases, is_zip_url, parse_github
 from wfa_toc import forever_toc
@@ -86,7 +85,7 @@ class PlanMixin:
                     os.utime(dest)   # zuletzt gebraucht (fuer cleanup_cache)
                 return dest
             d.mkdir(parents=True, exist_ok=True)
-            with _open(url, timeout=20, opener=urllib.request.build_opener(_Guard)) as r:
+            with _open(url, timeout=20, opener=build_opener(_Guard)) as r:
                 if not allowed(r.geturl()):
                     return None
                 data = r.read(MAX_IMAGE + 1)

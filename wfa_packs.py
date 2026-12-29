@@ -593,7 +593,7 @@ class _HttpsOnly(wfa_http._Redirect):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-_opener = urllib.request.build_opener(_HttpsOnly)
+_opener = wfa_http.build_opener(_HttpsOnly)
 
 
 class PackHttp:

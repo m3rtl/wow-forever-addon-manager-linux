@@ -2,6 +2,16 @@
 
 Alle nennenswerten Änderungen am WoW: Forever Addon-Manager. Die Abschnitte dienen zugleich als Text der GitHub-Releases.
 
+## Unveröffentlicht
+
+### Behoben
+
+- **Zertifikatsfehler** (`CERTIFICATE_VERIFY_FAILED`): Auf Systemen ohne `/usr/lib/ssl` kam die Release-Datei nicht ins Netz. Sie benutzt jetzt die Zertifikate des Systems, `SSL_CERT_DIR` muss nicht mehr gesetzt werden (#2).
+- **Links öffnen**: Auf manchen Distributionen passierte nichts, im Terminal stand `/bin/sh: symbol lookup error`. Browser und andere Programme starten jetzt mit den Bibliotheken des Systems (#3).
+- **Schon heruntergeladene Zip-Dateien** werden beim Browser-Download erkannt: Liegt die angebotene Version bereits im Download-Ordner, nimmt der Manager sie, statt auf einen neuen Download zu warten (#4).
+
+Danke an [ckorn](https://github.com/ckorn) für die drei Fehlerberichte, jetzt auch unter ☰ → Über genannt.
+
 ## 1.1.1 – 2026-12-29
 
 ### Behoben
