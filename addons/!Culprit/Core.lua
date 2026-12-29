@@ -146,6 +146,22 @@ local function character()
     return nil
 end
 
+-- Abgeschaltet wird je Charakter, also auch je Charakter gemerkt.
+function ns.disabled()
+    local all, key = ns.db.disabledBy, character() or "?"
+    if type(all[key]) ~= "table" then all[key] = {} end
+    return all[key]
+end
+
+-- Aufzaehlung der Addons, die ohne `name` nicht mehr starten, oder nil.
+function ns.dependentNames(name)
+    local deps = ns.dependents(name)
+    if #deps == 0 then return nil end
+    local names = {}
+    for i = 1, math.min(#deps, 3) do names[i] = ns.title(deps[i]) end
+    return table.concat(names, ", ") .. (#deps > 3 and " ..." or "")
+end
+
 function ns.isEnabled(name)
     local state = call("GetAddOnEnableState", name, character())
     return type(state) ~= "number" or state > 0
@@ -164,11 +180,7 @@ function ns.Switch(name, on)
     if not f or not pcall(f, name, character()) then return false, "failed" end
     if C_AddOns.SaveAddOns then pcall(C_AddOns.SaveAddOns) end
     if ns.db then
-        if on then
-            ns.db.disabled[name] = nil
-        else
-            ns.db.disabled[name] = ns.now()
-        end
+        ns.disabled()[name] = (not on) and ns.now() or nil
     end
     ns.needsReload = true
     return true
@@ -212,7 +224,7 @@ end)
 local function initDB()
     if type(CulpritDB) ~= "table" or CulpritDB.format ~= 1 then CulpritDB = { format = 1 } end
     local db = CulpritDB
-    for _, k in ipairs({ "settings", "versions", "errors", "hitches", "disabled" }) do
+    for _, k in ipairs({ "settings", "versions", "errors", "hitches", "disabled", "disabledBy" }) do
         if type(db[k]) ~= "table" then db[k] = {} end
     end
     for k, v in pairs(ns.DEFAULTS) do
@@ -240,12 +252,15 @@ SlashCmdList["CULPRIT"] = function(msg)
         local ok, why
         if name then ok, why = ns.Switch(name, verb == "enable") end
         if ok then
+            local stops = verb == "disable" and ns.dependentNames(name)
+            if stops then ns.say(L.ALSO_STOPS:format(stops)) end
             ns.say((verb == "enable" and L.ENABLED or L.DISABLED):format(ns.title(name)) .. " " .. L.TYPE_RELOAD)
         else
             ns.say(why == "combat" and L.IN_COMBAT or L.NOT_FOUND)
         end
     elseif verb == "clear" then
         ns.db.errors, ns.db.hitches = {}, {}
+        ns.db.lost = ns.now()
         if ns.Errors then ns.Errors.Forget() end
         if ns.UI then ns.UI.Refresh() end
         ns.say(L.CLEARED)

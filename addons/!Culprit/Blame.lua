@@ -199,10 +199,10 @@ function B.Analyze(message, stack, ctx)
     if #involved == 0 then
         if not top then
             -- Kein Dateiverweis: nur eine Vermutung aus der Meldung.
-            local hit, len = nil, 0
+            local hit, len, low = nil, 0, message:lower()
             for k, v in pairs(installed) do
                 if #k >= 4 and #k > len and k ~= "!culprit" and not isBlizzard(v) and not CATCHER_FILES[k]
-                    and message:lower():find(k, 1, true) then
+                    and low:find(k, 1, true) then
                     hit, len = v, #k
                 end
             end

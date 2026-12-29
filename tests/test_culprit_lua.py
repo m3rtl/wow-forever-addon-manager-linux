@@ -142,13 +142,15 @@ class GameTest(unittest.TestCase):
     def test_stays_out_of_the_way_of_buggrabber(self):
         pre = """BugGrabber = { db = { { message = "Interface/AddOns/Details/a.lua:1: x", stack = "", session = 3, counter = 4 },
               { message = "old", stack = "", session = 2, counter = 9 } } }
-              function BugGrabber:GetDB() return self.db end"""
+              function BugGrabber:GetDB() return self.db end
+              function BugGrabber:GetSessionId() return 3 end"""
         g = Game(pre=pre)
         self.assertEqual(g.ev("mock.handlerSets"), 0)
-        self.assertEqual(g.rows()[0]["errors"], 4)
+        # Der Zaehler 4 kann aus frueheren Sitzungen stammen: belegt ist nur ein Auftreten.
+        self.assertEqual(g.rows()[0]["errors"], 1)
         g.run("BugGrabber.db[1].counter = 6")
         g.mock.advance(11)
-        self.assertEqual(g.rows()[0]["errors"], 6)
+        self.assertEqual(g.rows()[0]["errors"], 3)
 
     def test_works_next_to_the_companion(self):
         g = Game(login=False)
@@ -261,6 +263,183 @@ class LocaleTest(unittest.TestCase):
             g.error(message(), stack("Details/core/a.lua"))
             g.run("SlashCmdList.CULPRIT('')")
             self.assertIn("Details!", g.ev("mock.culprit.UI.rows[1].head:GetText()"), locale)
+
+
+HEADLINE = "mock.culprit.Report.Headline(mock.culprit.Report.Rows()[1])"
+DETAILS = "mock.culprit.Report.Details(mock.culprit.Report.Rows()[1])"
+OLD = ('CulpritDB={format=1,scanned=1,versions={Details={v="1",ran=1},ElvUI={v="14"}},errors={},hitches={},disabled={},'
+       'settings={}}')
+
+
+def updated_game(before=None):
+    """Sitzung mit Version 1, danach eine mit Version 2 am Folgetag."""
+    first = Game()
+    if before:
+        before(first)
+    return Game(sv=first.sv() + "\nmock.now = mock.now + 86400", version="2")
+
+
+@unittest.skipUnless(HAVE_LUPA, "lupa fehlt")
+class FindingsTest(unittest.TestCase):
+    def test_load_errors_right_after_an_update_are_reported(self):
+        g = Game(sv=OLD, version="2", login=False)
+        g.run("mock.fire('ADDON_LOADED', '!Culprit')")
+        g.error(message(), stack("Details/core/a.lua"))
+        g.run("mock.now = mock.now + 5; mock.fire('PLAYER_LOGIN')")
+        self.assertEqual([r["errors"] for r in g.rows()], [1])
+        self.assertTrue(g.ev(HEADLINE).startswith("Since the update today"))
+
+    def test_update_rule_already_applies_while_loading(self):
+        g = Game(sv=OLD, version="2", login=False)
+        g.run("mock.fire('ADDON_LOADED', '!Culprit')")
+        g.error(message("ElvUI/core/a.lua"), stack("ElvUI/core/a.lua", "Details/b.lua"))
+        self.assertEqual(g.ev("CulpritDB.errors[1].addon"), "Details")
+
+    def test_buggrabber_counter_of_earlier_sessions_is_not_counted(self):
+        pre = """BugGrabber = { db = { { message = "Interface/AddOns/Details/a.lua:1: x", session = 6, counter = 500 } } }
+            function BugGrabber:GetDB() return self.db end
+            function BugGrabber:GetSessionId() return 7 end"""
+        g = Game(pre=pre)
+        self.assertEqual(g.rows(), [])
+        g.run("BugGrabber.db[1].session, BugGrabber.db[1].counter = 7, 501")
+        g.mock.advance(11)
+        self.assertEqual([r["errors"] for r in g.rows()], [1])
+
+    def test_buggrabber_entries_rebuilt_on_every_call(self):
+        pre = """BugGrabber = { GetSessionId = function() return 7 end, GetDB = function()
+            return { { message = "Interface/AddOns/Details/a.lua:1: x", session = 7, counter = 501 } } end }"""
+        g = Game(pre=pre)
+        g.mock.advance(30)
+        self.assertEqual([r["errors"] for r in g.rows()], [1])
+
+    def test_secret_buggrabber_entry_is_skipped_alone(self):
+        pre = """SECRET = "Interface/AddOns/ElvUI/a.lua:1: s"
+            issecretvalue = function(v) return v == SECRET end
+            BugGrabber = { db = { { message = SECRET, session = 1, counter = 1 },
+              { message = "Interface/AddOns/Details/a.lua:1: x", session = 1, counter = 1 } } }
+            function BugGrabber:GetDB() return self.db end
+            function BugGrabber:GetSessionId() return 1 end"""
+        g = Game(pre=pre, login=False)
+        g.run("mock.fire('ADDON_LOADED', '!Culprit')")
+        g.run("BugGrabber.db[1].counter, BugGrabber.db[2].counter = 3, 3; mock.fire('PLAYER_LOGIN')")
+        self.assertEqual([(r["addon"], r["errors"]) for r in g.rows()], [("Details", 3)])
+
+    def test_switched_off_is_remembered_per_character(self):
+        g = Game()
+        g.run("""local st = {}
+            C_AddOns.DisableAddOn = function(n, c) st[n .. c] = 0 end
+            C_AddOns.GetAddOnEnableState = function(n, c) return st[n .. c] or 2 end""")
+        g.run("mock.player.guid = 'A'; mock.culprit.Switch('Details', false)")
+        g.run("mock.player.guid = 'B'; mock.fire('PLAYER_LOGIN')")
+        self.assertIsNone(g.ev("mock.culprit.disabled().Details"))
+        g.run("mock.player.guid = 'A'; mock.fire('PLAYER_LOGIN')")
+        self.assertIsNotNone(g.ev("mock.culprit.disabled().Details"))
+
+    def test_account_wide_list_is_taken_over(self):
+        sv = 'CulpritDB={format=1,disabled={Details=5, ElvUI=6, Gone=7}}'
+        g = Game(sv=sv, pre="mock.addons[2].enabled = 0")
+        self.assertEqual(g.ev("mock.culprit.disabled().Details"), 5)
+        self.assertIsNone(g.ev("CulpritDB.disabled.Details"))
+        # ElvUI ist hier an: der Eintrag kann einem anderen Charakter gehoeren.
+        self.assertEqual(g.ev("CulpritDB.disabled.ElvUI"), 6)
+        self.assertIsNone(g.ev("CulpritDB.disabled.Gone"))
+
+    def test_every_language_says_for_this_character_only(self):
+        words = {"enUS": "this character", "deDE": "diesen Charakter", "frFR": "ce personnage",
+                 "esES": "este personaje", "esMX": "este personaje", "ptBR": "este personagem",
+                 "ruRU": "этого персонажа", "itIT": "questo personaggio", "koKR": "캐릭터", "zhCN": "此角色",
+                 "zhTW": "此角色"}
+        tables = py(Game().ev("mock.culprit.locales"))
+        for locale, word in words.items():
+            for key in ("DISABLED", "OFF_AFTER_RELOAD", "ONLY_THIS_CHAR"):
+                self.assertIn(word, tables[locale][key], (locale, key))
+
+    def test_new_since_update_needs_a_complete_record(self):
+        def claim(g):
+            g.error(message(), stack("Details/core/a.lua"))
+            return "did not happen before" in g.ev(DETAILS)
+
+        self.assertTrue(claim(updated_game()))
+        self.assertFalse(claim(updated_game(lambda g: g.run("SlashCmdList.CULPRIT('clear')"))))
+        g = updated_game()
+        g.run("SlashCmdList.CULPRIT('clear')")
+        self.assertFalse(claim(g))
+        g = updated_game()
+        g.run("""for i = 1, 151 do CulpritDB.errors[i] = { key = i, message = 'y', addon = 'ElvUI', kind = 'error',
+            count = 1, first = 1, last = 1, version = '14' } end""")
+        self.assertFalse(claim(g))  # die alte Liste wird gerade verdraengt
+        # Ohne Aufzeichnung der alten Version (nie geladen) gibt es keine Behauptung.
+        first = Game(pre="mock.addons[2].loaded = false")
+        self.assertFalse(claim(Game(sv=first.sv(), version="2")))
+        self.assertFalse(claim(Game(sv=OLD.replace(",ran=1", ""), version="2")))
+
+    def test_flood_is_braked(self):
+        g = Game(pre='for i = 1, 200 do mock.addons[#mock.addons + 1] = { name = "Addon" .. i, loaded = true, '
+                     'enabled = 2, version = "1" } end')
+        g.run("""STACKS, WALL = 0, 0
+            debugstack = function() STACKS = STACKS + 1; return '' end
+            local h = geterrorhandler()
+            function FLOOD()
+                local t = os.clock()
+                for i = 1, 1000 do
+                    local word = string.char(97 + i % 26, 97 + math.floor(i / 26) % 26, 97 + math.floor(i / 676))
+                    h('boom ' .. word)
+                end
+                WALL = os.clock() - t
+            end""")
+        g.run("FLOOD()")
+        self.assertLessEqual(g.ev("STACKS"), 20)
+        self.assertEqual(g.ev("mock.culprit.Errors.skipped"), 980)
+        self.assertLess(g.ev("WALL"), 0.2)  # Ziel 30 ms; Spielraum fuer langsame Testrechner
+        g.run("SlashCmdList.CULPRIT('')")
+        self.assertIn("980 more errors", g.ev("mock.culprit.UI.window.note:GetText()"))
+
+    def test_numbers_and_addresses_do_not_make_a_message_new(self):
+        g = Game()
+        for i in range(50):
+            g.error(message(text="bad value %d in table: 0x%08x" % (i, i)), stack("Details/core/a.lua"))
+        self.assertEqual((g.ev("#CulpritDB.errors"), g.ev("CulpritDB.errors[1].count")), (1, 50))
+        g.error(message().replace(":12:", ":13:"), stack("Details/core/a.lua"))
+        g.error(message(), stack("Details/core/a.lua"))
+        self.assertEqual(g.ev("#CulpritDB.errors"), 3)
+
+    def test_date_phrases_are_grammatical(self):
+        first = Game(locale="deDE")
+        for days, when in ((0, "heute"), (1, "gestern"), (3, "vor 3 Tagen")):
+            g = Game(sv=first.sv(), version="2", locale="deDE")
+            g.error(message(), stack("Details/core/a.lua"))
+            g.run("mock.now = mock.now + %d * 86400" % days)
+            self.assertEqual(g.ev(HEADLINE), "Seit dem Update %s macht Details! 1 Fehler." % when)
+        sv = 'CulpritDB={format=1,scanned=1,versions={},errors={},hitches={},disabled={},settings={}}'
+        for days, when in ((0, "Heute"), (1, "Gestern"), (3, "Vor 3 Tagen")):
+            g = Game(sv=sv, locale="deDE")
+            g.error(message(), stack("Details/core/a.lua"))
+            g.run("mock.now = mock.now + %d * 86400" % days)
+            self.assertEqual(g.ev(HEADLINE), "%s neu installiert: Details! macht 1 Fehler." % when)
+
+    def test_level_belongs_to_the_named_error(self):
+        g = Game()
+        for _ in range(3):
+            g.error("boom Details", "")
+        g.run("mock.culprit.Errors.Record('error', 'Interface/AddOns/Details/a.lua:1: y', '')")
+        row = g.rows()[0]
+        self.assertEqual((row["sample"]["message"], row["confidence"]), ("boom Details", "unclear"))
+
+    def test_nothing_claims_certainty(self):
+        tables = py(Game().ev("mock.culprit.locales"))
+        banned = ("certain", "sicher", "sûr", "seguro", "certo", "sicuro", "точно", "確定", "确定", "확실")
+        for locale, table in tables.items():
+            for key in ("CONF_CERTAIN", "CONF_LIKELY", "CONF_UNCLEAR"):
+                text = table[key].lower().replace("不确定", "").replace("不確定", "")
+                for word in banned:
+                    self.assertNotIn(word, text, (locale, key))
+
+    def test_slash_disable_warns_about_dependents(self):
+        g = Game()
+        g.run("SlashCmdList.CULPRIT('disable ElvUI')")
+        printed = g.mock.printedText()
+        self.assertIn("stop working too: ElvUI_Windtools", printed)
+        self.assertLess(printed.index("stop working too"), printed.index("is switched off"))
 
 
 if __name__ == "__main__":

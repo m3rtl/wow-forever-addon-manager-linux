@@ -10,8 +10,6 @@ local DAY = 86400
 local WINDOW = 7 * DAY       -- ohne Update zaehlt die letzte Woche
 local SINCE = 14 * DAY       -- so lange gilt "seit dem Update"
 
-local RANK = { certain = 3, likely = 2, unclear = 1 }
-
 -- "heute", "gestern", "vor 3 Tagen" nach Kalendertagen.
 function R.when(t)
     local now = ns.now()
@@ -19,6 +17,21 @@ function R.when(t)
     if day(t) == day(now) then return L.TODAY end
     if day(t) == day(now - DAY) then return L.YESTERDAY end
     return L.DAYS_AGO:format(math.max(2, math.floor((now - t) / DAY + 0.5)))
+end
+
+local function norm(e) return e.norm or ns.Errors.Normalize(e.message) end
+
+-- Nur behaupten, wenn die alte Version mit Aufzeichnung lief und seither nichts verloren ging.
+local function newSinceUpdate(db, r)
+    local u = r.update
+    if not (u and u.old and u.oldRan and (db.lost or 0) < u.oldRan) then return false end
+    local text = norm(r.sample)
+    for _, e in ipairs(db.errors) do
+        if (e.first < u.changed or (e.addon == r.addon and e.version ~= u.v)) and norm(e) == text then
+            return false
+        end
+    end
+    return true
 end
 
 -- Liefert Zeilen je Addon, die auffaelligsten zuerst.
@@ -33,7 +46,7 @@ function R.Rows()
         if not r then
             local v = name and db.versions[name]
             local since = v and v.changed and now - v.changed <= SINCE and v or nil
-            r = { addon = name, errors = 0, hitches = 0, confidence = "unclear", update = since, newErrors = 0, older = {} }
+            r = { addon = name, errors = 0, hitches = 0, confidence = "unclear", update = since }
             byName[key] = r
             tinsert(rows, r)
         end
@@ -43,14 +56,15 @@ function R.Rows()
     for _, e in ipairs(db.errors) do
         local r = row(e.addon)
         local u = r.update
-        if u and e.version ~= u.v then
-            r.older[e.message] = true
-        elseif (u and e.last >= u.changed) or (not u and now - e.last <= WINDOW) then
+        if (u and e.version == u.v and e.last >= u.changed) or (not u and now - e.last <= WINDOW) then
             r.errors = r.errors + e.count
-            if (RANK[e.confidence] or 0) > (RANK[r.confidence] or 0) then r.confidence = e.confidence end
             if not r.sample or e.count > r.sample.count then r.sample = e end
             r.lastAt = math.max(r.lastAt or 0, e.last)
         end
+    end
+    -- Die Stufe gehoert zu dem Fehler, der genannt wird, nicht zum besten der Zeile.
+    for _, r in ipairs(rows) do
+        if r.sample then r.confidence = r.sample.confidence end
     end
     for _, h in ipairs(db.hitches) do
         local r = row(h.addon)
@@ -67,8 +81,7 @@ function R.Rows()
     for _, r in ipairs(rows) do
         if r.errors > 0 or r.hitches > 0 then
             -- "Neu seit dem Update": eine Meldung, die es mit der alten Version nicht gab.
-            if r.update and r.update.old and r.sample and not r.older[r.sample.message] then r.isNew = true end
-            r.older = nil
+            if r.sample and newSinceUpdate(db, r) then r.isNew = true end
             tinsert(out, r)
         end
     end
@@ -89,7 +102,13 @@ function R.Headline(r)
     local u = r.update
     if r.errors > 0 then
         local one = r.errors == 1
-        if u and u.added then return (one and L.NEW_ADDON_ONE or L.NEW_ADDON):format(R.when(u.changed), name, r.errors) end
+        if u and u.added then
+            local form = one and L.NEW_ADDON_ONE or L.NEW_ADDON
+            local line = form:format(R.when(u.changed), name, r.errors)
+            -- Steht die Zeitangabe am Satzanfang, gross schreiben.
+            if form:sub(1, 2) == "%s" then line = line:gsub("^%l", string.upper) end
+            return line
+        end
         if u then return (one and L.SINCE_UPDATE_ONE or L.SINCE_UPDATE):format(R.when(u.changed), name, r.errors) end
         return (one and L.ERRORS_ONE or L.ERRORS):format(name, r.errors)
     end

@@ -9,12 +9,16 @@ ns.Errors = E
 local MAX_ENTRIES = 150
 local MAX_NEW = 100          -- neue Eintraege je Sitzung; danach nur noch bekannte zaehlen
 local MAX_PENDING = 50
+local PER_SECOND = 20        -- neue Meldungen je Sekunde mit Stapel und Analyse (Flutbremse)
 
-local seen = {}              -- Meldung -> Eintrag (laufende Sitzung)
+local seen = {}              -- Art + Meldung -> Eintrag (laufende Sitzung)
 local pending = {}           -- Fehler vor dem Laden der gespeicherten Daten
 local newCount = 0
 local installed = false
 local prevHandler
+local second, used = 0, 0
+local missedEarly = false
+E.skipped = 0
 
 local function updatedSince()
     local out = {}
@@ -24,7 +28,35 @@ local function updatedSince()
     return out
 end
 
-local function store(kind, message, stack, addon, count)
+-- Zahlen und Adressen aus dem Meldungstext nehmen, damit sie nicht je Vorfall neu aussieht.
+-- Die Fundstelle "datei.lua:12:" bleibt stehen.
+function E.Normalize(message)
+    local head, body = message:match("^(.-%.[lx][um][al][\"%]]*:%d+[\"%]]*:)(.*)$")
+    if not head then head, body = "", message end
+    body = body:gsub("0x%x+", "#"):gsub("(%a+): %x%x%x%x%x%x%x%x+", "%1: #"):gsub("%f[%w]%d+%f[%W]", "#")
+    return head .. body
+end
+
+-- Ein Vorfall wurde nicht aufgezeichnet: dann ist "gab es vorher nicht" nicht mehr belegbar.
+local function missed()
+    if ns.db then ns.db.missed = ns.now() else missedEarly = true end
+end
+
+local function allow()
+    local ok, t = pcall(GetTime)
+    local s = math.floor(ok and type(t) == "number" and t or ns.now())
+    if s ~= second then second, used = s, 0 end
+    if used >= PER_SECOND then return false end
+    used = used + 1
+    return true
+end
+
+local function skip(count)
+    E.skipped = E.skipped + count
+    missed()
+end
+
+local function store(kind, message, norm, stack, addon, count)
     local db = ns.db
     local r
     if addon then
@@ -36,7 +68,7 @@ local function store(kind, message, stack, addon, count)
     end
     local version = r.addon and ns.version(r.addon) or ""
     -- Gleiche Meldung nach einem Update ist ein neuer Eintrag: so ist "seit dem Update" zaehlbar.
-    local key = kind .. "\1" .. message .. "\1" .. (r.addon or "") .. "\1" .. version
+    local key = kind .. "\1" .. norm .. "\1" .. (r.addon or "") .. "\1" .. version
     local now = ns.now()
     for _, e in ipairs(db.errors) do
         if e.key == key then
@@ -45,51 +77,90 @@ local function store(kind, message, stack, addon, count)
             return e
         end
     end
-    if newCount >= MAX_NEW then return nil end
+    if newCount >= MAX_NEW then
+        missed()
+        return nil
+    end
     newCount = newCount + 1
     local e = {
-        key = key, kind = kind, message = message, stack = stack, count = count, first = now, last = now,
-        addon = r.addon, confidence = r.confidence, reason = r.reason, lib = r.lib, libHost = r.libHost,
-        version = version,
+        key = key, kind = kind, message = message, norm = norm, stack = stack, count = count, first = now,
+        last = now, addon = r.addon, confidence = r.confidence, reason = r.reason, lib = r.lib,
+        libHost = r.libHost, version = version,
     }
     tinsert(db.errors, e)
-    while #db.errors > MAX_ENTRIES do tremove(db.errors, 1) end
+    while #db.errors > MAX_ENTRIES do
+        tremove(db.errors, 1)
+        db.lost = now
+    end
     return e
 end
 
--- Zaehlt einen Vorfall; wiederholte Meldungen kosten nur eine Tabellenabfrage.
-function E.Record(kind, message, stack, addon, count)
-    count = count or 1
-    local key = kind .. "\1" .. message
-    local e = seen[key]
-    if e then
-        e.count = e.count + count
-        e.last = ns.now()
-        return e
-    end
+local function bump(e, count)
+    e.count = e.count + count
+    e.last = ns.now()
+    return e
+end
+
+-- Bekannte Meldung zaehlen (billig). Liefert den Eintrag oder nil und die Vergleichsform.
+local function known(kind, message, count)
+    local e = seen[kind .. "\1" .. message]
+    if e then return bump(e, count) end
+    local norm = E.Normalize(ns.str(message, 600) or "?")
+    e = seen[kind .. "\1" .. norm]
+    if e then return bump(e, count) end
+    return nil, norm
+end
+
+local function add(kind, message, norm, stack, addon, count)
+    local key = kind .. "\1" .. norm
     message = ns.str(message, 600) or "?"
     stack = ns.str(stack, 1500) or ""
     if not ns.db then
-        if #pending < MAX_PENDING then tinsert(pending, { kind, message, stack, addon, count }) end
-        return nil
+        if #pending < MAX_PENDING then
+            local p = { kind = kind, message = message, norm = norm, stack = stack, addon = addon, count = count }
+            tinsert(pending, p)
+            seen[key] = p
+            p.last = ns.now()
+        else
+            skip(count)
+        end
+        return
     end
-    if not ns.db.settings.record then return nil end
-    e = store(kind, message, stack, addon, count)
+    if not ns.db.settings.record then return end
+    local e = store(kind, message, norm, stack, addon, count)
     if e then
         seen[key] = e
+        seen[kind .. "\1" .. message] = e
         if ns.OnNewError then ns.OnNewError(e) end
     end
-    return e
+end
+
+-- Zaehlt einen Vorfall. quiet: bei voller Bremse nichts vermerken, der Aufrufer versucht es spaeter erneut.
+-- Liefert false, wenn die Bremse den Vorfall abgewiesen hat.
+function E.Record(kind, message, stack, addon, count, quiet)
+    count = count or 1
+    local e, norm = known(kind, message, count)
+    if e then return true end
+    if not allow() then
+        if not quiet then skip(count) end
+        return false
+    end
+    add(kind, message, norm, stack, addon, count)
+    return true
 end
 
 function E.Forget()
-    seen, newCount = {}, 0
+    seen, newCount, pending, E.skipped = {}, 0, {}, 0
 end
 
 function E.Flush()
     local list = pending
-    pending = {}
-    for _, p in ipairs(list) do E.Record(p[1], p[2], p[3], p[4], p[5]) end
+    pending, seen = {}, {}
+    if missedEarly then missed(); missedEarly = false end
+    for _, p in ipairs(list) do
+        local e = seen[p.kind .. "\1" .. p.norm]
+        if e then bump(e, p.count) else add(p.kind, p.message, p.norm, p.stack, p.addon, p.count) end
+    end
 end
 
 -- Stapel an der Fehlerstelle, ohne die Ebenen der Fehler-Handler (wie Blizzards eigene Anzeige).
@@ -111,11 +182,11 @@ local function capture(msg)
     if busy or ns.isSecret(msg) or type(msg) ~= "string" then return end
     busy = true
     pcall(function()
-        if seen["error\1" .. msg] then
-            E.Record("error", msg)
-        else
-            E.Record("error", msg, errorStack())
-        end
+        local e, norm = known("error", msg, 1)
+        if e then return end
+        -- Erst die Bremse, dann der teure Stapel.
+        if not allow() then skip(1) return end
+        add("error", msg, norm, errorStack(), nil, 1)
     end)
     busy = false
 end
@@ -124,34 +195,79 @@ end
 -- BugGrabber mitlesen
 ----------------------------------------------------------------------
 
-local grabbed = setmetatable({}, { __mode = "k" })   -- Fehlerobjekt -> schon gezaehlt
+-- Fehlerobjekt -> Zaehlerstand, der schon gezaehlt ist oder aus frueheren Sitzungen stammt.
+local grabbed = setmetatable({}, { __mode = "k" })
+-- Dasselbe je Sitzung und Meldung, falls GetDB die Eintraege neu baut.
+local counted = {}
+local baselined = false
 
-local function fromGrabber(obj)
-    if type(obj) ~= "table" or type(obj.message) ~= "string" then return end
-    local total = type(obj.counter) == "number" and obj.counter or 1
-    local delta = total - (grabbed[obj] or 0)
-    if delta <= 0 then return end
-    grabbed[obj] = total
-    E.Record("error", obj.message, type(obj.stack) == "string" and obj.stack or "", nil, delta)
-end
-
-function E.PollBugGrabber()
+local function grabber()
     local bg = rawget(_G, "BugGrabber")
-    if not (bg and bg.GetDB and ns.db) then return end
+    if not (bg and bg.GetDB) then return end
     local ok, list = pcall(bg.GetDB, bg)
     if not ok or type(list) ~= "table" then return end
     local session
     if bg.GetSessionId then
         local okS, id = pcall(bg.GetSessionId, bg)
-        session = okS and id or nil
+        if okS and not ns.isSecret(id) then session = id end
     end
+    return list, session
+end
+
+local function plain(v, kind)
+    if ns.isSecret(v) or type(v) ~= kind then return nil end
+    return v
+end
+
+-- Der Zaehler von BugGrabber laeuft ueber Sitzungen weiter: Stand zu Sitzungsbeginn merken.
+function E.Baseline()
+    if baselined then return end
+    local list, current = grabber()
+    if not list then return end
+    baselined = true
+    for _, obj in ipairs(list) do
+        pcall(function()
+            local total = plain(obj.counter, "number") or 1
+            -- Schon in dieser Sitzung aufgetreten: nur dieses eine Mal ist belegt.
+            local session = plain(obj.session, "number")
+            if current and session == current then total = total - 1 end
+            grabbed[obj] = total
+            local message = plain(obj.message, "string")
+            if message then counted[(session or "") .. "\1" .. message] = total end
+        end)
+    end
+end
+
+local function fromGrabber(obj)
+    local message = plain(obj.message, "string")
+    if not message then return end
+    local total = plain(obj.counter, "number") or 1
+    local key = (plain(obj.session, "number") or "") .. "\1" .. message
+    local before = grabbed[obj] or (counted[key] and counted[key] <= total and counted[key]) or 0
+    local delta = total - before
+    if delta <= 0 then return end
+    if E.Record("error", message, plain(obj.stack, "string") or "", nil, delta, true) then
+        grabbed[obj], counted[key] = total, total
+    end
+end
+
+function E.PollBugGrabber()
+    if not ns.db then return end
+    local list, session = grabber()
+    if not list then return end
     if not session then
         for _, obj in ipairs(list) do
-            if type(obj.session) == "number" and obj.session > (session or -1) then session = obj.session end
+            pcall(function()
+                local s = plain(obj.session, "number")
+                if s and s > (session or -1) then session = s end
+            end)
         end
     end
+    -- Ein unlesbarer Eintrag darf die Abfrage nicht abbrechen.
     for _, obj in ipairs(list) do
-        if obj.session == session then fromGrabber(obj) end
+        pcall(function()
+            if plain(obj.session, "number") == session then fromGrabber(obj) end
+        end)
     end
 end
 
@@ -198,6 +314,7 @@ end)
 ns.On("PLAYER_LOGIN", function()
     if rawget(_G, "BugGrabber") then
         if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(10, function() pcall(E.PollBugGrabber) end) end
+        E.Baseline()
         E.PollBugGrabber()
     end
 end)

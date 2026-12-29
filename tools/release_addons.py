@@ -12,6 +12,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 EPOCH = (1980, 1, 1, 0, 0, 0)
 SKIP = {"__pycache__", "Thumbs.db", "desktop.ini"}
+# Reste von Editoren und Merge-Werkzeugen gehoeren nicht in ein Archiv.
+LEFTOVERS = (".bak", ".orig", ".rej", ".swp", ".tmp", "~")
 TOC_SUFFIX = re.compile(r"[-_](Mainline|Classic|Vanilla|TBC|Wrath|Cata|Mists)$", re.I)
 
 
@@ -49,7 +51,7 @@ def build(folder, out):
         raise ReleaseError(f"{folder}: in der TOC genannt, aber nicht vorhanden: {', '.join(missing)}")
     files = sorted(
         (p.relative_to(folder).as_posix(), p) for p in folder.rglob("*")
-        if p.is_file() and not p.is_symlink()
+        if p.is_file() and not p.is_symlink() and not p.name.lower().endswith(LEFTOVERS)
         and not any(part.startswith(".") or part in SKIP for part in p.relative_to(folder).parts))
     out.mkdir(parents=True, exist_ok=True)
     target = out / f"{name.lstrip('!')}-{version(folder)}.zip"

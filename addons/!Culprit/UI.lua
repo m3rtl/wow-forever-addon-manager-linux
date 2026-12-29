@@ -29,7 +29,7 @@ local function disabledRows(list)
     local have = {}
     for _, r in ipairs(list) do if r.addon then have[r.addon] = true end end
     -- Abgeschaltete Addons bleiben sichtbar, damit es immer einen Rueckweg gibt.
-    for name in pairs(ns.db.disabled) do
+    for name in pairs(ns.disabled()) do
         if not have[name] then table.insert(list, { addon = name, errors = 0, hitches = 0, off = true }) end
     end
     return list
@@ -38,7 +38,7 @@ end
 local function onAction(row)
     local r = row.data
     if not (r and r.addon) then return end
-    local ok, why = ns.Switch(r.addon, ns.db.disabled[r.addon] ~= nil)
+    local ok, why = ns.Switch(r.addon, ns.disabled()[r.addon] ~= nil)
     if not ok then ns.say(why == "combat" and L.IN_COMBAT or L.NOT_FOUND) end
     UI.Refresh()
 end
@@ -62,7 +62,7 @@ end
 
 local function show(row, r)
     row.data = r
-    local off = r.addon and ns.db.disabled[r.addon] ~= nil
+    local off = r.addon and ns.disabled()[r.addon] ~= nil
     if r.off then
         row.head:SetText(L.DISABLED:format(ns.title(r.addon)))
         row.why:SetText("")
@@ -73,12 +73,8 @@ local function show(row, r)
         if off then
             why = L.OFF_AFTER_RELOAD .. " " .. why
         elseif r.addon then
-            local deps = ns.dependents(r.addon)
-            if #deps > 0 then
-                local names = {}
-                for i = 1, math.min(#deps, 3) do names[i] = ns.title(deps[i]) end
-                why = why .. " " .. L.ALSO_STOPS:format(table.concat(names, ", ") .. (#deps > 3 and " ..." or ""))
-            end
+            local stops = ns.dependentNames(r.addon)
+            if stops then why = why .. " " .. L.ALSO_STOPS:format(stops) end
         end
         row.why:SetText(why)
         row.message:SetText(r.sample and ns.plain(r.sample.message) or "")
@@ -103,6 +99,8 @@ function UI.Refresh()
     end
     window.empty:SetText(#list == 0 and L.ALL_QUIET or "")
     local notes = {}
+    if #list > 0 then notes[1] = L.ONLY_THIS_CHAR end
+    if ns.Errors.skipped > 0 then notes[#notes + 1] = L.FLOOD:format(ns.Errors.skipped) end
     if ns.inCombat() then notes[#notes + 1] = L.IN_COMBAT end
     if not ns.Stutter.Available() then notes[#notes + 1] = L.NO_PROFILER end
     window.note:SetText(table.concat(notes, " "))

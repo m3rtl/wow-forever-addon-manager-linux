@@ -32,6 +32,17 @@ class ReleaseAddonsTest(unittest.TestCase):
                     self.assertIn(f"{top}/{top}.toc", names)
                     self.assertIn(f"{top}/LICENSE", names)
 
+    def test_leaves_out_editor_leftovers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "addons" / "Demo"
+            os.makedirs(folder)
+            (folder / "Demo.toc").write_text("## Version: 1\nDemo.lua\n", encoding="utf-8")
+            for name in ("Demo.lua", "Demo.lua.bak", "Demo.lua.orig", "Demo.lua~", "Demo.lua.rej", ".Demo.lua.swp"):
+                (folder / name).write_text("", encoding="utf-8")
+            self.assertEqual(self.run_tool("--addons", folder.parent, "--out", Path(tmp) / "dist").returncode, 0)
+            with zipfile.ZipFile(Path(tmp) / "dist" / "Demo-1.zip") as z:
+                self.assertEqual(z.namelist(), ["Demo/Demo.lua", "Demo/Demo.toc"])
+
     def test_rejects_folder_that_does_not_match_the_toc(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp) / "addons" / "Wrong"
