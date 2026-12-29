@@ -9,14 +9,18 @@ ns.Errors = E
 local MAX_ENTRIES = 150
 local MAX_NEW = 100          -- neue Eintraege je Sitzung; danach nur noch bekannte zaehlen
 local MAX_PENDING = 50
-local PER_SECOND = 20        -- neue Meldungen je Sekunde mit Stapel und Analyse (Flutbremse)
+-- Flutbremse: neue Meldungen je Sekunde mit Stapel und Analyse.
+local PER_SECOND = 20        -- frei fuer alle
+local PER_ADDON = 5          -- darueber hinaus je Addon garantiert ...
+local CEILING = 40           -- ... bis zu dieser Gesamtzahl
 
 local seen = {}              -- Art + Meldung -> Eintrag (laufende Sitzung)
 local pending = {}           -- Fehler vor dem Laden der gespeicherten Daten
 local newCount = 0
 local installed = false
 local prevHandler
-local second, used = 0, 0
+local second, used, perAddon = 0, 0, {}
+local heard = {}             -- Addons, von denen in dieser Sitzung schon ein Fehler aufgenommen wurde
 local missedEarly = false
 E.skipped = 0
 
@@ -33,7 +37,11 @@ end
 function E.Normalize(message)
     local head, body = message:match("^(.-%.[lx][um][al][\"%]]*:%d+[\"%]]*:)(.*)$")
     if not head then head, body = "", message end
-    body = body:gsub("0x%x+", "#"):gsub("(%a+): %x%x%x%x%x%x%x%x+", "%1: #"):gsub("%f[%w]%d+%f[%W]", "#")
+    body = body:gsub("0x%x+", "#"):gsub("(%a+): %x%x%x%x%x%x%x%x+", "%1: #")
+    -- "argument #2" ist ein anderer Fehler als "#1": Nummern hinter "#" bleiben.
+    body = body:gsub("()%f[%w]%d+%f[%W]", function(pos)
+        if body:sub(pos - 1, pos - 1) ~= "#" then return "#" end
+    end)
     return head .. body
 end
 
@@ -42,13 +50,24 @@ local function missed()
     if ns.db then ns.db.missed = ns.now() else missedEarly = true end
 end
 
-local function allow()
+-- Installiertes Addon, das die Meldung zuerst nennt, sonst "". Erfundene Namen bekommen kein Kontingent.
+local function owner(message, addon)
+    local name = addon or message:match("[Aa]dd[Oo]ns[/\\]([^/\\]+)[/\\]")
+    name = name and name:lower()
+    return name and ns.Index().lower[name] and name or ""
+end
+
+-- Liefert, ob der Vorfall aufgenommen wird, und ob es der erste dieses Addons ist (der geht nie verloren).
+local function allow(message, addon)
     local ok, t = pcall(GetTime)
     local s = math.floor(ok and type(t) == "number" and t or ns.now())
-    if s ~= second then second, used = s, 0 end
-    if used >= PER_SECOND then return false end
-    used = used + 1
-    return true
+    if s ~= second then second, used, perAddon = s, 0, {} end
+    local name = owner(message, addon)
+    local first = name ~= "" and not heard[name]
+    local mine = perAddon[name] or 0
+    if not (first or used < PER_SECOND or (mine < PER_ADDON and used < CEILING)) then return false end
+    used, perAddon[name], heard[name] = used + 1, mine + 1, true
+    return true, first
 end
 
 local function skip(count)
@@ -56,7 +75,7 @@ local function skip(count)
     missed()
 end
 
-local function store(kind, message, norm, stack, addon, count)
+local function store(kind, message, norm, stack, addon, count, first)
     local db = ns.db
     local r
     if addon then
@@ -77,7 +96,7 @@ local function store(kind, message, norm, stack, addon, count)
             return e
         end
     end
-    if newCount >= MAX_NEW then
+    if newCount >= MAX_NEW and not first then
         missed()
         return nil
     end
@@ -111,13 +130,14 @@ local function known(kind, message, count)
     return nil, norm
 end
 
-local function add(kind, message, norm, stack, addon, count)
+local function add(kind, message, norm, stack, addon, count, first)
     local key = kind .. "\1" .. norm
     message = ns.str(message, 600) or "?"
     stack = ns.str(stack, 1500) or ""
     if not ns.db then
-        if #pending < MAX_PENDING then
-            local p = { kind = kind, message = message, norm = norm, stack = stack, addon = addon, count = count }
+        if first or #pending < MAX_PENDING then
+            local p = { kind = kind, message = message, norm = norm, stack = stack, addon = addon, count = count,
+                first = first }
             tinsert(pending, p)
             seen[key] = p
             p.last = ns.now()
@@ -127,7 +147,7 @@ local function add(kind, message, norm, stack, addon, count)
         return
     end
     if not ns.db.settings.record then return end
-    local e = store(kind, message, norm, stack, addon, count)
+    local e = store(kind, message, norm, stack, addon, count, first)
     if e then
         seen[key] = e
         seen[kind .. "\1" .. message] = e
@@ -141,16 +161,17 @@ function E.Record(kind, message, stack, addon, count, quiet)
     count = count or 1
     local e, norm = known(kind, message, count)
     if e then return true end
-    if not allow() then
+    local ok, first = allow(message, addon)
+    if not ok then
         if not quiet then skip(count) end
         return false
     end
-    add(kind, message, norm, stack, addon, count)
+    add(kind, message, norm, stack, addon, count, first)
     return true
 end
 
 function E.Forget()
-    seen, newCount, pending, E.skipped = {}, 0, {}, 0
+    seen, newCount, pending, heard, E.skipped = {}, 0, {}, {}, 0
 end
 
 function E.Flush()
@@ -159,7 +180,7 @@ function E.Flush()
     if missedEarly then missed(); missedEarly = false end
     for _, p in ipairs(list) do
         local e = seen[p.kind .. "\1" .. p.norm]
-        if e then bump(e, p.count) else add(p.kind, p.message, p.norm, p.stack, p.addon, p.count) end
+        if e then bump(e, p.count) else add(p.kind, p.message, p.norm, p.stack, p.addon, p.count, p.first) end
     end
 end
 
@@ -185,8 +206,9 @@ local function capture(msg)
         local e, norm = known("error", msg, 1)
         if e then return end
         -- Erst die Bremse, dann der teure Stapel.
-        if not allow() then skip(1) return end
-        add("error", msg, norm, errorStack(), nil, 1)
+        local ok, first = allow(msg)
+        if not ok then skip(1) return end
+        add("error", msg, norm, errorStack(), nil, 1, first)
     end)
     busy = false
 end
@@ -240,7 +262,8 @@ end
 
 local function fromGrabber(obj)
     local message = plain(obj.message, "string")
-    if not message then return end
+    -- Gesperrte Aktionen zeichnen wir selbst ueber das Ereignis auf.
+    if not message or message:find("^%[ADDON_ACTION_") then return end
     local total = plain(obj.counter, "number") or 1
     local key = (plain(obj.session, "number") or "") .. "\1" .. message
     local before = grabbed[obj] or (counted[key] and counted[key] <= total and counted[key]) or 0
@@ -303,6 +326,8 @@ ns.On("ADDON_ACTION_BLOCKED", onBlocked("blocked"))
 ns.On("ADDON_ACTION_FORBIDDEN", onBlocked("forbidden"))
 local warnings = 0
 ns.On("LUA_WARNING", function(_, a, b)
+    -- BugGrabber fuehrt Warnungen als Fehler; sonst zaehlten sie doppelt.
+    if rawget(_G, "BugGrabber") then return end
     local text = type(b) == "string" and b or a
     if warnings >= 30 or type(text) ~= "string" then return end
     -- Nur Warnungen mit Dateiangabe lassen sich zuordnen.

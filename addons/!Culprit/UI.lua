@@ -7,6 +7,7 @@ ns.UI = UI
 
 local ROWS = 4
 local ROW_H = 96
+local NOTE_H = 40
 local window
 local rows = {}
 local offset = 0
@@ -99,10 +100,11 @@ function UI.Refresh()
     end
     window.empty:SetText(#list == 0 and L.ALL_QUIET or "")
     local notes = {}
-    if #list > 0 then notes[1] = L.ONLY_THIS_CHAR end
-    if ns.Errors.skipped > 0 then notes[#notes + 1] = L.FLOOD:format(ns.Errors.skipped) end
     if ns.inCombat() then notes[#notes + 1] = L.IN_COMBAT end
+    if ns.Errors.skipped > 0 then notes[#notes + 1] = L.FLOOD:format(ns.Errors.skipped) end
     if not ns.Stutter.Available() then notes[#notes + 1] = L.NO_PROFILER end
+    -- Zuletzt, weil bei Platzmangel das Ende wegfaellt; der Hinweis steht auch nach jedem Abschalten da.
+    if #list > 0 then notes[#notes + 1] = L.ONLY_THIS_CHAR end
     window.note:SetText(table.concat(notes, " "))
     window.reload:SetShown(ns.needsReload == true)
     window.reload:SetEnabled(not ns.inCombat())
@@ -136,7 +138,11 @@ local function build()
     f.empty = text(f, "GameFontNormal", 500)
     f.empty:SetPoint("TOPLEFT", 16, -40)
     f.note = text(f, "GameFontDisableSmall", 300)
-    f.note:SetPoint("BOTTOMLEFT", 16, 14)
+    f.note:SetPoint("BOTTOMLEFT", 16, 10)
+    -- Feste Hoehe unterhalb der letzten Zeile, damit die Saetze nicht hineinwachsen.
+    f.note:SetHeight(NOTE_H)
+    f.note:SetMaxLines(3)
+    f.note:SetJustifyV("BOTTOM")
     f.reload = button(f, 140)
     f.reload:SetPoint("BOTTOMRIGHT", -14, 12)
     f.reload:SetText(L.RELOAD)

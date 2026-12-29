@@ -394,6 +394,40 @@ class FindingsTest(unittest.TestCase):
         g.run("SlashCmdList.CULPRIT('')")
         self.assertIn("980 more errors", g.ev("mock.culprit.UI.window.note:GetText()"))
 
+    def test_one_noisy_addon_does_not_swallow_the_others(self):
+        g = Game()
+        record = "mock.culprit.Errors.Record('error', 'Interface/AddOns/%s/a.lua:%d: x', '')"
+        for i in range(60):
+            g.run(record % ("Details", i))
+        g.run(record % ("ElvUI", 1))
+        self.assertIn("ElvUI", [r["addon"] for r in g.rows()])
+        for i in range(2, 30):
+            g.run(record % ("ElvUI", i))
+        g.run(record % ("DBM-Core", 1))  # Gesamtdeckel erreicht: der erste Fehler kommt trotzdem durch
+        self.assertIn("DBM-Core", [r["addon"] for r in g.rows()])
+        self.assertLessEqual(g.ev("#CulpritDB.errors"), 42)
+
+    def test_argument_number_stays_part_of_the_message(self):
+        g = Game()
+        for n in (1, 2):
+            g.error(message(text="bad argument #%d to 'x'" % n), stack("Details/core/a.lua"))
+        self.assertEqual(g.ev("#CulpritDB.errors"), 2)
+
+    def test_blocked_action_counts_once_next_to_buggrabber(self):
+        pre = """BugGrabber = { db = {}, GetSessionId = function() return 1 end }
+            function BugGrabber:GetDB() return self.db end"""
+        g = Game(pre=pre)
+        g.run("""mock.fire('ADDON_ACTION_FORBIDDEN', 'DBM-Core', 'CastSpellByName()')
+            BugGrabber.db[1] = { session = 1, counter = 1, stack = '', message =
+              "[ADDON_ACTION_FORBIDDEN] AddOn 'DBM-Core' tried to call the protected function 'CastSpellByName()'." }""")
+        g.mock.advance(11)
+        self.assertEqual([r["errors"] for r in g.rows()], [1])
+
+    def test_footer_cannot_grow_into_the_last_row(self):
+        g = Game()
+        g.run("SlashCmdList.CULPRIT('')")
+        self.assertEqual(g.ev("mock.culprit.UI.window.note:GetHeight()"), 40)
+
     def test_numbers_and_addresses_do_not_make_a_message_new(self):
         g = Game()
         for i in range(50):

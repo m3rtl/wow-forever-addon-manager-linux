@@ -34,6 +34,13 @@ local create = CreateFrame
 function CreateFrame(...)
     local f = create(...)
     rawset(f, "SetEnabled", function(self, v) rawset(self, "_enabled", v and true or false) end)
+    local newString = f.CreateFontString
+    rawset(f, "CreateFontString", function(self, ...)
+        local t = newString(self, ...)
+        rawset(t, "SetHeight", function(s, h) rawset(s, "_height", h) end)
+        rawset(t, "GetHeight", function(s) return rawget(s, "_height") or 20 end)
+        return t
+    end)
     return f
 end
 UISpecialFrames = {}
