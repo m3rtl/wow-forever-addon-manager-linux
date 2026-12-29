@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Culprit - which addon is breaking your game?</title>
+<meta name="description" content="Culprit is a free WoW: Forever addon that names the addon behind Lua errors and stutter in plain words and lets you switch it off.">
+<style>
+:root{color-scheme:light dark;--bg:#fbfaf7;--fg:#1d1b18;--mute:#66605a;--card:#fff;--line:#e3ded5;--accent:#a35a00}
+@media (prefers-color-scheme:dark){:root{--bg:#15140f;--fg:#ece8e0;--mute:#a59f94;--card:#1e1c17;--line:#35322b;--accent:#ffb347}}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.6 system-ui,sans-serif}
+main{max-width:42rem;margin:0 auto;padding:3rem 1.25rem}
+h1{font-size:2.4rem;line-height:1.15;margin:0 0 .5rem}
+h2{font-size:1.25rem;margin:2.5rem 0 .5rem}
+p.lead{color:var(--mute);font-size:1.15rem}
+.example{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;padding:1rem 1.25rem}
+.example small{color:var(--mute)}
+a{color:var(--accent)}
+code{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:0 .3em}
+footer{margin-top:3rem;border-top:1px solid var(--line);padding-top:1rem;color:var(--mute);font-size:.95rem}
+</style>
+</head>
+<body>
+<main>
+<h1>Culprit</h1>
+<p class="lead">Your game suddenly throws errors or stutters. Culprit tells you which addon it is, in plain words.</p>
+<div class="example">
+<strong>Since the update yesterday, Some Addon has caused 40 errors.</strong><br>
+<small>Certainty: likely. This error did not happen before the update.</small>
+</div>
+<p><small>The addon name above is a placeholder.</small></p>
+
+<h2>What it does</h2>
+<ul>
+<li>Looks at the whole call stack, not just the first line: shared libraries are skipped, and the addon that called them is named.</li>
+<li>Notices by itself which addons got a new version since your last login.</li>
+<li>Catches blocked and tainted actions that the game attributes to an addon.</li>
+<li>Uses the game's own profiler to spot addons that freeze frames for more than 50 ms. It does no work every frame.</li>
+<li>Switches an addon off with one click, outside combat, with a button to switch it back on.</li>
+<li>Says how sure it is: certain, likely or unclear.</li>
+</ul>
+
+<h2>Where to get it</h2>
+<p>Download the ZIP from the <a href="https://github.com/m3rtl/wow-forever-addon-manager-linux/releases">releases page</a>, unpack it and copy the folder <code>!Culprit</code> into your <code>Interface/AddOns</code> folder. The leading <code>!</code> makes it load first, so it also sees errors that happen while other addons load. It runs on Windows, macOS and Linux. Type <code>/culprit</code> in game.</p>
+
+<h2>Good to know</h2>
+<ul>
+<li>Built for WoW: Forever (interface 16001).</li>
+<li>It works next to BugSack and BugGrabber: if BugGrabber is installed, Culprit reads its errors instead of taking over error handling. Blizzard's error window keeps working.</li>
+<li>Languages: English, German, French, Spanish (Spain and Latin America), Brazilian Portuguese, Russian, Italian, Korean, Chinese (simplified and traditional). The translations have not been checked by native speakers yet; corrections are welcome.</li>
+<li>Everything stays on your computer. Nothing is sent anywhere.</li>
+<li>It can be wrong. An error in one addon can be caused by another one that leaves no trace in the call stack.</li>
+<li>MIT licence.</li>
+</ul>
+
+<h2>Keep your addons up to date on Linux</h2>
+<p>Culprit is made by the author of the <a href="https://github.com/m3rtl/wow-forever-addon-manager-linux">WoW: Forever Addon Manager for Linux</a>, which installs, updates and rolls back addons. Culprit does not need it.</p>
+
+<footer>World of Warcraft is a trademark of Blizzard Entertainment. This project is not affiliated with Blizzard.</footer>
+</main>
+</body>
+</html>
