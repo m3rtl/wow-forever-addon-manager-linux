@@ -134,7 +134,7 @@ _YEAR = r"(19|20)\d\d"
 _HOLDER = re.compile(r"^\W*(copyright|\(c\)|©)(\s*(\(c\)|©))?\s*" + _YEAR + r"(\s*[-–,]\s*(" + _YEAR + r"|present))*,?"
                      r"(\s+by)?(\s+(\w\.|[\w'&_-]+,?)){0,6}(\s*<[^<>\s]+@[^<>\s]+>)?\.?$", re.I)
 _CONDITION = re.compile(r"\b(not?|only|permi\w*|modif\w*|reserved|except|prohibit\w*|forbid\w*|use\w*|personal|private|"
-                        r"\w*distribut\w*|commercial|cop(y|ies|ying|ied)|sell|sale|upload\w*|without|must|may|keep|ask|"
+                        r"\w*distribut\w*|(non)?commercial|bann?(ed)?|cop(y|ies|ying|ied)|sell|sale|upload\w*|without|must|may|keep|ask|"
                         r"nur|nicht|kein\w*|ohne|verboten|privat\w*)\b", re.I)
 
 

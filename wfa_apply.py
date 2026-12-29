@@ -33,6 +33,7 @@ def _own_pids():
 
 
 INSTALL_MARK = ".wfa-install"   # Kennung der Installation in Ordner-Backups und SavedVariables-Saetzen
+SET_MARKS = (INSTALL_MARK, KEEP_MARK)   # Verwaltungsdateien in Sicherungssaetzen, keine Addon-Ordner
 
 
 class ApplyMixin:
@@ -168,8 +169,10 @@ class ApplyMixin:
     def _rm_empty_set(d):
         """Entfernt einen Satz, der nur noch die Kennung enthaelt."""
         with contextlib.suppress(OSError):
-            if [c.name for c in Path(d).iterdir()] == [INSTALL_MARK]:
-                (Path(d) / INSTALL_MARK).unlink()
+            marks = list(Path(d).iterdir())
+            if marks and all(c.name in SET_MARKS for c in marks):
+                for c in marks:
+                    c.unlink()
             Path(d).rmdir()
 
     def _prune_sets(self, root, key=lambda p: p.name):
@@ -388,14 +391,14 @@ class ApplyMixin:
                 created = datetime.strptime(p.name[:15], "%Y%m%d-%H%M%S").timestamp()
             except ValueError:
                 created = p.stat().st_mtime
-            out.append(BackupSet(p.name, p, created, sorted(x.name for x in p.iterdir() if x.name != INSTALL_MARK)))
+            out.append(BackupSet(p.name, p, created, sorted(x.name for x in p.iterdir() if x.name not in SET_MARKS)))
         return out
 
     def restore(self, bset, only=None):
         """Stellt den Satz wieder her; `only` (Ordnernamen) beschraenkt auf diese Ordner des Satzes."""
         if not self._mine(bset.path):
             return Result(bset.name, bset.name, False, _("Die Sicherung gehört zu einer anderen Installation."))
-        names = sorted(x.name for x in Path(bset.path).iterdir() if x.name != INSTALL_MARK) if Path(bset.path).is_dir() else []
+        names = sorted(x.name for x in Path(bset.path).iterdir() if x.name not in SET_MARKS) if Path(bset.path).is_dir() else []
         if only is not None:
             names = [n for n in names if n in set(only)]
         if not names:

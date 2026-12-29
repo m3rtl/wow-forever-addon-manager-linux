@@ -469,7 +469,8 @@ class SecondReviewTest(OfflineCase):
 
     def test_copyright_line_only_year_and_name(self):
         for line in ("Copyright 2024 Bob. Redistribution prohibited.", "Copyright 2024 Bob, personal use",
-                     "Copyright 2024 Bob - ask first", "(c) 2024 Bob. Private server folks stay away."):
+                     "Copyright 2024 Bob - ask first", "Copyright 2024 Bob, noncommercial",
+                     "Copyright 2024 Bob, forks banned", "(c) 2024 Bob. Private server folks stay away."):
             write(self.dir / "LICENSE", MIT.replace("Copyright (c) 2024 Example", line))
             self.assertIsNone(fx.license_of(self.dir), line)
         for line in ("Copyright (c) 2019-2024 J. R. Smith <j@example.org>", "© 2024 Example Team"):
@@ -503,6 +504,18 @@ class SecondReviewTest(OfflineCase):
         self.assertTrue((self.mgr.paths.backups / res.backup_set / "A" / "A.lua").is_file())
         self.assertTrue(fx.undo(self.mgr, "A").ok)
         self.assertEqual(list(self.mgr.paths.backups.glob("*/.wfa-keep")), [])
+
+    def test_keep_mark_is_no_addon(self):
+        old = (self.dir / "A.lua").read_bytes()
+        res = fx.apply(self.mgr, self.plan())
+        self.assertTrue(res.ok, res.message)
+        bset = next(b for b in self.mgr.list_backups() if b.name == res.backup_set)
+        self.assertTrue((Path(bset.path) / ".wfa-keep").is_file())
+        self.assertEqual(bset.folders, ["A"])
+        self.assertTrue(self.mgr.restore(bset).ok)
+        self.assertEqual((self.dir / "A.lua").read_bytes(), old)
+        self.assertFalse((self.dir.parent / ".wfa-keep").exists())
+        self.assertFalse(Path(bset.path).exists())
 
     def test_mentioned_event_and_broken_archive(self):
         d = diff(events=["OLD_EVENT"])
