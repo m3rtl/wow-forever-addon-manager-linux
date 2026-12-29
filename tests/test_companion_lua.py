@@ -151,7 +151,7 @@ class TestLoading(LuaTestCase):
         toc = (ADDON_DIR / "WFACompanion.toc").read_text(encoding="utf-8")
         files = [ln.strip() for ln in toc.splitlines() if ln.strip().endswith(".lua")]
         self.assertEqual(files, FILES)
-        for field in ("## Interface: 16001", "## Version: 1.3.1", "## SavedVariables: WFACompanionDB",
+        for field in ("## Interface: 16001", "## Version: 1.4.0", "## SavedVariables: WFACompanionDB",
                       "## SavedVariablesPerCharacter: WFACompanionCharDB", "## X-WFA-Companion: 1",
                       "## AddonCompartmentFunc: WFACompanion_OnCompartmentClick"):
             self.assertIn(field, toc)
@@ -768,6 +768,92 @@ class TestInventory(LuaTestCase):
         g.run("mock.combat = false; mock.fire('PLAYER_REGEN_ENABLED')")
         g.advance(10)
         self.assertEqual(self.char(g)["bags"]["used"], 0)
+
+
+class TestGearData(LuaTestCase):
+    """Was die Ausruestungsrechnung braucht: ganzer Link, Bindung, Charakterwerte, Talente, Rezepte."""
+    KEY = "Testrealm-Testa"
+
+    def char(self, g):
+        return g.db["characters"][self.KEY]
+
+    def test_link_and_binding(self):
+        g = self.game(pre="mock.bags[0].items = {[1] = {id = 5, name = 'Ring', count = 1, quality = 2, icon = 1, bound = true}, "
+                          "[2] = {id = 5, name = 'Ring', count = 1, quality = 2, icon = 1, bound = false}}")
+        g.advance(10)
+        items = self.char(g)["bags"]["items"]
+        self.assertEqual([(i["id"], i["count"], i["bound"]) for i in items], [(5, 1, True), (5, 1, False)])
+        self.assertNotIn("link", items[0])
+
+    def test_stats_and_talents(self):
+        g = self.game(pre="""function UnitStat(_, i) return 10 + i, 20 + i end
+            function UnitArmor() return 100, 120 end
+            function GetHitModifier() return 3 end
+            function GetCombatRatingBonus(cr) return cr == 6 and 2 or 0 end
+            mock.talents = { 0, 0, 3 }
+            function CanDualWield() return true end""")
+        g.advance(10)
+        c = self.char(g)
+        self.assertEqual(c["base"], {"str": 21, "agi": 22, "sta": 23, "int": 24, "spi": 25, "armor": 120, "hit": 5, "sphit": 0})
+        self.assertEqual(c["talents"], [0, 0, 3])
+        self.assertIs(c["dualWield"], True)
+        g.run("mock.talents = {0, 0, 0}; mock.fire('TRAIT_CONFIG_UPDATED')")     # zurueckgesetzt
+        g.advance(10)
+        self.assertNotIn("talents", self.char(g))
+
+    def test_secret_and_missing_values(self):
+        g = self.game(pre="""function UnitStat() error('x') end
+            function UnitArmor() return 'geheim', 'geheim' end
+            issecretvalue = function(v) return v == 'geheim' end
+            mock.bags[0].items = {[1] = {id = 5, name = 'Ring', count = 1, quality = 2, icon = 1, bound = 'geheim'}}""")
+        g.advance(10)
+        c = self.char(g)
+        self.assertNotIn("base", c)
+        self.assertNotIn("talents", c)
+        self.assertNotIn("bound", c["bags"]["items"][0])
+
+    def test_account_id_marks_characters_and_bank(self):
+        g = self.game(pre="mock.bankTabs[2] = {15}; mock.bags[15] = {size = 4, items = {[1] = {id = 5, name = 'Ring', count = 1}}}")
+        g.advance(10)
+        g.run("mock.openBank()")
+        g.advance(3)
+        account = g.db["accountId"]
+        bank = g.db["accountBank"]
+        self.assertEqual(self.char(g)["account"], account)
+        self.assertEqual((bank["account"], bank["realm"], bank["faction"]), (account, "Testrealm", "Alliance"))
+
+    def test_recipes_only_learned_and_wearable(self):
+        g = self.game(pre="""
+            local links = {[1] = '|Hitem:100::|h[Robe]|h', [2] = '|Hitem:101::|h[Trank]|h', [3] = '|Hitem:102::|h[Hut]|h',
+                           [4] = '|Hitem:103::|h[Gurt]|h'}
+            mock.recipes, mock.rank = {1, 2, 3}, 100
+            C_TradeSkillUI = {
+                GetBaseProfessionInfo = function()
+                    return {professionID = 197, professionName = 'Schneiderei', skillLevel = mock.rank} end,
+                GetFilteredRecipeIDs = function() return mock.recipes end,
+                GetRecipeInfo = function(id) return {learned = id ~= 3} end,
+                GetRecipeOutputItemData = function(id) return {hyperlink = links[id]} end,
+            }
+            C_Item = C_Item or {}
+            C_Item.GetItemInfoInstant = function(id) return id, 'x', 'y', id == 101 and '' or 'INVTYPE_ROBE' end""")
+
+        def ids():
+            return sorted(i["id"] for i in self.char(g)["recipes"]["197"]["items"])
+        g.advance(10)
+        self.assertNotIn("recipes", self.char(g))
+        g.run("mock.fire('TRADE_SKILL_SHOW')")
+        g.advance(3)
+        self.assertEqual(ids(), [100])
+        g.run("mock.recipes = {4}; mock.fire('TRADE_SKILL_LIST_UPDATE')")     # Filter im Fenster: nichts vergessen
+        g.advance(5)
+        self.assertEqual(ids(), [100, 103])
+        g.run("mock.rank = 1; mock.fire('TRADE_SKILL_LIST_UPDATE')")          # neu gelernter Beruf
+        g.advance(5)
+        self.assertEqual(ids(), [103])
+        g.run("C_TradeSkillUI.IsTradeSkillLinked = function() return true end; mock.recipes = {1}; "
+              "mock.fire('TRADE_SKILL_LIST_UPDATE')")
+        g.advance(5)
+        self.assertEqual(ids(), [103])                                        # fremdes Fenster aendert nichts
 
 
 class TestArsenal(LuaTestCase):

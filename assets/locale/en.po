@@ -7371,3 +7371,423 @@ msgid "Ein passendes Addon fehlt"
 msgid_plural "{n} passende Addons fehlen"
 msgstr[0] "One matching addon is missing"
 msgstr[1] "{n} matching addons are missing"
+
+# ---------------------------------------------------------------- wfa_gear.py
+
+#: wfa_gear.py
+msgid "Beste Ausrüstung"
+msgstr "Best gear"
+
+#: wfa_gear.py
+msgid "stärkste Ausrüstung eines Charakters aus Taschen, Banken und Zweitcharakteren; Exit-Code 0 ok, 1 Fehler"
+msgstr "strongest gear for a character from bags, banks and alts; exit code 0 ok, 1 error"
+
+#: wfa_gear.py
+msgid "Stärke"
+msgstr "Strength"
+
+#: wfa_gear.py
+msgid "Beweglichkeit"
+msgstr "Agility"
+
+#: wfa_gear.py
+msgid "Ausdauer"
+msgstr "Stamina"
+
+#: wfa_gear.py
+msgid "Intelligenz"
+msgstr "Intellect"
+
+#: wfa_gear.py
+msgid "Willenskraft"
+msgstr "Spirit"
+
+#: wfa_gear.py
+msgid "Rüstung"
+msgstr "Armor"
+
+#: wfa_gear.py
+msgid "Angriffskraft"
+msgstr "Attack power"
+
+#: wfa_gear.py
+msgid "Distanzangriffskraft"
+msgstr "Ranged attack power"
+
+#: wfa_gear.py
+msgid "Angriffskraft in Tiergestalt"
+msgstr "Attack power in animal forms"
+
+#: wfa_gear.py
+msgid "Zauberschaden"
+msgstr "Spell damage"
+
+#: wfa_gear.py
+msgid "Heilung"
+msgstr "Healing"
+
+#: wfa_gear.py
+msgid "Arkanschaden"
+msgstr "Arcane damage"
+
+#: wfa_gear.py
+msgid "Feuerschaden"
+msgstr "Fire damage"
+
+#: wfa_gear.py
+msgid "Frostschaden"
+msgstr "Frost damage"
+
+#: wfa_gear.py
+msgid "Heiligschaden"
+msgstr "Holy damage"
+
+#: wfa_gear.py
+msgid "Naturschaden"
+msgstr "Nature damage"
+
+#: wfa_gear.py
+msgid "Schattenschaden"
+msgstr "Shadow damage"
+
+#: wfa_gear.py
+msgid "Zauberdurchschlag"
+msgstr "Spell penetration"
+
+#: wfa_gear.py
+msgid "Trefferchance %"
+msgstr "Hit chance %"
+
+#: wfa_gear.py
+msgid "Kritische Treffer %"
+msgstr "Critical strike %"
+
+#: wfa_gear.py
+msgid "Tempo %"
+msgstr "Haste %"
+
+#: wfa_gear.py
+msgid "Waffenkunde %"
+msgstr "Expertise %"
+
+#: wfa_gear.py
+msgid "Rüstungsdurchschlag"
+msgstr "Armor penetration"
+
+#: wfa_gear.py
+msgid "Verteidigung"
+msgstr "Defense"
+
+#: wfa_gear.py
+msgid "Ausweichen %"
+msgstr "Dodge %"
+
+#: wfa_gear.py
+msgid "Parieren %"
+msgstr "Parry %"
+
+#: wfa_gear.py
+msgid "Blockchance %"
+msgstr "Block chance %"
+
+#: wfa_gear.py
+msgid "Blockwert"
+msgstr "Block value"
+
+#: wfa_gear.py
+msgid "Mana je 5 Sek."
+msgstr "Mana per 5 sec"
+
+#: wfa_gear.py
+msgid "Leben je 5 Sek."
+msgstr "Health per 5 sec"
+
+#: wfa_gear.py
+msgid "Widerstand"
+msgstr "Resistance"
+
+#: wfa_gear.py
+msgid "Waffen"
+msgstr "Arms"
+
+#: wfa_gear.py
+msgid "Furor"
+msgstr "Fury"
+
+#: wfa_gear.py
+msgid "Schutz (Tank)"
+msgstr "Protection (tank)"
+
+#: wfa_gear.py
+msgid "Vergeltung"
+msgstr "Retribution"
+
+#: wfa_gear.py
+msgid "Heilig (Heiler)"
+msgstr "Holy (healer)"
+
+#: wfa_gear.py
+msgid "Fernkampf"
+msgstr "Ranged"
+
+#: wfa_gear.py
+msgid "Nahkampf"
+msgstr "Melee"
+
+#: wfa_gear.py
+msgid "Kampf"
+msgstr "Combat"
+
+#: wfa_gear.py
+msgid "Kampf mit Dolchen"
+msgstr "Combat with daggers"
+
+#: wfa_gear.py
+msgid "Meucheln"
+msgstr "Assassination"
+
+#: wfa_gear.py
+msgid "Täuschung"
+msgstr "Subtlety"
+
+#: wfa_gear.py
+msgid "Schatten"
+msgstr "Shadow"
+
+#: wfa_gear.py
+msgid "Disziplin (Heiler)"
+msgstr "Discipline (healer)"
+
+#: wfa_gear.py
+msgid "Elementar"
+msgstr "Elemental"
+
+#: wfa_gear.py
+msgid "Verstärkung"
+msgstr "Enhancement"
+
+#: wfa_gear.py
+msgid "Wiederherstellung (Heiler)"
+msgstr "Restoration (healer)"
+
+#: wfa_gear.py
+msgid "Gleichgewicht"
+msgstr "Balance"
+
+#: wfa_gear.py
+msgid "Katze"
+msgstr "Cat"
+
+#: wfa_gear.py
+msgid "Bär (Tank)"
+msgstr "Bear (tank)"
+
+#: wfa_gear.py
+msgid "Die Gewichte sind für Stufe 60 berechnet; darunter sind sie ein Richtwert."
+msgstr "The weights are made for level 60; below that they are only a guide."
+
+#: wfa_gear.py
+msgid "Für Heiler gibt es noch keine Simulation: Sieh die Werte als Richtwert."
+msgstr "There is no healer simulation yet: treat the values as a guide."
+
+#: wfa_gear.py
+msgid "Für diese Spielweise gibt es keine eigenen Gewichte; genommen sind die einer verwandten."
+msgstr "There are no weights of its own for this playstyle; those of a related one are used."
+
+#: wfa_gear.py
+msgid "Treffer aus Talenten ist unbekannt. Spiele den Charakter einmal mit dem neuen Begleit-Addon und melde dich ab."
+msgstr "Hit from talents is unknown. Play this character once with the new companion addon and log out."
+
+#: wfa_gear.py
+msgid "Die Taschen dieses Charakters sind noch unbekannt."
+msgstr "This character's bags are not known yet."
+
+#: wfa_gear.py
+msgid "Die Bank dieses Charakters ist noch unbekannt: im Spiel einmal öffnen."
+msgstr "This character's bank is not known yet: open it once in the game."
+
+#: wfa_gear.py
+msgid "aus deinen Taschen"
+msgstr "from your bags"
+
+#: wfa_gear.py
+msgid "aus deiner Bank"
+msgstr "from your bank"
+
+#: wfa_gear.py
+msgid "aus der Kontobank abholen"
+msgstr "fetch from the account bank"
+
+#: wfa_gear.py
+msgid "{name} schickt es"
+msgstr "{name} sends it"
+
+#: wfa_gear.py
+msgid "{name} stellt es her ({profession})"
+msgstr "{name} crafts it ({profession})"
+
+#: wfa_gear.py
+msgid "selbst herstellen ({profession})"
+msgstr "craft it yourself ({profession})"
+
+#: wfa_gear.py
+msgid "ablegen"
+msgstr "take off"
+
+#: wfa_gear.py
+msgid "(nur, wenn es noch nicht gebunden ist)"
+msgstr "(only if it is not bound yet)"
+
+#: wfa_gear.py
+msgid "{slot}: {old} ablegen"
+msgstr "{slot}: take off {old}"
+
+#: wfa_gear.py
+msgid "Nichts Besseres gefunden."
+msgstr "Nothing better found."
+
+#: wfa_gear.py
+msgid "+{n} Punkte"
+msgstr "+{n} points"
+
+#: wfa_gear.py
+msgid "Zusammen: {stats}"
+msgstr "Altogether: {stats}"
+
+#: wfa_gear.py
+msgid "{stat}: {a} → {b} (errechnet)"
+msgstr "{stat}: {a} → {b} (calculated)"
+
+#: wfa_gear.py
+msgid "Setbonus: {text}"
+msgstr "Set bonus: {text}"
+
+#: wfa_gear.py
+msgid "Geht verloren ({name}): {effect}"
+msgstr "You lose ({name}): {effect}"
+
+#: wfa_gear.py
+msgid "Nicht mitgerechnet ({name}): {effect}"
+msgstr "Not counted ({name}): {effect}"
+
+#: wfa_gear.py
+msgid "Für diesen Charakter ist die Klasse unbekannt."
+msgstr "The class of this character is unknown."
+
+#: wfa_gear.py
+msgid "Für die Werte müssen die Gegenstandsdaten einmal geladen werden: im Programm unter „Beste Ausrüstung“."
+msgstr "The item data has to be loaded once for the values: in the program under “Best gear”."
+
+#: wfa_gear.py
+msgid "{name} (Stufe {level})"
+msgstr "{name} (level {level})"
+
+#: wfa_gear.py
+msgid "Spielweise:"
+msgstr "Playstyle:"
+
+#: wfa_gear.py
+msgid "Diesen Charakter zuerst versorgen"
+msgstr "Supply this character first"
+
+#: wfa_gear.py
+msgid "Ein Teil kann nur ein Charakter bekommen. Sonst wählt der mit der höchsten Stufe zuerst."
+msgstr "Only one character can get an item. Otherwise the highest level chooses first."
+
+#: wfa_gear.py
+msgid "Liste kopieren"
+msgstr "Copy list"
+
+#: wfa_gear.py
+msgid "Für die Rechnung braucht es die Werte der Gegenstände. Sie werden von Wowhead geladen; gesendet werden nur Gegenstandsnummern."
+msgstr "The calculation needs the item values. They are loaded from Wowhead; only item numbers are sent."
+
+#: wfa_gear.py
+msgid "Gegenstandswerte laden"
+msgstr "Load item values"
+
+#: wfa_gear.py
+msgid "Platz"
+msgstr "Slot"
+
+#: wfa_gear.py
+msgid "Anlegen"
+msgstr "Equip"
+
+#: wfa_gear.py
+msgid "Statt"
+msgstr "Instead of"
+
+#: wfa_gear.py
+msgid "Woher"
+msgstr "From"
+
+#: wfa_gear.py
+msgid "Punkte"
+msgstr "Points"
+
+#: wfa_gear.py
+msgid "Was es bringt"
+msgstr "What it gives"
+
+#: wfa_gear.py
+msgid "Lade Gegenstandswerte: {n} von {total}"
+msgstr "Loading item values: {n} of {total}"
+
+#: wfa_gear.py
+msgid "Rechne …"
+msgstr "Calculating …"
+
+#: wfa_gear.py
+msgid "Set „{name}“"
+msgstr "Set “{name}”"
+
+#: wfa_gear.py
+msgid "(ablegen)"
+msgstr "(take off)"
+
+#: wfa_gear.py
+msgid "Ohne die Gegenstandswerte lässt sich nichts vergleichen."
+msgstr "Nothing can be compared without the item values."
+
+#: wfa_gear.py
+msgid "Ein Teil ist ohne Werte und bleibt außen vor."
+msgid_plural "{n} Teile sind ohne Werte und bleiben außen vor."
+msgstr[0] "One item has no values and is left out."
+msgstr[1] "{n} items have no values and are left out."
+
+#: wfa_gear.py
+msgid "1 Teil wechseln: +{points} Punkte"
+msgid_plural "{n} Teile wechseln: +{points} Punkte"
+msgstr[0] "Change 1 item: +{points} points"
+msgstr[1] "Change {n} items: +{points} points"
+
+msgid "Waffenschaden je Sek. {a} → {b}"
+msgstr "Weapon damage per sec. {a} → {b}"
+
+msgid "Die Gewichte gelten für Stufe 60. Darunter wird nur empfohlen, was klar besser ist."
+msgstr "The weights apply to level 60. Below that only clearly better items are suggested."
+
+msgid "Die Spielweise ist unbekannt. Wähle sie im Fenster „Beste Ausrüstung“ aus, dann rechnet der Manager."
+msgstr "Your playstyle is unknown. Pick it in the \"Best gear\" window and the manager will do the math."
+
+msgid "Die Rechnung ist fehlgeschlagen; für diesen Charakter gibt es keine Empfehlung."
+msgstr "The calculation failed; there is no suggestion for this character."
+
+msgid "Die Kontobank wird erst angeboten, wenn feststeht, dass dieser Charakter sie erreicht: mit dem neuen Begleit-Addon einloggen und die Bank öffnen."
+msgstr "Account bank items are only offered once it is certain this character can reach them: log in with the new companion addon and open the bank."
+
+msgid "Setbonus geht verloren: {text}"
+msgstr "Set bonus is lost: {text}"
+
+msgid "Verzauberung geht verloren: {name}"
+msgstr "Enchant is lost: {name}"
+
+msgid "Bitte zuerst die Spielweise wählen."
+msgstr "Please pick the playstyle first."
+
+msgid "Richtwert: Die Gewichte gelten für Stufe 60."
+msgstr "Rough guide: the weights apply to level 60."
+
+msgid "Richtwert."
+msgstr "Rough guide."

@@ -1326,6 +1326,8 @@ def main(argv=None):
                     help=_("Begleit-Addon: Stand, einrichten, entfernen oder Leistungsübersicht; Exit-Code 0 ok, 1 Fehler"))
     ap.add_argument("--chars", nargs="?", const="", metavar="NAME",
                     help=_("Charaktere (Arsenal): Liste; mit NAME Berufe, Ausrüstung und empfohlene Addons; Exit-Code 0 ok, 1 Fehler"))
+    ap.add_argument("--gear", metavar="NAME",
+                    help=_("stärkste Ausrüstung eines Charakters aus Taschen, Banken und Zweitcharakteren; Exit-Code 0 ok, 1 Fehler"))
     ap.add_argument("--status", action="store_true", help=_("Gesamtstand (mit --json maschinenlesbar, z. B. für Steam-Deck-Plugins)"))
     ap.add_argument("--json", action="store_true", help=_("mit --status: Ausgabe als JSON"))
     ap.add_argument("--sets", action="store_true", help=_("Addon-Sets auflisten"))
@@ -1372,7 +1374,8 @@ def main(argv=None):
                bool(args.use), args.sets, bool(args.set), args.errors is not None, args.snapshot is not None,
                args.snapshots, bool(args.restore_snapshot), bool(args.sync), args.weakauras, args.cleanup,
                bool(args.export), bool(args.import_list), args.patchday, bool(args.packs), args.starter is not None,
-               bool(args.companion), args.chars is not None, args.status]
+               bool(args.companion), args.chars is not None, args.status,
+               args.gear is not None]
     if sum(map(bool, actions)) > 1:   # sonst liefe nur die erste still, der Rest wuerde verschluckt
         ap.error(_("Bitte nur eine Aktion je Aufruf (erlaubt sind --update mit --run oder --launch)."))
     if args.use and args.addons_dir:
@@ -1448,6 +1451,9 @@ def main(argv=None):
         if args.chars is not None:
             import wfa_arsenal
             return wfa_arsenal.cli_arsenal(mgr, args.chars or None, out=print)
+        if args.gear is not None:
+            import wfa_gear
+            return wfa_gear.cli_gear(mgr, args.gear, out=print)
         if args.companion:
             import wfa_companion
             return wfa_companion.cli_companion(mgr, args.companion)
