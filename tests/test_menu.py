@@ -19,7 +19,7 @@ except Exception:  # noqa: BLE001 - ohne GTK/Anzeige nicht pruefbar
 
 # Alle Handler, die das Menue aufruft (Name -> erwartet genau einmal erreichbar)
 HANDLERS = ("on_new_addon", "on_packs", "on_arsenal", "on_weakauras", "on_sync", "on_export", "on_import", "on_backups", "on_expert_snapshots",
-            "on_history", "on_expert_chars", "on_expert_cleanup", "on_expert_errors", "on_patchday", "on_companion", "show_log", "on_settings",
+            "on_history", "on_expert_chars", "on_expert_cleanup", "on_expert_errors", "on_patchday", "on_peril", "on_companion", "show_log", "on_settings",
             "on_changelog", "check_self_update", "on_desktop_entry", "on_about", "on_quit_item")
 
 
@@ -73,7 +73,7 @@ class MenuTests(OfflineCase):
         self.assertEqual([p[1] for p in paths if p[0] == "Sichern & Wiederherstellen"], ["Backups …", "Gesamtstände …", "Verlauf …"])
         self.assertEqual([p[1] for p in paths if p[0] == "Werkzeuge"],
                          ["Addons je Charakter und Sets …", "Aufräumen …", "Fehleranalyse …", "Patch-Übersicht …", "Spiel & Leistung …",
-                          "Protokoll …"])
+                          "Todesgefahr …", "Protokoll …"])
         self.assertEqual([p[1] for p in paths if p[0] == "Hilfe"],
                          ["Neuigkeiten …", "Nach Programm-Updates suchen …", "Startmenü-Eintrag anlegen", "Über"])
 

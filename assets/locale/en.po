@@ -7791,3 +7791,298 @@ msgstr "Rough guide: the weights apply to level 60."
 
 msgid "Richtwert."
 msgstr "Rough guide."
+#: wfa_cli.py
+msgid "Todesgefahr: gefährliche Gegner je Charakter oder Klasse:Stufe, Addon Forever Peril einrichten oder entfernen; mit :gefahr nach Gefahrenstufe sortiert; Exit-Code 0 ok, 1 Fehler"
+msgstr "Death risk: dangerous enemies per character or class:level, install or remove the Forever Peril addon; append :danger to sort by danger level; exit code 0 ok, 1 error"
+
+#: wfa_gui.py
+msgid "Todesgefahr …"
+msgstr "Death risk …"
+
+#: wfa_peril.py
+msgid "gering"
+msgstr "low"
+
+#: wfa_peril.py
+msgid "mittel"
+msgstr "medium"
+
+#: wfa_peril.py
+msgid "hoch"
+msgstr "high"
+
+#: wfa_peril.py
+msgid "tödlich"
+msgstr "deadly"
+
+#: wfa_peril.py
+msgid "Forever Peril ist in diesem Programm nicht enthalten."
+msgstr "Forever Peril is not included in this program."
+
+#: wfa_peril.py
+msgid "Forever Peril konnte nicht eingerichtet werden: {error}"
+msgstr "Forever Peril could not be installed: {error}"
+
+#: wfa_peril.py
+msgid "Forever Peril konnte nicht entfernt werden."
+msgstr "Forever Peril could not be removed."
+
+#: wfa_peril.py
+msgid "Die Gegnertabelle konnte nicht gelesen werden: {error}"
+msgstr "The enemy table could not be read: {error}"
+
+#: wfa_peril.py
+msgid "Elite-Gegner"
+msgstr "elite"
+
+#: wfa_peril.py
+msgid "{n} Stufen über dir"
+msgstr "{n} levels above you"
+
+#: wfa_peril.py
+msgid "in Classic {n} Tode"
+msgstr "{n} deaths in Classic"
+
+#: wfa_peril.py
+msgid "harte Einzeltreffer"
+msgstr "hard single hits"
+
+#: wfa_peril.py
+msgid "betäubt"
+msgstr "stuns"
+
+#: wfa_peril.py
+msgid "Furcht"
+msgstr "fear"
+
+#: wfa_peril.py
+msgid "setzt außer Gefecht"
+msgstr "disables you"
+
+#: wfa_peril.py
+msgid "ruft Verstärkung"
+msgstr "calls reinforcements"
+
+#: wfa_peril.py
+msgid "holt Hilfe"
+msgstr "runs for help"
+
+#: wfa_peril.py
+msgid "heilt sich"
+msgstr "heals itself"
+
+#: wfa_peril.py
+msgid "Wut"
+msgstr "enrage"
+
+#: wfa_peril.py
+msgid "Schadenszauber"
+msgstr "damage spells"
+
+#: wfa_peril.py
+msgid "Bitte als Klasse:Stufe angeben, zum Beispiel magier:23."
+msgstr "Please use class:level, for example mage:23."
+
+#: wfa_peril.py
+msgid "Forever Peril ist nicht eingerichtet."
+msgstr "Forever Peril is not installed."
+
+#: wfa_peril.py
+msgid "Forever Peril {version} ist eingerichtet."
+msgstr "Forever Peril {version} is installed."
+
+#: wfa_peril.py
+msgid "Forever Peril wurde entfernt (liegt im Papierkorb des Managers)."
+msgstr "Forever Peril was removed (it is in the manager's trash)."
+
+#: wfa_peril.py
+msgid "Forever Peril war nicht eingerichtet."
+msgstr "Forever Peril was not installed."
+
+#: wfa_peril.py
+msgid "Noch keine Charakterwerte. Spiele einmal mit Forever Peril oder gib Klasse:Stufe an."
+msgstr "No character values yet. Play once with Forever Peril or give class:level."
+
+#: wfa_peril.py
+msgid "Alle Angaben sind Schätzungen mit Classic-Werten, bei vollem Leben."
+msgstr "Everything is an estimate based on Classic values, at full health."
+
+#: wfa_peril_ui.py
+msgid "Todesgefahr"
+msgstr "Death risk"
+
+#: wfa_peril_ui.py
+msgid "Das Addon „Forever Peril“ zeigt dir im Spiel vor dem Kampf, wie gefährlich ein Gegner für deinen Charakter ist. Hier siehst du die Übersicht. Alle Angaben sind Schätzungen mit Werten aus Classic und gelten bei vollem Leben."
+msgstr "The “Forever Peril” addon shows you in game how dangerous an enemy is for your character before you fight. This is the overview. Everything is an estimate based on Classic values and assumes full health."
+
+#: wfa_peril_ui.py
+msgid "Addon einrichten"
+msgstr "Install addon"
+
+#: wfa_peril_ui.py
+msgid "Addon entfernen"
+msgstr "Remove addon"
+
+#: wfa_peril_ui.py
+msgid "Ohne Charakter"
+msgstr "No character"
+
+#: wfa_peril_ui.py
+msgid "Gegner"
+msgstr "Enemies"
+
+#: wfa_peril_ui.py
+msgid "Gefahr"
+msgstr "Risk"
+
+#: wfa_peril_ui.py
+msgid "Gebiete"
+msgstr "Zones"
+
+#: wfa_peril_ui.py
+msgid "Gebiet"
+msgstr "Zone"
+
+#: wfa_peril_ui.py
+msgid "Gegnerstufen"
+msgstr "Enemy levels"
+
+#: wfa_peril_ui.py
+msgid "Gefährliche Gegner"
+msgstr "Dangerous enemies"
+
+#: wfa_peril_ui.py
+msgid "Queststufe"
+msgstr "Quest level"
+
+#: wfa_peril_ui.py
+msgid "Quest"
+msgstr "Quest"
+
+#: wfa_peril_ui.py
+msgid "Sicher ab"
+msgstr "Safe from"
+
+#: wfa_peril_ui.py
+msgid "Gegnertabelle wird gelesen …"
+msgstr "Reading the enemy table …"
+
+#: wfa_peril_ui.py
+msgid "{n} %"
+msgstr "{n}%"
+
+#: wfa_peril_ui.py
+msgid "Stufe {n}"
+msgstr "level {n}"
+
+#: wfa_peril_ui.py
+msgid "Gerechnet mit den Werten deines Charakters, Stand {when}."
+msgstr "Calculated with your character's values as of {when}."
+
+#: wfa_peril_ui.py
+msgid "Gerechnet mit Durchschnittswerten für diese Klasse und Stufe."
+msgstr "Calculated with average values for this class and level."
+
+#: wfa_peril_ui.py
+msgid "Deine eigenen Werte erscheinen hier, nachdem du einmal mit dem Addon gespielt hast."
+msgstr "Your own values appear here after you have played once with the addon."
+
+#: wfa_peril_ui.py
+msgid "Forever Peril ist eingerichtet. Im Spiel: /reload oder neu anmelden."
+msgstr "Forever Peril is installed. In game: /reload or log in again."
+
+#: wfa_peril.py
+msgid "Im AddOns-Ordner liegt schon ein Ordner „ForeverPeril“, der nicht von diesem Programm stammt. Er wurde nicht angefasst."
+msgstr "The AddOns folder already contains a folder “ForeverPeril” that does not come from this program. It was not touched."
+
+#: wfa_peril.py
+msgid "Läuft das Spiel gerade, beende es einmal ganz und starte es neu: Bei einem neuen Addon-Ordner reicht /reload nicht."
+msgstr "If the game is running, quit it completely and start it again: /reload is not enough for a new addon folder."
+
+#: wfa_peril.py
+msgid "Die eingerichtete Version von Forever Peril ist neuer als die in diesem Programm. Sie bleibt."
+msgstr "The installed version of Forever Peril is newer than the one in this program. It stays."
+
+#: wfa_peril.py
+msgid "Fähigkeiten unbekannt"
+msgstr "abilities unknown"
+
+#: wfa_peril.py
+msgid "Im AddOns-Ordner liegt ein fremder Ordner „ForeverPeril“."
+msgstr "The AddOns folder contains a foreign folder “ForeverPeril”."
+
+#: wfa_peril.py
+msgid "Forever Peril {version} ist eingerichtet, neuer als in diesem Programm."
+msgstr "Forever Peril {version} is installed, newer than in this program."
+
+#: wfa_peril.py
+msgid "  Gefahr   Stufe   Tode  Gegner"
+msgstr "  Risk     Level  Deaths Enemy"
+
+#: wfa_peril_ui.py
+msgid "Aufgezeichnete Tode"
+msgstr "Recorded deaths"
+
+#: wfa_peril_ui.py
+msgid "Gefahrenstufe"
+msgstr "Danger level"
+
+#: wfa_peril_ui.py
+msgid "Sortierung"
+msgstr "Sort by"
+
+#: wfa_peril_ui.py
+msgid "Tode auf der Stufe"
+msgstr "Deaths at this level"
+
+#: wfa_peril_ui.py
+msgid "Gefährliche normale Gegner"
+msgstr "Dangerous normal enemies"
+
+#: wfa_peril_ui.py
+msgid "{n}, davon gefährlich: {m}"
+msgstr "{n}, dangerous: {m}"
+
+#: wfa_peril_ui.py
+msgid "Ordner ersetzen …"
+msgstr "Replace folder …"
+
+#: wfa_peril_ui.py
+msgid "Der Ordner „ForeverPeril“ stammt nicht von diesem Programm. Er kommt in den Papierkorb des Managers und lässt sich von dort zurückholen."
+msgstr "The folder “ForeverPeril” does not come from this program. It goes to the manager's trash and can be restored from there."
+
+#: wfa_peril_ui.py
+msgid "Fremden Ordner ersetzen?"
+msgstr "Replace the foreign folder?"
+
+#: wfa_peril_ui.py
+msgid "Ersetzen"
+msgstr "Replace"
+
+#: wfa_peril_ui.py
+msgid "Forever Peril ist eingerichtet."
+msgstr "Forever Peril is installed."
+
+#: wfa_peril_ui.py
+msgid "Fremden Ordner entfernen?"
+msgstr "Remove the foreign folder?"
+
+#: wfa_peril.py
+msgid "insgesamt rund {n} aufgezeichnete Tode"
+msgstr "about {n} recorded deaths in total"
+
+#: wfa_peril.py
+msgid "Tode: rund so viele aufgezeichnete Tode von Charakteren dieser Stufe an dem Gegner (Classic-Hardcore-Aufzeichnungen, Deathlog). Häufig getroffene Gegner stehen deshalb weiter oben, auch wenn der einzelne Kampf leichter ist."
+msgstr "Deaths: about this many recorded deaths of characters of this level to the enemy (Classic Hardcore records, Deathlog). Enemies that players meet often therefore rank higher, even if the single fight is easier."
+
+#: wfa_peril.py
+msgid "Deine geänderten Dateien liegen im Papierkorb des Managers. Zurückholen: erst hier „Addon entfernen“, dann ☰ → Werkzeuge → Aufräumen … → Papierkorb …"
+msgstr "Your changed files are in the manager's trash. To get them back: first “Remove addon” here, then ☰ → Tools → Clean up … → Trash …"
+
+#: wfa_peril.py
+msgid "Forever Peril wurde entfernt."
+msgstr "Forever Peril was removed."
+
+#: wfa_peril.py
+msgid "Stufe in den Daten unsicher"
+msgstr "level in the data is doubtful"

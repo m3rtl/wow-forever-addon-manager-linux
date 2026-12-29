@@ -1,0 +1,19 @@
+## Interface: 16001
+## Title: Forever Peril
+## Title-deDE: Forever Peril - Todesgefahr
+## Notes: Estimates how dangerous a fight is for your character before you pull. Free, no network, no tracking.
+## Notes-deDE: Schaetzt vor dem Kampf, wie gefaehrlich er fuer deinen Charakter ist. Kostenlos, ohne Netz und ohne Tracking.
+## Author: WoW Forever Addon-Manager
+## Version: 1.0.0
+## X-WFA-ID: ForeverPeril
+## X-License: GPL-3.0-or-later
+## IconTexture: Interface\Icons\Ability_Rogue_FeignDeath
+## SavedVariables: ForeverPerilDB
+## SavedVariablesPerCharacter: ForeverPerilCharDB
+
+Locale.lua
+Data.lua
+Quests.lua
+Model.lua
+Core.lua
+UI.lua

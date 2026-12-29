@@ -618,6 +618,7 @@ class App:
                                             (_("Fehleranalyse …"), self.on_expert_errors),
                                             (_("Patch-Übersicht …"), self.on_patchday),
                                             (_("Spiel & Leistung …"), self.on_companion),
+                                            (_("Todesgefahr …"), self.on_peril),
                                             (_("Protokoll …"), self.show_log)]),
                    Gtk.SeparatorMenuItem(),
                    entry(_("Einstellungen …"), self.on_settings, (Gdk.KEY_comma, ctrl)),
@@ -2624,6 +2625,10 @@ class App:
         import wfa_companion_ui
         wfa_companion_ui.open_companion(self, tab)
 
+    def on_peril(self, *_a):
+        import wfa_peril_ui
+        wfa_peril_ui.open_peril(self)
+
     def open_errors_for(self, key):
         """Fehleranalyse mit vorgewaehltem Addon (Hinweiszeile, Tray)."""
         import wfa_expert
@@ -2726,6 +2731,8 @@ class App:
 
         def companion():
             wfa_companion.update_if_needed(m)
+            import wfa_peril
+            wfa_peril.update_if_needed(m)
             wtf = m.wtf_dir()
             db = wfa_companion.read_db(wtf) if wtf else None
             ex["requests"] = len(wfa_companion.pending_requests(m, db))
