@@ -711,8 +711,7 @@ class TestInventory(LuaTestCase):
         g.advance(10)
         b = self.char(g)["bags"]
         self.assertEqual((b["slots"], b["used"]), (16, 3))
-        self.assertEqual(b["items"][1], {"id": 2589, "name": "Leinenstoff", "count": 27, "quality": 1, "icon": 132889,
-                                         "link": "item:2589::::::::60:::::"})
+        self.assertEqual(b["items"][1], {"id": 2589, "name": "Leinenstoff", "count": 27, "quality": 1, "icon": 132889})
         self.assertNotIn("bank", self.char(g))
         g.run("mock.bags[0].items[1] = nil; mock.fire('BAG_UPDATE_DELAYED')")
         g.advance(6)
@@ -784,20 +783,21 @@ class TestGearData(LuaTestCase):
         g.advance(10)
         items = self.char(g)["bags"]["items"]
         self.assertEqual([(i["id"], i["count"], i["bound"]) for i in items], [(5, 1, True), (5, 1, False)])
-        self.assertEqual(items[0]["link"], "item:5::::::::60:::::")
+        self.assertNotIn("link", items[0])
 
     def test_stats_and_talents(self):
         g = self.game(pre="""function UnitStat(_, i) return 10 + i, 20 + i end
             function UnitArmor() return 100, 120 end
             function GetHitModifier() return 3 end
             function GetCombatRatingBonus(cr) return cr == 6 and 2 or 0 end
-            function GetNumTalentTabs() return 3 end
-            function GetNumTalents() return 2 end
-            function GetTalentInfo(tab, i) return 'T', 1, 1, 1, tab == 3 and i or 0, 5 end""")
+            mock.talents = { 0, 0, 3 }""")
         g.advance(10)
         c = self.char(g)
         self.assertEqual(c["base"], {"str": 21, "agi": 22, "sta": 23, "int": 24, "spi": 25, "armor": 120, "hit": 5, "sphit": 0})
         self.assertEqual(c["talents"], [0, 0, 3])
+        g.run("mock.talents = {0, 0, 0}; mock.fire('TRAIT_CONFIG_UPDATED')")     # zurueckgesetzt
+        g.advance(10)
+        self.assertNotIn("talents", self.char(g))
 
     def test_secret_and_missing_values(self):
         g = self.game(pre="""function UnitStat() error('x') end
@@ -810,26 +810,48 @@ class TestGearData(LuaTestCase):
         self.assertNotIn("talents", c)
         self.assertNotIn("bound", c["bags"]["items"][0])
 
+    def test_account_id_marks_characters_and_bank(self):
+        g = self.game(pre="mock.bankTabs[2] = {15}; mock.bags[15] = {size = 4, items = {[1] = {id = 5, name = 'Ring', count = 1}}}")
+        g.advance(10)
+        g.run("mock.openBank()")
+        g.advance(3)
+        account = g.db["accountId"]
+        bank = g.db["accountBank"]
+        self.assertEqual(self.char(g)["account"], account)
+        self.assertEqual((bank["account"], bank["realm"], bank["faction"]), (account, "Testrealm", "Alliance"))
+
     def test_recipes_only_learned_and_wearable(self):
         g = self.game(pre="""
-            local links = {[1] = '|Hitem:100::|h[Robe]|h', [2] = '|Hitem:101::|h[Trank]|h', [3] = '|Hitem:102::|h[Hut]|h'}
+            local links = {[1] = '|Hitem:100::|h[Robe]|h', [2] = '|Hitem:101::|h[Trank]|h', [3] = '|Hitem:102::|h[Hut]|h',
+                           [4] = '|Hitem:103::|h[Gurt]|h'}
+            mock.recipes, mock.rank = {1, 2, 3}, 100
             C_TradeSkillUI = {
-                GetBaseProfessionInfo = function() return {professionID = 197, professionName = 'Schneiderei'} end,
-                GetAllRecipeIDs = function() return {1, 2, 3} end,
+                GetBaseProfessionInfo = function()
+                    return {professionID = 197, professionName = 'Schneiderei', skillLevel = mock.rank} end,
+                GetFilteredRecipeIDs = function() return mock.recipes end,
                 GetRecipeInfo = function(id) return {learned = id ~= 3} end,
-                GetRecipeItemLink = function(id) return links[id] end,
+                GetRecipeOutputItemData = function(id) return {hyperlink = links[id]} end,
             }
             C_Item = C_Item or {}
             C_Item.GetItemInfoInstant = function(id) return id, 'x', 'y', id == 101 and '' or 'INVTYPE_ROBE' end""")
+
+        def ids():
+            return sorted(i["id"] for i in self.char(g)["recipes"]["197"]["items"])
         g.advance(10)
         self.assertNotIn("recipes", self.char(g))
         g.run("mock.fire('TRADE_SKILL_SHOW')")
         g.advance(3)
-        self.assertEqual(self.char(g)["recipes"]["197"]["items"], [{"id": 100, "name": "Robe"}])
-        g.run("C_TradeSkillUI.IsTradeSkillLinked = function() return true end; C_TradeSkillUI.GetAllRecipeIDs = function() return {} end; "
+        self.assertEqual(ids(), [100])
+        g.run("mock.recipes = {4}; mock.fire('TRADE_SKILL_LIST_UPDATE')")     # Filter im Fenster: nichts vergessen
+        g.advance(5)
+        self.assertEqual(ids(), [100, 103])
+        g.run("mock.rank = 1; mock.fire('TRADE_SKILL_LIST_UPDATE')")          # neu gelernter Beruf
+        g.advance(5)
+        self.assertEqual(ids(), [103])
+        g.run("C_TradeSkillUI.IsTradeSkillLinked = function() return true end; mock.recipes = {1}; "
               "mock.fire('TRADE_SKILL_LIST_UPDATE')")
         g.advance(5)
-        self.assertEqual(len(self.char(g)["recipes"]["197"]["items"]), 1)     # fremdes Fenster aendert nichts
+        self.assertEqual(ids(), [103])                                        # fremdes Fenster aendert nichts
 
 
 class TestArsenal(LuaTestCase):
@@ -853,8 +875,7 @@ class TestArsenal(LuaTestCase):
         self.assertEqual((profs[0]["skillLine"], profs[0]["rank"], profs[0]["max"], profs[0]["icon"]), (182, 150, 225, 136065))
         gear = c["gear"]
         self.assertEqual([x["slot"] for x in gear], [1, 5, 16])
-        self.assertEqual(gear[1], {"slot": 5, "id": 1002, "name": "Brustplatte der Probe", "ilvl": 42, "quality": 4,
-                                   "link": "item:1002::::::::60:::::"})
+        self.assertEqual(gear[1], {"slot": 5, "id": 1002, "name": "Brustplatte der Probe", "ilvl": 42, "quality": 4})
         # Altes Verhalten bleibt: Sitzungsfelder sind weiter da.
         self.assertEqual(c["spec"], "Frost")
         self.assertEqual(c["role"], "DAMAGER")

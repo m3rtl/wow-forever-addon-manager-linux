@@ -81,7 +81,6 @@ class GearItem:
     ench: int = 0               # Verzauberungsnummer
     bonus: str = ""             # Bonusnummern „1:2“ (Zufallswerte wie „des Tigers“)
     icon: int = 0               # Bildnummer aus dem Spiel
-    link: str = ""              # Gegenstandslink ohne Farbe und Name („item:…“)
     bound: bool | None = None   # None = nicht erfasst
 
     @property
@@ -100,7 +99,6 @@ class BagItem:
     bonus: str = ""
     icon: int = 0
     ilvl: int = 0
-    link: str = ""
     bound: bool | None = None
 
 
@@ -120,6 +118,9 @@ class Storage:
     used: int = 0
     items: list = field(default_factory=list)
     money: int = 0              # nur Kontobank
+    account: str = ""           # Kennung des Spielkontos (nur Kontobank), samt Realm und Fraktion beim Lesen
+    realm: str = ""
+    faction: str = ""
 
 
 @dataclass
@@ -188,6 +189,7 @@ class Character:
     recipes: list = field(default_factory=list)   # erfasst beim Oeffnen des Berufefensters
     talents: list = field(default_factory=list)   # Punkte je Talentbaum
     base: dict = field(default_factory=dict)      # Charakterwerte laut Spiel (str, agi, …, hit, exp)
+    account: str = ""           # Kennung des Spielkontos aus dem Begleit-Addon
 
     @property
     def class_label(self):
@@ -261,18 +263,13 @@ def _gear(c) -> list:
         q = _i(g.get("quality"))
         out.append(GearItem(slot, _s(g.get("name")), _i(g.get("id")), _i(g.get("ilvl")), q if 0 <= q <= 7 else 1,
                             _count(g.get("ench")), _bonus(g.get("bonus")), _count(g.get("icon")),
-                            _link(g.get("link")), _bound(g.get("bound"))))
+                            _bound(g.get("bound"))))
     return sorted(out, key=lambda g: g.slot)
 
 
 def _bonus(v) -> str:
     s = _s(v)
     return s if re.fullmatch(r"\d{1,9}(:\d{1,9}){0,15}", s) else ""
-
-
-def _link(v) -> str:
-    s = v if isinstance(v, str) else ""
-    return s if len(s) <= 200 and re.fullmatch(r"item:[-\d:]+", s) else ""
 
 
 def _bound(v):
@@ -310,9 +307,10 @@ def _storage(raw) -> Storage | None:
         if iid:
             items.append(BagItem(iid, _s(d.get("name"), 80), max(1, _i(d.get("count"))), q if 0 <= q <= 7 else 1,
                                  _count(d.get("ench")), _bonus(d.get("bonus")), _count(d.get("icon")), 0,
-                                 _link(d.get("link")), _bound(d.get("bound"))))
+                                 _bound(d.get("bound"))))
     items.sort(key=lambda x: (-x.quality, x.name.lower(), x.item_id))
-    return Storage(C._num(raw.get("at")), _count(raw.get("slots")), _count(raw.get("used")), items, _count(raw.get("money")))
+    return Storage(C._num(raw.get("at")), _count(raw.get("slots")), _count(raw.get("used")), items, _count(raw.get("money")),
+                   _s(raw.get("account"), 40), _s(raw.get("realm")), _s(raw.get("faction")))
 
 
 def account_banks(src) -> list:
@@ -390,7 +388,8 @@ def characters(src) -> list:
             professions=_professions(c), gear=_gear(c), played_total=_count(c.get("playedTotal")),
             played_level=_count(c.get("playedLevel")), stats=_stats(c.get("stats")), sessions=_sessions(c.get("sessions")),
             portrait_shot=max(0.0, C._num(c.get("portraitShot"))), bags=_storage(c.get("bags")), bank=_storage(c.get("bank")), recipes=_recipes(c.get("recipes")),
-            talents=[_count(x) for x in C._listify(c.get("talents"))[:3]], base=_base_stats(c.get("base"))))
+            talents=[_count(x) for x in C._listify(c.get("talents"))[:3]], base=_base_stats(c.get("base")),
+            account=_s(c.get("account"), 40)))
     out.sort(key=lambda c: -c.last)
     import wfa_insights
     for c in out:

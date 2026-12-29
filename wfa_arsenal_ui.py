@@ -1540,11 +1540,18 @@ class ArsenalView(Gtk.Box):
 
     def on_gear(self):
         wfa_gear_ui.open_gear(self.app, self.chars, self.banks, self.cur.key if self.cur else None)
-        if self.alive and self.chars:          # Werte, Spielweise oder Vorrang können sich geändert haben
-            self.gear = self.gear_plans(self.chars, self.banks)
-            self.advice = {c.key: N.advise(c, self.chars, gear=self.gear.plan(c.key)) for c in self.chars}
+        if not (self.alive and self.chars):
+            return
+        chars, banks = self.chars, self.banks      # Werte, Spielweise oder Vorrang können sich geändert haben
+
+        def done(res, err):
+            if not self.alive or err:
+                return
+            self.gear = res
+            self.advice = {c.key: N.advise(c, self.chars, gear=res.plan(c.key)) for c in self.chars}
             if self.cur is not None and not self.account:
                 self.fill_tips()
+        self.work(lambda: self.gear_plans(chars, banks), done, _("Rechne …"))
 
     def reload_if_changed(self):
         """Lädt neu, wenn seit dem letzten Laden neue Spieldaten da sind (oder noch nie geladen wurde)."""

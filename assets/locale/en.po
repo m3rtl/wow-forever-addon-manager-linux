@@ -7761,3 +7761,33 @@ msgid "1 Teil wechseln: +{points} Punkte"
 msgid_plural "{n} Teile wechseln: +{points} Punkte"
 msgstr[0] "Change 1 item: +{points} points"
 msgstr[1] "Change {n} items: +{points} points"
+
+msgid "Waffenschaden je Sek. {a} → {b}"
+msgstr "Weapon damage per sec. {a} → {b}"
+
+msgid "Die Gewichte gelten für Stufe 60. Darunter wird nur empfohlen, was klar besser ist."
+msgstr "The weights apply to level 60. Below that only clearly better items are suggested."
+
+msgid "Die Spielweise ist unbekannt. Wähle sie im Fenster „Beste Ausrüstung“ aus, dann rechnet der Manager."
+msgstr "Your playstyle is unknown. Pick it in the \"Best gear\" window and the manager will do the math."
+
+msgid "Die Rechnung ist fehlgeschlagen; für diesen Charakter gibt es keine Empfehlung."
+msgstr "The calculation failed; there is no suggestion for this character."
+
+msgid "Die Kontobank wird erst angeboten, wenn feststeht, dass dieser Charakter sie erreicht: mit dem neuen Begleit-Addon einloggen und die Bank öffnen."
+msgstr "Account bank items are only offered once it is certain this character can reach them: log in with the new companion addon and open the bank."
+
+msgid "Setbonus geht verloren: {text}"
+msgstr "Set bonus is lost: {text}"
+
+msgid "Verzauberung geht verloren: {name}"
+msgstr "Enchant is lost: {name}"
+
+msgid "Bitte zuerst die Spielweise wählen."
+msgstr "Please pick the playstyle first."
+
+msgid "Richtwert: Die Gewichte gelten für Stufe 60."
+msgstr "Rough guide: the weights apply to level 60."
+
+msgid "Richtwert."
+msgstr "Rough guide."

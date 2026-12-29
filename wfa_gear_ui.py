@@ -106,7 +106,7 @@ class GearDialog(_Base):
         self.style.remove_all()
         for p in E.profiles_for(c.class_file):
             self.style.append(p.id, _(p.label))
-        if plan:
+        if plan and not plan.guess:
             self.style.set_active_id(plan.profile.id)
         self.first.set_active(settings["first"] == c.key)
         self.filling = False
@@ -117,8 +117,8 @@ class GearDialog(_Base):
             self.extra.set_text("")
             return
         for ch in plan.changes:
-            reason = E.stats_text(ch.diff, plan.profile, 4)
-            full = E.stats_text(ch.diff, plan.profile, 20)
+            reason = E.reason_text(ch, plan.profile, 4)
+            full = E.reason_text(ch, plan.profile, 20)
             if ch.set_name:
                 reason = _("Set „{name}“").format(name=ch.set_name) + (", " + reason if reason else "")
             self.store.append([_(A.SLOT_NAMES[ch.slot]), ch.name or _("(ablegen)"), ch.old or "–",
@@ -130,6 +130,10 @@ class GearDialog(_Base):
                 n=len(plan.changes), points=f"{plan.gain:.0f}")
             total = E.stats_text(plan.diff, plan.profile, 6)
             self.total.set_text(text + (f"  ({total})" if total else ""))
+        elif plan.guess:
+            self.total.set_text(_("Bitte zuerst die Spielweise wählen."))
+        elif "error" in plan.notes:
+            self.total.set_text(_(E.NOTES["error"]))
         elif self.res.missing and A.icons_choice(self.mgr) is not True:
             self.total.set_text(_("Ohne die Gegenstandswerte lässt sich nichts vergleichen."))
         else:
@@ -140,6 +144,7 @@ class GearDialog(_Base):
                 lines.append(_("{stat}: {a} → {b} (errechnet)").format(stat=_(E.STAT_NAMES[k]), a=f"{plan.before[k]:g}",
                                                                       b=f"{plan.after[k]:g}"))
         lines += [_("Setbonus: {text}").format(text=t) for t in plan.sets]
+        lines += E.loss_lines(plan)
         for name, effect, what in plan.effects:
             tmpl = _("Geht verloren ({name}): {effect}") if what == "old" else _("Nicht mitgerechnet ({name}): {effect}")
             lines.append(tmpl.format(name=name, effect=effect))

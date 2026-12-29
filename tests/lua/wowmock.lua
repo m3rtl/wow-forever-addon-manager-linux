@@ -322,6 +322,22 @@ C_SpecializationInfo = {
     end,
 }
 
+-- Talente wie im Forever-Client: ein Trait-Baum mit drei Gruppen. mock.talents = Punkte je Gruppe (nil = nicht geladen)
+mock.talents = nil
+C_SpecializationInfo.GetActiveSpecGroup = function() return 1 end
+C_SpecializationInfo.GetCombatConfigIDForSpecGroup = function() return mock.talents and 7 or nil end
+C_Traits = {
+    GetConfigInfo = function() return { treeIDs = { 90 } } end,
+    GetGroupDisplayInfoByTreeID = function()
+        return { { groupID = 33, orderIndex = 3 }, { groupID = 31, orderIndex = 1 }, { groupID = 32, orderIndex = 2 } }
+    end,
+    GetGroupCurrencyInfo = function()
+        local out = {}
+        for i = 1, 3 do out[i] = { traitNodeGroupID = 30 + i, currencyInfos = { { spent = mock.talents[i] } } } end
+        return out
+    end,
+}
+
 Enum = {
     AddOnProfilerMetric = {
         SessionAverageTime = 0, RecentAverageTime = 1, EncounterAverageTime = 2, LastTime = 3, PeakTime = 4,

@@ -37,10 +37,9 @@ local function readContainers(ids)
             local id = type(info) == "table" and number(info.itemID)
             if id then
                 used = used + 1
-                local ench, bonus, link
+                local ench, bonus
                 if type(info.hyperlink) == "string" and not ns.isSecret(info.hyperlink) then
                     ench, bonus = A.LinkExtras(info.hyperlink)
-                    link = A.ItemString(info.hyperlink)
                 end
                 local bound
                 if not ns.isSecret(info.isBound) and type(info.isBound) == "boolean" then bound = info.isBound end
@@ -53,7 +52,7 @@ local function readContainers(ids)
                 elseif #items < MAX_ITEMS then
                     it = { id = id, name = text(info.itemName, 80) or "", count = count,
                         quality = number(info.quality), icon = number(info.iconFileID), ench = ench, bonus = bonus,
-                        link = link, bound = bound }
+                        bound = bound }
                     seen[key] = it
                     tinsert(items, it)
                 end
@@ -89,13 +88,26 @@ local function bankIds(kind)
     return out, t
 end
 
+-- Zufaellige Kennung je Spielkonto (diese Datei gibt es einmal je Konto): nur so ist erkennbar, welche Charaktere
+-- dieselbe Kontobank haben.
+local function accountId()
+    local db = ns.db
+    if not db then return nil end
+    if type(db.accountId) ~= "string" then
+        db.accountId = string.format("%x-%x", ns.now(), math.random(1, 1000000000))
+    end
+    return db.accountId
+end
+
 function I.ReadBags(c)
+    c.account = accountId()
     local got = readContainers(bagIds())
     if got then c.bags = got end
 end
 
 function I.ReadBank(c)
     if not bankOpen then return end   -- zu: der Client meldet leere Faecher, der alte Stand ist besser
+    c.account = accountId()
     local ids = bankIds("Character")
     if ids then
         local got = readContainers(ids)
@@ -110,6 +122,7 @@ function I.ReadBank(c)
         local old = type(db.accountBank) == "table" and db.accountBank or {}
         got = got or { at = ns.now(), slots = 0, used = 0, items = {} }
         got.money = money or old.money
+        got.account, got.realm, got.faction = c.account, c.realm, c.faction
         db.accountBank = got
     end
 end
@@ -126,46 +139,49 @@ local function craftedItem(link)
     return { id = id, name = text(link:match("%[(.-)%]"), 80) or "" }
 end
 
+-- Wie das Berufefenster des Forever-Clients: GetFilteredRecipeIDs, je Rezept GetRecipeInfo und das Ergebnis aus
+-- GetRecipeOutputItemData. Die Liste folgt den Filtern des Fensters, zeigt also womoeglich nicht alles.
 local function learnedRecipes()
     local T = C_TradeSkillUI
+    if not (T and T.GetFilteredRecipeIDs and T.GetRecipeInfo and T.GetRecipeOutputItemData and T.GetBaseProfessionInfo) then
+        return nil
+    end
+    -- Fremde Berufefenster (Gildenkollege, verlinkt, NPC) sagen nichts ueber diesen Charakter.
+    if call(T.IsTradeSkillLinked) or call(T.IsTradeSkillGuild) or call(T.IsTradeSkillGuildMember)
+        or call(T.IsNPCCrafting) then return nil end
+    local info = call(T.GetBaseProfessionInfo)
+    if type(info) ~= "table" then return nil end
+    local line, name = number(info.professionID), text(info.professionName, 60)
+    local ids = call(T.GetFilteredRecipeIDs)
+    if not (line and line > 0 and name and type(ids) == "table") then return nil end
     local out = {}
-    if T and T.GetAllRecipeIDs and T.GetRecipeInfo and T.GetRecipeItemLink then
-        -- Fremde Berufefenster (Gildenkollege, verlinkt, NPC) sagen nichts ueber diesen Charakter.
-        if call(T.IsTradeSkillLinked) or call(T.IsTradeSkillGuild) or call(T.IsNPCCrafting) then return nil end
-        local info = call(T.GetBaseProfessionInfo)
-        if type(info) ~= "table" then return nil end
-        local line, name = number(info.professionID), text(info.professionName, 60)
-        local ids = call(T.GetAllRecipeIDs)
-        if not (line and line > 0 and name and type(ids) == "table") then return nil end
-        for i = 1, #ids do
-            if #out >= MAX_RECIPES then break end
-            local r = call(T.GetRecipeInfo, ids[i])
-            if type(r) == "table" and r.learned == true then
-                local item = craftedItem(call(T.GetRecipeItemLink, ids[i]))
-                if item then tinsert(out, item) end
-            end
-        end
-        return out, tostring(line), name, #ids
-    end
-    if not (GetNumTradeSkills and GetTradeSkillItemLink and GetTradeSkillLine) then return nil end
-    if IsTradeSkillLinked and call(IsTradeSkillLinked) then return nil end
-    local name = text((call(GetTradeSkillLine)), 60)
-    local n = number(call(GetNumTradeSkills)) or 0
-    if not name or name == "UNKNOWN" then return nil end
-    for i = 1, math.min(n, 2000) do
+    for i = 1, #ids do
         if #out >= MAX_RECIPES then break end
-        local item = craftedItem(call(GetTradeSkillItemLink, i))
-        if item then tinsert(out, item) end
+        local r = call(T.GetRecipeInfo, ids[i])
+        if type(r) == "table" and r.learned == true then
+            local made = call(T.GetRecipeOutputItemData, ids[i])
+            local item = type(made) == "table" and craftedItem(made.hyperlink)
+            if item then tinsert(out, item) end
+        end
     end
-    return out, name, name, n
+    return out, tostring(line), name, number(info.skillLevel) or 0, #ids
 end
 
 function I.ReadRecipes(c)
     if not craftOpen then return end
-    local items, key, name, total = learnedRecipes()
+    local items, key, name, rank, total = learnedRecipes()
     if not items or total == 0 then return end   -- Liste laedt noch: alten Stand behalten
     if type(c.recipes) ~= "table" then c.recipes = {} end
-    c.recipes[key] = { name = name, at = ns.now(), items = items }
+    -- Gefilterte Rezepte verlernt man nicht: Gemerktes bleibt, ausser der Beruf wurde neu gelernt (Wert gesunken).
+    local old = c.recipes[key]
+    if type(old) == "table" and type(old.items) == "table" and rank >= (number(old.rank) or 0) then
+        local seen = {}
+        for _, it in ipairs(items) do seen[it.id] = true end
+        for _, it in ipairs(old.items) do
+            if #items < MAX_RECIPES and type(it) == "table" and it.id and not seen[it.id] then tinsert(items, it) end
+        end
+    end
+    c.recipes[key] = { name = name, at = ns.now(), rank = rank, items = items }
 end
 
 A.Readers.recipes = I.ReadRecipes

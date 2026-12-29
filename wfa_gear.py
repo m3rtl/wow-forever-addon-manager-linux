@@ -187,6 +187,7 @@ class ItemInfo:
     bind: str = ""                      # bop | boe | boa | quest | ""
     unique: bool = False
     family: str = ""                    # „Einzigartig anlegbar: …“
+    family_limit: int = 1               # so viele Teile der Familie duerfen gleichzeitig angelegt sein
     classes: tuple = ()
     level: int = 0
     skill: tuple = ()                   # (Beruf-Name, Rang)
@@ -232,9 +233,9 @@ def parse_item(tip) -> ItemInfo | None:
             it.bind = "quest"
             continue
         if low.startswith(("einzigartig", "unique")):
-            m = re.match(r"(?:einzigartig anlegbar|unique-equipped): (.+?) \(\d+\)", low)
+            m = re.match(r"(?:einzigartig anlegbar|unique-equipped): (.+?) \((\d+)\)", low)
             if m:
-                it.family = m.group(1)
+                it.family, it.family_limit = m.group(1), max(1, int(m.group(2)))
             elif not re.search(r"\((?:[2-9]|\d\d)\)", low):
                 it.unique = True
             continue
@@ -409,6 +410,17 @@ def profiles_for(class_file) -> list:
     return [p for p in PROFILES.values() if p.cls == class_file]
 
 
+def profile_known(char, chosen=None) -> bool:
+    """Steht die Spielweise fest? Sonst waere jede Empfehlung auf einer geratenen Vorgabe gebaut."""
+    cls = char.class_file
+    if (chosen in PROFILES and PROFILES[chosen].cls == cls) or len(profiles_for(cls)) < 2:
+        return True
+    pts = list(getattr(char, "talents", ()) or ())[:3]
+    if len(pts) == 3 and max(pts) > 0:
+        return True
+    return (char.role == "TANK" and cls in _TANK) or (char.role == "HEALER" and cls in _HEAL)
+
+
 def default_profile(char, chosen=None) -> Profile | None:
     """Eigene Wahl, sonst Talente (der Baum mit den meisten Punkten), sonst die Rolle, sonst die uebliche der Klasse."""
     cls = char.class_file
@@ -494,7 +506,11 @@ def dual_wields(char) -> bool:
 
 WORN, BAGS, BANK, ACCOUNT, OTHER, CRAFT = "worn", "bags", "bank", "account", "send", "craft"
 _ORDER = {WORN: 0, BAGS: 1, BANK: 2, ACCOUNT: 3, OTHER: 4, CRAFT: 5}
-MIN_GAIN = 0.5                  # weniger bringt keinen Wechsel (und schon gar keine Post)
+MIN_GAIN = 1.0                  # weniger bringt keinen Wechsel (und schon gar keine Post)
+CLEAR = 2.0                     # unter Stufe 60: Gewinn muss den Verlust so oft uebertreffen. Selbst wenn jedes
+                                # Gewicht dort um den Faktor 1,4 daneben liegt, bleibt es dann ein Gewinn.
+BONUS_SHARE, BONUS_MIN = 0.05, 10.0  # Setbonus ohne bewertbaren Effekt: erst ab 5 % der bisherigen Punkte aufgeben
+DPS_DROP = 0.9                  # weniger Waffenschaden als dieser Anteil wird ausdruecklich genannt
 _TIE = {BAGS: 0.0, BANK: 0.001, ACCOUNT: 0.002, OTHER: 0.003, CRAFT: 0.004}
 
 
@@ -508,6 +524,9 @@ class Copy:
     bound: bool | None = None   # None = die Spieldaten sagen es nicht
     count: int = 1
     profession: str = ""        # nur CRAFT
+    account: str = ""           # nur ACCOUNT: Spielkonto sowie Realm und Fraktion, wo die Kontobank gelesen wurde
+    realm: str = ""
+    faction: str = ""
 
 
 def pool(chars, banks=()) -> list:
@@ -521,7 +540,8 @@ def pool(chars, banks=()) -> list:
             out.append(Copy((r.item_id, 0, ""), r.name, CRAFT, c.key, False, 99, r.profession))
     for box in banks:
         for it in box.items:
-            out.append(Copy((it.item_id, it.ench, it.bonus), it.name, ACCOUNT, "", False, it.count))
+            out.append(Copy((it.item_id, it.ench, it.bonus), it.name, ACCOUNT, "", False, it.count, account=box.account,
+                            realm=box.realm, faction=box.faction))
     return out
 
 
@@ -552,10 +572,15 @@ def load_tips(cache, keys, lang, enabled, progress=None) -> dict:
     return out
 
 
-def binding(copy, info, char, owner, account_bank=True) -> tuple:
+def _same_home(a, b) -> bool:
+    """Gleicher Realm und gleiche Fraktion. Unbekanntes zaehlt nicht; verbundene Realms sind nicht erkennbar."""
+    return bool(a.realm and a.faction) and (a.realm, a.faction) == (b.realm, b.faction)
+
+
+def binding(copy, info, char, owner) -> tuple:
     """(kann `char` das Exemplar bekommen?, „womoeglich schon gebunden“). `owner`: Charakter, bei dem es liegt."""
-    if copy.place == ACCOUNT:
-        return True, False
+    if copy.place == ACCOUNT:       # nur dasselbe Spielkonto; ob sie ueber Realms und Fraktionen reicht, ist offen
+        return bool(copy.account) and copy.account == getattr(char, "account", "") and _same_home(copy, char), False
     if copy.owner == char.key:
         return True, False
     if info.bind == "quest":
@@ -571,8 +596,7 @@ def binding(copy, info, char, owner, account_bank=True) -> tuple:
             if info.bind == "bop":
                 return False, False
             maybe = info.bind == "boe"
-    reachable = owner is not None and ((owner.realm, owner.faction) == (char.realm, char.faction) or account_bank)
-    return reachable, maybe
+    return owner is not None and _same_home(owner, char), maybe
 
 
 # ---------------------------------------------------------------- Bewertung und Suche
@@ -670,13 +694,21 @@ def _pairable(a, b) -> bool:
         return False
     if a.key[0] == b.key[0] and (a.info.unique or b.info.unique):
         return False
-    return not (a.info.family and a.info.family == b.info.family)
+    return not (a.info.family and a.info.family == b.info.family and a.info.family_limit < 2)
 
 
 def groups_for(cands, worn, char, profile, unknown_slots=()) -> list:
     """Platzgruppen mit allen erlaubten Belegungen. `cands`: freie Teile, `worn`: {Platz: Cand}. Plaetze, deren
-    angelegtes Teil unbekannt ist, bleiben aus der Rechnung."""
+    angelegtes Teil unbekannt ist, bleiben aus der Rechnung.
+
+    Die erste Belegung jeder Gruppe ist immer das Angelegte: Spielweise und Regeln schliessen hoechstens Neues aus."""
     out = []
+
+    def add(lst, slots):
+        current = [(s, worn[s]) for s in slots if s in worn]
+        mark = {(s, id(c)) for s, c in current}
+        rest = [x for x in lst if {(s, id(c)) for s, c in x} != mark]
+        out.append([_option(x, profile) for x in [current] + rest])
 
     def opts(slot, fits):
         base = [c for c in cands if fits(c.info)]
@@ -688,15 +720,11 @@ def groups_for(cands, worn, char, profile, unknown_slots=()) -> list:
         if slot in unknown_slots:
             continue
         lst = [[(slot, c)] for c in opts(slot, lambda i: i.slot == kind)]
-        if slot not in worn:
-            lst.append([])
-        out.append([_option(x, profile) for x in lst])
+        add(lst, (slot,))
     relic = char.class_file in N.RELIC_CLASSES
     if 18 not in unknown_slots:
         lst = [[(18, c)] for c in opts(18, lambda i: i.slot == ("relic" if relic else "ranged"))]
-        if 18 not in worn:
-            lst.append([])
-        out.append([_option(x, profile) for x in lst])
+        add(lst, (18,))
     for kind, slots in (("finger", (11, 12)), ("trinket", (13, 14))):
         if any(s in unknown_slots for s in slots):
             continue
@@ -716,9 +744,9 @@ def groups_for(cands, worn, char, profile, unknown_slots=()) -> list:
         # Schmuck mit Sonderwirkung bleibt angelegt: ihre Staerke kennt die Rechnung nicht.
         if fixed:
             lst = [x for x in lst if all(any(c is f for _s, c in x) for f in fixed.values())]
-        out.append([_option(_keep_places(x, worn, slots), profile) for x in lst])
+        add([_keep_places(x, worn, slots) for x in lst], slots)
     if 16 not in unknown_slots and 17 not in unknown_slots:
-        out.append([_option(x, profile) for x in _weapons(cands, worn, char, profile)])
+        add(_weapons(cands, worn, char, profile), (16, 17))
     return out
 
 
@@ -747,9 +775,9 @@ def _weapons(cands, worn, char, profile) -> list:
         mains.insert(0, have_mh)
     if have_oh:
         offs.insert(0, have_oh)
-    if profile.daggers and any(c.info.type == "dagger" for c in mains):
-        mains = [c for c in mains if c.info.type == "dagger"]
-    shield = profile.kind == "tank" and char.class_file != "DRUID" and any(c.info.type == "shield" for c in offs)
+    if profile.daggers and have_mh and have_mh.info.type == "dagger":        # Dolch nicht gegen anderes tauschen
+        mains = [c for c in mains if c is have_mh or c.info.type == "dagger"]
+    shield = profile.kind == "tank" and char.class_file != "DRUID" and bool(have_oh) and have_oh.info.type == "shield"
     out = []
     for m in mains + ([] if have_mh else [None]):
         if m is not None and m.info.slot == "2h":
@@ -762,7 +790,7 @@ def _weapons(cands, worn, char, profile) -> list:
             if shield and (o is None or o.info.type != "shield"):
                 continue
             out.append([x for x in ((16, m), (17, o)) if x[1] is not None])
-    return out or [[(s, w) for s, w in ((16, have_mh), (17, have_oh)) if w]]
+    return out
 
 
 def optimize(groups, profile, sets, base_hit=0.0, base_exp=0.0) -> tuple:
@@ -930,6 +958,8 @@ class Change:
     gain: float = 0.0           # Punkte dieses Teils gegenueber dem alten, ohne Caps und Setboni
     diff: dict = field(default_factory=dict)
     set_name: str = ""
+    warn: str = ""              # deutlich weniger Waffenschaden
+    lost_ench: bool = False     # das abgelegte Teil war verzaubert
 
 
 @dataclass
@@ -946,9 +976,44 @@ class CharPlan:
     effects: list = field(default_factory=list)   # (Teilename, Sonderwirkung, "alt"|"neu")
     unknown: int = 0            # Teile ohne Werte
     notes: list = field(default_factory=list)
+    lost: list = field(default_factory=list)      # Texte verlorener Setboni
+    guess: bool = False         # Spielweise unbekannt: nichts gerechnet
+    unsure: bool = False        # Besseres nicht auszuschliessen, aber nicht eindeutig genug
 
 
-def plan_char(char, items, infos, profile, by_key=None, account_bank=True) -> CharPlan:
+def _balance(new, old, profile, base_hit=0.0, base_exp=0.0) -> tuple:
+    """(Gewinn, Verlust) in Punkten, Wert fuer Wert: was steigt und was sinkt."""
+    win = loss = 0.0
+    for k in set(new) | set(old):
+        a, b = old.get(k, 0), new.get(k, 0)
+        if k == "hit":
+            v = hit_value(base_hit + b, profile) - hit_value(base_hit + a, profile)
+        elif k == "exp":
+            v = exp_value(base_exp + b, profile) - exp_value(base_exp + a, profile)
+        else:
+            v = profile.weights.get(k, 0) * (b - a)
+        win, loss = win + max(v, 0.0), loss - min(v, 0.0)
+    return win, loss
+
+
+def clearly_better(new, old, profile, base_hit=0.0, base_exp=0.0) -> bool:
+    """Regel unter Stufe 60: kein nennenswerter Wert sinkt, oder der Gewinn ist ein Vielfaches des Verlusts."""
+    win, loss = _balance(new, old, profile, base_hit, base_exp)
+    return win > 0 and win >= CLEAR * loss
+
+
+def _stats_of(items) -> dict:
+    out = {}
+    for slot, c in items:
+        _add(out, item_stats(c.info, slot))
+    return out
+
+
+def _keeps(option, slot, worn) -> bool:
+    return dict(option.items).get(slot) is worn.get(slot)
+
+
+def plan_char(char, items, infos, profile, by_key=None) -> CharPlan:
     """Beste Ausruestung eines Charakters aus den angelegten Teilen und `items` (Bestand mit Restmengen)."""
     by_key = by_key or {char.key: char}
     plan = CharPlan(char.key, char.display_name, profile)
@@ -975,7 +1040,7 @@ def plan_char(char, items, infos, profile, by_key=None, account_bank=True) -> Ch
             continue
         if not info.slot or not can_use(info, char):
             continue
-        ok, maybe = binding(cp, info, char, by_key.get(cp.owner), account_bank)
+        ok, maybe = binding(cp, info, char, by_key.get(cp.owner))
         if not ok:
             continue
         source = cp.place if cp.owner == char.key or cp.place in (ACCOUNT, CRAFT) else OTHER
@@ -1009,21 +1074,46 @@ def plan_char(char, items, infos, profile, by_key=None, account_bank=True) -> Ch
     worn_bonus = set_bonus_stats(worn_counts, sets)
     base_hit = max(0.0, base.get("hit", 0) - worn_total.get("hit", 0) - worn_bonus.get("hit", 0)) if "hit" in base else 0.0
     base_exp = max(0.0, base.get("exp", 0) - worn_total.get("exp", 0) - worn_bonus.get("exp", 0)) if "exp" in base else 0.0
-    _value, chosen = optimize(groups, profile, sets, base_hit, base_exp)
-    new = {s: c for o in chosen for s, c in o.items}
-    for slot, c in worn.items():
-        if slot in (16, 17, 11, 12, 13, 14) or slot in new:
-            continue
-        new[slot] = c                       # Gruppe war nicht Teil der Rechnung
-
-    total = {}
-    for slot, c in new.items():
-        _add(total, item_stats(c.info, slot))
-    counts = _set_counts(new.items())
-    bonus = set_bonus_stats(counts, sets)
     before = score(linear(worn_total, profile), worn_total.get("hit", 0), worn_total.get("exp", 0), worn_counts, sets, profile,
                    base_hit, base_exp)
-    after = score(linear(total, profile), total.get("hit", 0), total.get("exp", 0), counts, sets, profile, base_hit, base_exp)
+    if char.level < N.LEVEL_CAP:        # Gewichte gelten fuer Stufe 60: darunter nur eindeutige Wechsel
+        for i, group in enumerate(groups):
+            old = _stats_of(group[0].items)
+            keep = [group[0]]
+            for o in group[1:]:
+                new_stats = _stats_of(o.items)
+                if clearly_better(new_stats, old, profile, base_hit, base_exp):
+                    keep.append(o)
+                else:
+                    win, loss = _balance(new_stats, old, profile, base_hit, base_exp)
+                    plan.unsure = plan.unsure or win - loss >= MIN_GAIN
+            groups[i] = keep
+
+    protected = set()           # Plaetze, die so bleiben, wie sie sind
+    while True:
+        usable = [[o for o in g if all(_keeps(o, s, worn) for s in protected if s in _slots_of(g))] for g in groups]
+        _value, chosen = _within_families(usable, profile, sets, base_hit, base_exp)
+        new = {s: c for o in chosen for s, c in o.items}
+        for slot, c in worn.items():
+            if slot not in new and not any(slot in _slots_of(g) for g in groups):
+                new[slot] = c               # Platz war nicht Teil der Rechnung
+        total = _stats_of(new.items())
+        counts = _set_counts(new.items())
+        bonus = set_bonus_stats(counts, sets)
+        after = score(linear(total, profile), total.get("hit", 0), total.get("exp", 0), counts, sets, profile, base_hit, base_exp)
+        more = _unrated_bonus_slots(worn, new, worn_counts, counts, sets, after - before, before) - protected
+        if not more:
+            break
+        protected |= more
+    full_before, full_after = dict(worn_total), dict(total)
+    _add(full_before, worn_bonus)
+    _add(full_after, bonus)
+    changed = any(worn.get(s) is not new.get(s) for s in set(worn) | set(new))
+    if changed and (after - before < MIN_GAIN or (
+            char.level < N.LEVEL_CAP and not clearly_better(full_after, full_before, profile, base_hit, base_exp))):
+        plan.unsure, changed = True, False
+    if not changed:
+        return plan
     for slot in sorted(set(new) | set(worn)):
         a, b = worn.get(slot), new.get(slot)
         if a is b:
@@ -1034,19 +1124,18 @@ def plan_char(char, items, infos, profile, by_key=None, account_bank=True) -> Ch
         gain = (linear(sb, profile) + hit_value(sb.get("hit", 0), profile) + exp_value(sb.get("exp", 0), profile)
                 - linear(sa, profile) - hit_value(sa.get("hit", 0), profile) - exp_value(sa.get("exp", 0), profile))
         owner = by_key.get(b.owner) if b and b.source in (OTHER, CRAFT) else None
+        warn = ""
+        if slot in (16, 17, 18) and a and b and a.info.dps and b.info.dps < a.info.dps * DPS_DROP:
+            warn = _("Waffenschaden je Sek. {a} → {b}").format(a=_num(a.info.dps), b=_num(b.info.dps))
         plan.changes.append(Change(
             slot, b.name if b else "", b.key if b else (0, 0, ""), b.info.quality if b else 1, a.name if a else "",
             b.source if b else "", owner.display_name if owner else "", b.profession if b else "",
-            b.maybe_bound if b else False, gain, diff, b.info.set_name if b and b.info.set_name in sets else ""))
+            b.maybe_bound if b else False, gain, diff, b.info.set_name if b and b.info.set_name in sets else "",
+            warn, bool(a and a.key[1])))
         for c, what in ((a, "old"), (b, "new")):
             if c and c.info.effects:
                 plan.effects += [(c.name, e, what) for e in c.info.effects]
-    if not plan.changes:
-        return plan
-    plan.gain = max(0.0, after - before)
-    full_before, full_after = dict(worn_total), dict(total)
-    _add(full_before, worn_bonus)
-    _add(full_after, bonus)
+    plan.gain = after - before
     plan.diff = {k: full_after.get(k, 0) - full_before.get(k, 0) for k in set(full_before) | set(full_after)
                  if k in STAT_NAMES and abs(full_after.get(k, 0) - full_before.get(k, 0)) > 1e-9}
     for k, v in plan.diff.items():
@@ -1055,10 +1144,61 @@ def plan_char(char, items, infos, profile, by_key=None, account_bank=True) -> Ch
             plan.after[k] = base[k] + v
     for name, n in counts.items():
         plan.sets += [f"{name}: {text}" for need, _st, text in sets.get(name, ()) if n >= need]
+    for name, n in worn_counts.items():
+        plan.lost += [f"{name}: {text}" for need, _st, text in sets.get(name, ()) if n >= need > counts.get(name, 0)]
     for c in new.values():              # vergeben: aus dem Bestand nehmen
         if c.source != WORN and c.copy is not None and c.source != CRAFT:
             c.copy.count -= 1
     return plan
+
+
+def _slots_of(group) -> set:
+    return {s for o in group for s, _c in o.items}
+
+
+def _within_families(groups, profile, sets, base_hit, base_exp) -> tuple:
+    """optimize ueber alle Gruppen hinweg mit den Familiengrenzen: sind zu viele Teile einer Familie gewaehlt, wird
+    je eines davon (auch ein angelegtes, das dann ersetzt werden muss) ausgeschlossen und neu gesucht; die beste
+    erlaubte Loesung zaehlt."""
+    seen, best = set(), [None]
+
+    def search(banned):
+        if banned in seen:
+            return
+        seen.add(banned)
+        usable = [[o for o in g if not any(id(c) in banned for _s, c in o.items)] for g in groups]
+        if not all(usable):
+            return
+        value, chosen = optimize(usable, profile, sets, base_hit, base_exp)
+        if best[0] is not None and value <= best[0][0]:
+            return                  # Ausschliessen macht es nur schlechter
+        families = {}
+        for o in chosen:
+            for _s, c in o.items:
+                if c.info.family:
+                    families.setdefault(c.info.family, []).append(c)
+        for members in families.values():
+            if len(members) > min(c.info.family_limit for c in members):
+                for c in members:
+                    search(banned | {id(c)})
+                return
+        best[0] = (value, chosen)
+
+    search(frozenset())
+    if best[0] is None:             # schon das Angelegte verstoesst gegen eine Grenze: nichts anfassen
+        return 0.0, [g[0] for g in groups]
+    return best[0]
+
+
+def _unrated_bonus_slots(worn, new, worn_counts, counts, sets, gain, before) -> set:
+    """Plaetze, die nicht angetastet werden duerfen: ein Setbonus, dessen Effekt niemand bewerten kann, ginge fuer
+    zu wenig Punkte verloren."""
+    out = set()
+    if gain < max(BONUS_MIN, BONUS_SHARE * before):
+        for name, n in worn_counts.items():
+            if any(not stats and n >= need > counts.get(name, 0) for need, stats, _t in sets.get(name, ())):
+                out |= {s for s, c in worn.items() if c.info.set_name == name and new.get(s) is not c}
+    return out
 
 
 def _set_counts(items) -> dict:
@@ -1077,37 +1217,64 @@ def priority(chars, first=None) -> list:
 def plan_account(chars, banks, tips, chosen=None, first=None) -> list:
     """Plan fuer alle Charaktere; ein Teil wird nur einmal vergeben. `tips`: {Schluessel: Tooltip}, `chosen`:
     {Charakterschluessel: Spielweise}."""
-    infos = {k: parse_item(t) for k, t in tips.items()}
-    infos = {k: v for k, v in infos.items() if v}
+    infos = {}
+    for k, t in tips.items():
+        try:
+            info = parse_item(t)
+        except Exception:  # noqa: BLE001 - ein kaputter Tooltip macht nur dieses Teil unbekannt
+            continue
+        if info:
+            infos[k] = info
     items = pool(chars, banks)
     by_key = {c.key: c for c in chars}
     out = []
     for c in priority(chars, first):
-        profile = default_profile(c, (chosen or {}).get(c.key))
-        if profile is None:
-            continue
-        plan = plan_char(c, items, infos, profile, by_key, account_bank=bool(banks))
-        if c.level < N.LEVEL_CAP:
-            plan.notes.append("level")
-        if profile.kind == "heal":
-            plan.notes.append("heal")
-        if profile.source == BORROWED:
-            plan.notes.append("borrowed")
-        if "hit" not in (getattr(c, "base", None) or {}):
-            plan.notes.append("nostats")
-        if c.bags is None:
-            plan.notes.append("nobags")
-        elif c.bank is None:
-            plan.notes.append("nobank")
-        plan.unknown += sum(1 for g in c.gear if g.slot not in N.COSMETIC and (g.item_id, g.ench, g.bonus) not in infos)
-        out.append(plan)
+        want = (chosen or {}).get(c.key)
+        try:
+            profile = default_profile(c, want)
+            if profile is None:
+                continue
+            if not profile_known(c, want):
+                out.append(CharPlan(c.key, c.display_name, profile, guess=True, notes=["choose"]))
+                continue
+            out.append(_plan_noted(c, items, infos, profile, by_key, banks))
+        except Exception:  # noqa: BLE001 - ein Fehler bei einem Charakter darf die anderen nicht mitreissen
+            if c.class_file not in _DEFAULT:
+                continue
+            profile = PROFILES[_DEFAULT[c.class_file]]
+            out.append(CharPlan(c.key, c.display_name, profile, unsure=True, notes=["error"]))
     return out
+
+
+def _plan_noted(c, items, infos, profile, by_key, banks) -> CharPlan:
+    """Plan samt den Hinweisen, wie verlaesslich er ist."""
+    plan = plan_char(c, items, infos, profile, by_key)
+    if c.level < N.LEVEL_CAP:
+        plan.notes.append("level")
+    if profile.kind == "heal":
+        plan.notes.append("heal")
+    if profile.source == BORROWED:
+        plan.notes.append("borrowed")
+    if "hit" not in (getattr(c, "base", None) or {}):
+        plan.notes.append("nostats")
+    if c.bags is None:
+        plan.notes.append("nobags")
+    elif c.bank is None:
+        plan.notes.append("nobank")
+    if any(b.items and not (b.account and getattr(c, "account", "")) for b in banks):
+        plan.notes.append("accountbank")
+    plan.unknown += sum(1 for g in c.gear if g.slot not in N.COSMETIC and (g.item_id, g.ench, g.bonus) not in infos)
+    return plan
 
 
 # ---------------------------------------------------------------- Texte
 
 NOTES = {
-    "level": N_("Die Gewichte sind für Stufe 60 berechnet; darunter sind sie ein Richtwert."),
+    "level": N_("Die Gewichte gelten für Stufe 60. Darunter wird nur empfohlen, was klar besser ist."),
+    "choose": N_("Die Spielweise ist unbekannt. Wähle sie im Fenster „Beste Ausrüstung“ aus, dann rechnet der Manager."),
+    "error": N_("Die Rechnung ist fehlgeschlagen; für diesen Charakter gibt es keine Empfehlung."),
+    "accountbank": N_("Die Kontobank wird erst angeboten, wenn feststeht, dass dieser Charakter sie erreicht: mit dem neuen "
+                      "Begleit-Addon einloggen und die Bank öffnen."),
     "heal": N_("Für Heiler gibt es noch keine Simulation: Sieh die Werte als Richtwert."),
     "borrowed": N_("Für diese Spielweise gibt es keine eigenen Gewichte; genommen sind die einer verwandten."),
     "nostats": N_("Treffer aus Talenten ist unbekannt. Spiele den Charakter einmal mit dem neuen Begleit-Addon und melde dich ab."),
@@ -1125,6 +1292,18 @@ def stats_text(diff, profile=None, limit=4) -> str:
     w = profile.weights if profile else {}
     keys = sorted((k for k in diff if k in STAT_NAMES), key=lambda k: (-abs(diff[k] * w.get(k, 0)), -abs(diff[k]), k))
     return ", ".join(f"{'+' if diff[k] > 0 else '-'}{_num(abs(diff[k]))} {_(STAT_NAMES[k])}" for k in keys[:limit])
+
+
+def reason_text(change, profile=None, limit=4) -> str:
+    """Was der Wechsel bringt und kostet; weniger Waffenschaden zuerst."""
+    return ", ".join(x for x in (change.warn, stats_text(change.diff, profile, limit)) if x)
+
+
+def loss_lines(plan) -> list:
+    """Was beim Wechsel verloren geht: Setboni und Verzauberungen."""
+    out = [_("Setbonus geht verloren: {text}").format(text=t) for t in plan.lost]
+    out += [_("Verzauberung geht verloren: {name}").format(name=c.old) for c in plan.changes if c.lost_ench]
+    return out
 
 
 def source_text(change) -> str:
@@ -1210,12 +1389,14 @@ def compute(mgr, chars, banks, lang=None, enabled=None, progress=None) -> Result
 def plan_lines(plan) -> list:
     """Ein Plan als Klartext (Konsole und Zwischenablage)."""
     head = f"{plan.name} – {_(plan.profile.label)}"
+    if plan.guess or "error" in plan.notes:
+        return [plan.name]          # der Hinweis darunter sagt, was fehlt
     if not plan.changes:
         return [head, "  " + _("Nichts Besseres gefunden.")]
-    out = [head + ": " + _("+{n} Punkte").format(n=_num(plan.gain))]
+    out = [head + ": " + _("+{n} Punkte").format(n=f"{plan.gain:.0f}")]
     for ch in plan.changes:
         line = "  " + change_text(ch, _(A.SLOT_NAMES[ch.slot]))
-        reason = stats_text(ch.diff, plan.profile)
+        reason = reason_text(ch, plan.profile)
         if reason:
             line += f" [{reason}]"
         out.append(line)
@@ -1226,6 +1407,7 @@ def plan_lines(plan) -> list:
         if k in STAT_NAMES:
             out.append("  " + _("{stat}: {a} → {b} (errechnet)").format(stat=_(STAT_NAMES[k]), a=_num(plan.before[k]), b=_num(plan.after[k])))
     out += ["  " + _("Setbonus: {text}").format(text=t) for t in plan.sets]
+    out += ["  " + t for t in loss_lines(plan)]
     for name, effect, what in plan.effects:
         text = _("Geht verloren ({name}): {effect}") if what == "old" else _("Nicht mitgerechnet ({name}): {effect}")
         out.append("  " + text.format(name=name, effect=effect))
