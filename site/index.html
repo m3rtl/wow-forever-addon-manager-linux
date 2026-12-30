@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WoW: Forever Addon-Manager für Linux</title>
+<meta name="description" content="Addons für WoW: Forever mit einem Klick aktuell halten und alle Charaktere auf einen Blick. Funktioniert mit Steam/Proton, Lutris, Heroic, Bottles und Wine.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; font-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<link rel="icon" href="icon.svg">
+<style>
+@font-face{font-family:Cinzel;src:url(fonts/Cinzel.ttf);font-display:swap}
+:root{color-scheme:dark;--bg:#10181c;--card:#162227;--line:#2a3a40;--fg:#e8eef0;--mute:#93a4a8;--accent:#46bcd6;--deep:#187a95;--gold:#dea468}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.6 system-ui,sans-serif}
+.wrap{max-width:68rem;margin:0 auto;padding:0 1.25rem}
+h1,h2{font-family:Cinzel,serif;color:var(--gold);line-height:1.2}
+h1{font-size:clamp(2rem,5vw,3rem);margin:1rem 0 .75rem}
+h2{font-size:1.8rem;margin:4.5rem 0 1.5rem}
+h3{font-size:1.25rem;margin:0 0 .5rem}
+a{color:var(--accent)}
+img{max-width:100%;height:auto;display:block}
+code{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:0 .3em;overflow-wrap:anywhere}
+nav{display:flex;gap:1.25rem;align-items:center;flex-wrap:wrap;padding:1rem 0;border-bottom:1px solid var(--line)}
+nav a{color:var(--fg);text-decoration:none}
+nav .brand{display:flex;gap:.6rem;align-items:center;margin-right:auto;font-family:Cinzel,serif;color:var(--gold)}
+button{font:inherit;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:.15rem .7rem;cursor:pointer}
+.hero{text-align:center;padding-top:2.5rem}
+.hero p{color:var(--mute);font-size:1.15rem;max-width:40rem;margin:0 auto 1.5rem}
+.button{display:inline-block;background:var(--deep);color:#fff;font-weight:700;text-decoration:none;border-radius:8px;padding:.8rem 1.6rem}
+.hero .small{font-size:.95rem;margin-top:.75rem}
+.shot{border:1px solid var(--line);border-radius:10px}
+.hero .shot{margin:2rem auto 0}
+.feature{display:grid;grid-template-columns:2fr 3fr;gap:2.5rem;align-items:center;margin-bottom:3.5rem}
+.feature:nth-of-type(even){grid-template-columns:3fr 2fr}
+.feature:nth-of-type(even) .text{order:2}
+.feature ul{padding-left:1.1rem;color:var(--mute);margin:0}
+.feature li strong{color:var(--fg)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(26rem,100%),1fr));gap:1rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1.25rem}
+.card ol,.card ul{padding-left:1.2rem;margin:0}
+.card p{margin:0}
+details{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:.75rem 1rem;margin-bottom:.6rem}
+summary{cursor:pointer;font-weight:600}
+footer{margin-top:4.5rem;border-top:1px solid var(--line);padding:1.5rem 0 2.5rem;color:var(--mute);font-size:.95rem}
+@media (max-width:48rem){.feature,.feature:nth-of-type(even){grid-template-columns:1fr;gap:1rem}.feature:nth-of-type(even) .text{order:0}}
+html[lang=en] [lang=de],html[lang=de] [lang=en]{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<nav>
+  <a class="brand" href="#"><img src="icon.svg" alt="" width="32" height="32">WoW: Forever</a>
+  <a href="#features"><span lang="en">Features</span><span lang="de">Funktionen</span></a>
+  <a href="#start"><span lang="en">Getting started</span><span lang="de">Loslegen</span></a>
+  <a href="#faq">FAQ</a>
+  <a href="https://github.com/m3rtl/wow-forever-addon-manager-linux">GitHub</a>
+  <button type="button" id="toggle"></button>
+</nav>
+
+<header class="hero">
+  <h1><span lang="en">Addon Manager for Linux</span><span lang="de">Addon-Manager für Linux</span></h1>
+  <p lang="en">Keep your WoW: Forever addons up to date with one click and see your characters with their gear, bags and bank at a glance. Works with Steam/Proton, Lutris, Heroic, Bottles and Wine.</p>
+  <p lang="de">Addons mit einem Klick aktuell halten und deine Charaktere samt Ausrüstung, Taschen und Bank auf einen Blick. Funktioniert mit Steam/Proton, Lutris, Heroic, Bottles und Wine.</p>
+  <a class="button" href="https://github.com/m3rtl/wow-forever-addon-manager-linux/releases/latest/download/wow-forever-addon-manager-x86_64-linux"><span lang="en">Download for Linux x86_64</span><span lang="de">Für Linux x86_64 herunterladen</span></a>
+  <p class="small"><span lang="en">Free and open source (MIT). The screenshots show the German interface; the app is also available in English.</span><span lang="de">Kostenlos und quelloffen (MIT).</span></p>
+  <a href="screenshots/characters.png"><img class="shot" src="screenshots/characters.png" width="1180" height="804" alt="Character view with gear and item tooltip"></a>
+</header>
+
+<main>
+<h2 id="features"><span lang="en">What it does</span><span lang="de">Was er kann</span></h2>
+
+<section class="feature">
+  <div class="text">
+    <h3><span lang="en">Updates with one click</span><span lang="de">Updates mit einem Klick</span></h3>
+    <ul lang="en">
+      <li>Outdated addons are already ticked.</li>
+      <li>Addons from CurseForge, GitHub and WoWInterface.</li>
+      <li><strong>A backup before every update</strong>, so you can go back.</li>
+      <li>The error watch tells you when an addon throws many errors after its update.</li>
+    </ul>
+    <ul lang="de">
+      <li>Veraltete Addons sind schon angehakt.</li>
+      <li>Addons von CurseForge, GitHub und WoWInterface.</li>
+      <li><strong>Sicherung vor jedem Update</strong>, du kannst also zurück.</li>
+      <li>Der Fehlerwächter meldet, wenn ein Addon nach seinem Update viele Fehler wirft.</li>
+    </ul>
+  </div>
+  <a href="screenshots/main.png"><img class="shot" src="screenshots/main.png" width="1180" height="804" loading="lazy" alt="Addon list with three available updates"></a>
+</section>
+
+<section class="feature">
+  <div class="text">
+    <h3><span lang="en">Find new addons</span><span lang="de">Neue Addons finden</span></h3>
+    <ul lang="en">
+      <li>Search by name, category or author and install directly.</li>
+      <li>Ready-made starter packs, for example for new players, healers or tanks.</li>
+      <li>Subscribe to your guild's addon list.</li>
+    </ul>
+    <ul lang="de">
+      <li>Nach Name, Kategorie oder Autor suchen und direkt installieren.</li>
+      <li>Fertige Starterpakete, z. B. für Einsteiger, Heiler oder Tanks.</li>
+      <li>Die Addon-Liste deiner Gilde abonnieren.</li>
+    </ul>
+  </div>
+  <a href="screenshots/new-addon.png"><img class="shot" src="screenshots/new-addon.png" width="880" height="808" loading="lazy" alt="Dialog for installing a new addon"></a>
+</section>
+
+<section class="feature">
+  <div class="text">
+    <h3><span lang="en">All your characters</span><span lang="de">Alle deine Charaktere</span></h3>
+    <ul lang="en">
+      <li>Total gold and play time across your characters.</li>
+      <li>Tips on what is worth doing next.</li>
+      <li>Compare gear level, gold and professions.</li>
+    </ul>
+    <ul lang="de">
+      <li>Gold und Spielzeit über alle Charaktere.</li>
+      <li>Tipps, was sich als Nächstes lohnt.</li>
+      <li>Ausrüstung, Gold und Berufe im Vergleich.</li>
+    </ul>
+  </div>
+  <a href="screenshots/overview.png"><img class="shot" src="screenshots/overview.png" width="1180" height="804" loading="lazy" alt="Overview of all characters with tips and comparison table"></a>
+</section>
+
+<section class="feature">
+  <div class="text">
+    <h3><span lang="en">Bags and bank</span><span lang="de">Taschen und Bank</span></h3>
+    <ul lang="en">
+      <li>Bags, bank and account bank, with search.</li>
+      <li>Tooltips like in game, from Wowhead, only after you agree.</li>
+      <li>The bank appears once you have opened it in game.</li>
+    </ul>
+    <ul lang="de">
+      <li>Taschen, Bank und Kontobank, mit Suche.</li>
+      <li>Tooltips wie im Spiel, von Wowhead, erst nach deiner Zustimmung.</li>
+      <li>Die Bank erscheint, sobald du sie im Spiel einmal geöffnet hast.</li>
+    </ul>
+  </div>
+  <a href="screenshots/inventory.png"><img class="shot" src="screenshots/inventory.png" width="1180" height="804" loading="lazy" alt="Inventory with item tooltip"></a>
+</section>
+
+<h2 id="start"><span lang="en">Getting started</span><span lang="de">Loslegen</span></h2>
+<div class="cards">
+  <div class="card">
+    <h3><span lang="en">1. Install</span><span lang="de">1. Installieren</span></h3>
+    <p lang="en">Download the file, make it executable (<code>chmod +x wow-forever-addon-manager-x86_64-linux</code> or via the file's properties) and double-click it. The app updates itself afterwards.</p>
+    <p lang="de">Datei herunterladen, ausführbar machen (<code>chmod +x wow-forever-addon-manager-x86_64-linux</code> oder über die Eigenschaften der Datei) und doppelklicken. Danach aktualisiert sich das Programm selbst.</p>
+  </div>
+  <div class="card">
+    <h3><span lang="en">2. First start</span><span lang="de">2. Erster Start</span></h3>
+    <p lang="en">The manager looks for your WoW folder by itself. Pick a starter pack if you like. Some addons are only on CurseForge: for those, create a free API key at <a href="https://console.curseforge.com">console.curseforge.com</a> and enter it under <strong>☰ → Settings</strong>.</p>
+    <p lang="de">Der Manager sucht deinen WoW-Ordner selbst. Wähle auf Wunsch ein Starterpaket. Manche Addons gibt es nur bei CurseForge: Dafür erzeugst du auf <a href="https://console.curseforge.com">console.curseforge.com</a> einen kostenlosen API-Key und trägst ihn unter <strong>☰ → Einstellungen</strong> ein.</p>
+  </div>
+  <div class="card">
+    <h3><span lang="en">3. Companion addon (optional)</span><span lang="de">3. Begleit-Addon (freiwillig)</span></h3>
+    <p lang="en">The character view needs it; the manager offers to set it up. WoW writes its data when you <strong>log out</strong> or type <code>/reload</code>. <code>/wfa</code> opens its settings, <code>/wfa portrait</code> takes a hero picture.</p>
+    <p lang="de">Die Charakteransicht braucht es; der Manager bietet die Einrichtung an. WoW schreibt die Daten, wenn du dich <strong>abmeldest</strong> oder <code>/reload</code> eingibst. <code>/wfa</code> öffnet die Einstellungen, <code>/wfa bild</code> macht ein Heldenbild.</p>
+  </div>
+  <div class="card">
+    <h3><span lang="en">Update before the game starts</span><span lang="de">Vor dem Spielstart aktualisieren</span></h3>
+    <p lang="en">Copy the command from <strong>☰ → Settings → Background → “Updates before the game starts …”</strong>. In Steam, paste it into the game's launch options; in Lutris or Heroic, save it as a launch script and use it as pre-launch script. On Steam Deck, set this up once in Desktop Mode.</p>
+    <p lang="de">Den Befehl unter <strong>☰ → Einstellungen → Hintergrund → „Updates vor dem Spielstart …“</strong> kopieren. In Steam in die Startoptionen des Spiels einfügen; bei Lutris oder Heroic als Startskript speichern und als Vorstart-Skript eintragen. Am Steam Deck einmal im Desktop-Modus einrichten.</p>
+  </div>
+</div>
+
+<h2 id="faq"><span lang="en">Frequent questions</span><span lang="de">Häufige Fragen</span></h2>
+<details>
+  <summary><span lang="en">My WoW folder is not found.</span><span lang="de">Mein WoW-Ordner wird nicht gefunden.</span></summary>
+  <p lang="en">Go to <strong>☰ → Settings → Installations → Add … → Choose another folder …</strong> and select the “World of Warcraft” folder.</p>
+  <p lang="de">Unter <strong>☰ → Einstellungen → Installationen → Hinzufügen … → Anderen Ordner wählen …</strong> den Ordner „World of Warcraft“ auswählen.</p>
+</details>
+<details>
+  <summary><span lang="en">The file does not start.</span><span lang="de">Die Datei startet nicht.</span></summary>
+  <p lang="en">Your system is probably a bit older (before 2022). Run the app <a href="https://github.com/m3rtl/wow-forever-addon-manager-linux#kommandozeile-und-quellcode">from source</a> instead.</p>
+  <p lang="de">Vermutlich ist dein System etwas älter (vor 2022). Starte das Programm dann <a href="https://github.com/m3rtl/wow-forever-addon-manager-linux#kommandozeile-und-quellcode">aus dem Quellcode</a>.</p>
+</details>
+<details>
+  <summary><span lang="en">My character has no picture.</span><span lang="de">Mein Charakter hat kein Bild.</span></summary>
+  <p lang="en">Blizzard's online armory shows characters from level 10 on and may need a while after you log out. Also check that the armory picture is switched on under <strong>Picture and icons</strong>.</p>
+  <p lang="de">Das Online-Arsenal zeigt Charaktere erst ab Stufe 10 und braucht nach dem Abmelden manchmal etwas Zeit. Prüfe auch unter <strong>Bild und Symbole</strong>, ob das Arsenal-Bild eingeschaltet ist.</p>
+</details>
+<details>
+  <summary><span lang="en">Bags or bank are empty.</span><span lang="de">Taschen oder Bank sind leer.</span></summary>
+  <p lang="en">Play once with the character, open the bank and log out. The companion addon (1.3.0 or newer) records the contents.</p>
+  <p lang="de">Spiele einmal mit dem Charakter, öffne die Bank und melde dich ab. Das Begleit-Addon (ab 1.3.0) erfasst den Inhalt.</p>
+</details>
+<details>
+  <summary><span lang="en">There is no tray icon on GNOME.</span><span lang="de">Unter GNOME fehlt das Tray-Symbol.</span></summary>
+  <p lang="en">Install the GNOME extension “AppIndicator and KStatusNotifierItem Support”.</p>
+  <p lang="de">Installiere die GNOME-Erweiterung „AppIndicator and KStatusNotifierItem Support“.</p>
+</details>
+<details>
+  <summary><span lang="en">What data leaves my computer?</span><span lang="de">Welche Daten verlassen meinen Rechner?</span></summary>
+  <p lang="en">No telemetry and no account. The app talks to the addon sources, wago.io (WeakAuras), Blizzard's armory and Wowhead (pictures and tooltips) and the links you subscribe to. The <a href="https://github.com/m3rtl/wow-forever-addon-manager-linux#datenschutz">README</a> lists what is sent to each.</p>
+  <p lang="de">Keine Telemetrie, kein Konto. Das Programm spricht mit den Addon-Quellen, wago.io (WeakAuras), Blizzards Arsenal und Wowhead (Bilder und Tooltips) sowie den Links deiner Abos. Was jeweils gesendet wird, steht in der <a href="https://github.com/m3rtl/wow-forever-addon-manager-linux#datenschutz">README</a>.</p>
+</details>
+</main>
+
+<footer>
+  <p lang="en">Unofficial community project, not affiliated with Blizzard Entertainment, CurseForge/Overwolf, WoWInterface/MMOUI, Wowhead or wago.io. All trademarks and game images belong to their owners.</p>
+  <p lang="de">Inoffizielles Community-Projekt, nicht verbunden mit Blizzard Entertainment, CurseForge/Overwolf, WoWInterface/MMOUI, Wowhead oder wago.io. Alle Marken und Spielbilder gehören ihren Inhabern.</p>
+  <p><a href="https://github.com/m3rtl/wow-forever-addon-manager-linux/blob/master/LICENSE">MIT</a> © 2026 m3rtl · <a href="fonts/OFL.txt">Cinzel: SIL OFL 1.1</a></p>
+</footer>
+</div>
+<script>
+(function(){
+  var button=document.getElementById('toggle');
+  function set(lang){
+    document.documentElement.lang=lang;
+    button.textContent=lang==='de'?'English':'Deutsch';
+    document.title=lang==='de'?'WoW: Forever Addon-Manager für Linux':'WoW: Forever Addon Manager for Linux';
+  }
+  var saved=null;
+  try{saved=localStorage.getItem('lang')}catch(e){}
+  set(location.hash==='#en'?'en':location.hash==='#de'?'de':saved==='en'?'en':'de');
+  button.onclick=function(){
+    var next=document.documentElement.lang==='de'?'en':'de';
+    set(next);
+    try{localStorage.setItem('lang',next)}catch(e){}
+  };
+})();
+</script>
+</body>
+</html>
